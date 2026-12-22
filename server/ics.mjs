@@ -8,14 +8,18 @@ function stempel(iso) {
          pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + "Z";
 }
 function esc(s) {
-  return String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 // ICS krever linjer under 75 oktetter
 function brett(linje) {
   const b = Buffer.from(linje, "utf8");
   if (b.length <= 73) return linje;
   const deler = []; let i = 0;
-  while (i < b.length) { deler.push(b.subarray(i, i + 72).toString("utf8")); i += 72; }
+  while (i < b.length) {
+    let j = Math.min(i + 72, b.length);
+    while (j < b.length && (b[j] & 0xC0) === 0x80) j--;      // ikke del midt i æ, ø eller å
+    deler.push(b.subarray(i, j).toString("utf8")); i = j;
+  }
   return deler.join("\r\n ");
 }
 

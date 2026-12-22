@@ -1,5 +1,7 @@
 # Hva produktet er, og hva det kan være verdt
 
+> **Fra september.** Mangler de norske konkurrentene, og beløpene er regnet med mva. Se `../VURDERING.md`.
+
 ## Hva produktet er nå
 
 > **Å sikre at rett person har rett informasjon til rett tid.**

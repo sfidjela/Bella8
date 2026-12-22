@@ -1,5 +1,7 @@
 # Hva som finnes nå
 
+> **Fra september.** Serveren er mindre ferdig enn det står her. Se `VURDERING.md`.
+
 Det er to separate ting, og **de snakker ikke sammen ennå.** Det er derfor det er uklart.
 
 ## 1. Appen — virker i dag

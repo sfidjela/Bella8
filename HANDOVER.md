@@ -4,6 +4,9 @@ Dette dokumentet er skrevet for å limes inn i en ny samtale med en annen
 modell. Det er selvstendig: du trenger ikke noen av filene i repoet for å
 forstå hva produktet er, hva som er bestemt, og hva som gjenstår.
 
+**Les også `VURDERING.md` fra 22. desember 2026.** Den er nyere, og den gjelder
+der de to er uenige om marked, pris eller hva som er bygget.
+
 Alt som står under **Låste regler** er avgjort av eieren. Ikke foreslå at de
 endres uten at han tar det opp selv.
 
@@ -116,15 +119,16 @@ SMS eller skrive i kalender — en artefakt har ingen nettverkstilgang ut.
 
 Dette er det som skal testes på ekte folk først.
 
-### Serveren — ferdig, men ingen bruker den
+### Serveren — påbegynt, ikke klar for folk
 Node 22, null pakker. Kjører med `node server.mjs`.
 
-Har: SMS ut med svaralternativer, svar inn koblet til riktig sak, kalenderfeed
-hun kan abonnere på (ICS/webcal, ingen OAuth), minne, hendelser, rutiner, og
-speiling slik at to foreldre kan være i samme tråd.
+Virker: spørsmål ut med svaralternativer, svar inn på den nyeste åpne saken,
+kalenderfeed hun kan abonnere på, minne, og to foreldre i samme tråd.
 
-Mangler: en maskin å kjøre på, et domene med HTTPS, en modellnøkkel, og en
-SMS-gateway-konto. Ingenting av dette er kode.
+Virker ikke: «legg den i kalenderen min» for den som svarer, påminnelser,
+frister, purring, og varsel på telefonen hennes. Modellen får ikke se
+kalenderen. Tilgangen er åpen for alle som kjenner adressen. Hele lista står i
+`VURDERING.md`, punkt 2. Ikke slipp noen inn før den er tatt.
 
 Modellen er leverandøruavhengig — hvilken som helst OpenAI-kompatibel modell
 kan stå under. Det er et bevisst valg: produktet er innpakningen, ikke motoren.
@@ -163,15 +167,19 @@ jobber sent torsdager, Emma er 4 og går i barnehagen, Jakob er 7 og går i
 ## 7. Forretning
 
 **Marginen.** Med ruting til billigere modeller og caching ligger
-modellkostnaden på 10–20 kr per bruker per måned. Ved 299 kr gir det rundt
-90 % bruttomargin.
+modellkostnaden på 10–20 kr per bruker per måned. 299 kr er med mva, så 239 er
+igjen før kostnader. Med SMS og gebyr blir marginen anslagsvis 82–91 %.
 
 **Betalingsmodell.** Fast pris, ikke måling. Begrunnelsen: produktet selger at
 hun slipper å bære noe. En teller gir henne noe nytt å bære. Anbefalt løsning
 er et mykt tak, eller trinn etter familiestørrelse — ikke tokenbasert fakturering
 mot brukeren.
 
-**Konkurransen.** Muse fra Meta er den reelle. Fire ting skiller den fra
+**Konkurransen.** Zenframe leser bilder, PDF-er og e-post til kalenderen på norsk
+for 99 kr/mnd. Daybird og KLASO har venteliste. Muse har vært i EU siden
+7. desember 2026. Se `VURDERING.md`, punkt 1.
+
+Muse fra Meta er den største. Fire ting skiller den fra
 Jajumi: at Jajumi er smalere, sløyfa ut til tredjeperson, at den kjenner norsk
 hverdag, og tillit. De tre første kan bygges på hvilken som helst modell. Den
 fjerde kan ikke leies. Det henger dårlig sammen om Metas eget API ligger under
@@ -201,9 +209,9 @@ Eieren har ikke landet disse. Ikke lat som de er avgjort.
 
 1. **Test appen på ekte folk.** Den virker nå. Dette er det eneste steget som
    gir informasjon ingen kan gjette seg til.
-2. **Start papirarbeidet.** Org.nr. og SMS-gateway-avtale er det eneste med
-   ledetid. Alt annet kan gjøres på en kveld; dette kan ikke.
-3. **Sett opp serveren.** Maskin, domene, HTTPS, modellnøkkel.
+2. **Velg hvordan svaret kommer tilbake:** lenke eller SMS. Velges lenken, trengs
+   ingen SMS-avtale før første test.
+3. **Gjør serveren ferdig** og sett den opp. Se `VURDERING.md`, punkt 2.
 4. **Ta opp annonsefilmen.** Den er ferdig og går i loop. Bildene er på plass.
 5. **Annonser.** Ikke før 1 har gitt svar.
 
@@ -222,12 +230,9 @@ Eieren har ikke landet disse. Ikke lat som de er avgjort.
 - **Kutte middag fra produktet.** Feil. Undersøkelsene setter matlaging som
   tredje største stressfaktor, og det er den eneste saken som kommer hver dag.
   Uten en daglig grunn dør abonnementet i tredje måned.
-- **Sende SMS fra brukerens egen telefon og lese svaret der.** Umulig på
-  iPhone (ingen API for å lese innkommende SMS), sperret av Google Play på
-  Android, og det river ned løftet om at den bare leser det hun sender den.
-  Verdien forsvinner også: kommer svaret i hennes egen innboks, må hun følge
-  med igjen. Ferdig utfylt melding som hun sender selv er greit som
-  reserveløsning. Se `mockup/SMS-OG-KALENDER.md`.
+- **Lese SMS-innboksen til brukeren.** Det river ned løftet om at den bare leser
+  det hun sender den. Å *sende* fra hennes egen telefon er derimot en god idé,
+  når svaret kommer gjennom en lenke. Se `VURDERING.md`, punkt 4.
 - **Behandle det å slippe inn skjermbilder som en nødløsning.** Det er hele
   designet, ikke en reserveløsning. Det er også grunnen til at personvernløftet er sant: den
   leser bare det hun sender den.

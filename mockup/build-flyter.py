@@ -175,11 +175,11 @@ SCREENS["Bursdag.dc.html"] = [
 SCREENS["Middag.dc.html"] = [
     day("I dag · 16.40"),
     me("hva skal vi ha til middag"),
-    them("Fiskegrateng. Du har alt hjemme bortsett fra rømme."),
+    them("Fiskegrateng. Du har alt hjemme bortsett fra havrefraiche."),
     card("Fiskegrateng", "25 minutter · uten melkeprotein",
          "\n".join([
              fact("Emma", "Hun har spist den før og likt den"),
-             fact("Mangler", "Rømme — den laktosefrie", last=True),
+             fact("Mangler", "Havrefraiche. Laktosefri rømme går ikke, den har melkeprotein.", last=True),
          ]),
          buttons("Legg i handlelista", "Noe annet")),
     aside("Rekker du ikke butikken: pasta med laks og erter. Da har du alt."),

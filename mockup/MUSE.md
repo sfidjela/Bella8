@@ -1,5 +1,7 @@
 # Muse fra Meta — hva den endrer
 
+> **Fra september.** Muse kom til EU 7. desember, så vinduet under er borte. Se `VURDERING.md`.
+
 Lansert i USA 8. september 2026, altså for åtte dager siden. Egen app, WhatsApp, muse.ai,
 iOS og Android. Gratis basisnivå, betalte nivåer på 20 og 100 dollar i måneden.
 Kjører i en egen «Muse Secure VM» med egen nettleser.

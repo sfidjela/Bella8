@@ -295,7 +295,7 @@ Her, og bare her, går det SMS. Ingenting internt på SMS.
 > Fra Kristin, via Jajumi.
 > Du henter Emma i barnehagen fredag 25. september. De stenger 16.30.
 > Adressen er Furuveien 12. Si i porttelefonen at du henter Emma.
-> Hun tåler ikke nøtter.
+> Hun tåler ikke melkeprotein.
 > Svar 1 om det er greit.
 > Svar STOPP om du ikke vil ha flere meldinger.
 

@@ -51,20 +51,21 @@ fra henne til mannen hennes er en privat melding, ikke en tjeneste som sender.
 **Og den har ett ekte fortrinn:** Marius svarer kona si. Han svarer ikke like
 lett på et ukjent langt nummer. Svarprosenten er sannsynligvis høyere.
 
-Men det går ikke. Fire grunner, i rekkefølge etter hvor tungt de veier.
+> **Rettet 22. desember 2026.** Svaret under var for bastant, og det overså den
+> beste løsningen: send fra hennes telefon, og la svaret komme gjennom en lenke.
+> Se `VURDERING.md`, punkt 4. Grunnene under gjelder bare det å *lese* SMS-ene.
 
-**1. iPhone kan det ikke i det hele tatt.**
-iOS har ingen måte å lese innkommende SMS på. Ingen. Og ingen måte å sende uten
-at hun trykker send selv i Meldinger. Du kan fylle ut en melding på forhånd,
-men svaret hans er utilgjengelig for appen for alltid. Halve sløyfa finnes ikke
-på iPhone, og iPhone står sterkt blant norske mødre. Det alene avgjør saken.
+Å lese svaret i innboksen hennes er fortsatt feil. Fire grunner.
 
-**2. Android tillater det, men Google Play gjør det ikke.**
-Teknisk kan en Android-app både sende og lese SMS. Men Google begrenser de
-tillatelsene til en kort liste apptyper — standard meldingsapp, standard
-telefonapp, sikkerhetskopiering, noen få til. Familielogistikk står ikke på
-lista, og søknaden behandles manuelt. Du kan bygge det og bli avvist i
-gjennomgangen. Sideloading er ikke et produkt.
+**1. En iPhone-app får ikke lese SMS.**
+Det finnes en omvei: Snarveier på iPhone kan sende innholdet i en melding videre
+til en nettadresse når den kommer inn. Den må settes opp for hånd på hver
+telefon. Det holder for én test hjemme, ikke for kunder.
+
+**2. Google Play slipper trolig ikke gjennom en slik app.**
+SMS-tilgang er forbeholdt meldingsapper og en liste unntak. Nærmest ligger
+«Device automation», men det gjelder apper som automatiserer på tvers av hele
+telefonen. Familielogistikk står ikke der.
 
 **3. Det river ned løftet hele produktet hviler på.**
 Vi skriver «den leser bare det du sender den». Det er sant i dag, og det er
@@ -92,15 +93,15 @@ Sløyfa lukkes ikke av seg selv, men den lukkes.
 
 Det er verdt å bygge som **reserveløsning**, av tre grunner: det virker den dagen
 gatewayen er nede, det virker før org.nr. og gateway-avtalen er på plass, og det
-er den eneste veien til noen som har svart STOPP. Men det er ikke hovedveien.
-Hovedveien er et langt nummer.
+er den eneste veien til noen som har svart STOPP. Med en
+svarlenke i meldingen er dette forslaget til hovedvei. Se `VURDERING.md`, punkt 4.
 
-### Én ting som faktisk er ulovlig
+### Egne SIM-kort som sendesentral
 
 Å sette opp egne SIM-kort som en sendesentral — altså at du kjøper abonnementer
-og sender alle kunders meldinger derfra. Forbrukerabonnementene hos Telenor og
-Telia har vilkår mot masseutsending og kommersiell videreformidling. Det er
-noe annet enn at hun sender sin egen melding fra sitt eget abonnement.
+og sender alle kunders meldinger derfra. Det er etter alt å dømme i strid med
+abonnementsvilkårene. Jeg har ikke lest dem, og kalte det først ulovlig uten
+dekning. Det er noe annet enn at hun sender sin egen melding fra sitt eget abonnement.
 
 ### Det vanskeligste er ikke teknikken
 
