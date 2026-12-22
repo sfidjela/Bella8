@@ -54,6 +54,30 @@ async function run(label, contextOpts) {
   check(overflow <= 0, 'ingen sidelengs rulling på forsiden', overflow + 'px');
   await shot('forside');
 
+  // Toppen: skriv rett på hamsteren
+  await page.locator('#heroText').fill('Dette er altfor lang tekst til en hamster');
+  const ht = await page.locator('#heroText').inputValue();
+  check(ht.length === 20 && (await page.locator('#heroCut .cut-lapp').textContent()) === ht, 'teksten i toppen havner på hamsteren og stopper på 20 tegn');
+  check((await page.locator('#sceneHam .cut-lapp').textContent()) === ht, 'samme tekst følger med inn i eskeåpningen');
+  await page.locator('[data-hero="bust"]').click();
+  await page.waitForFunction(() => /kutt-bust/.test(document.querySelector('#heroCut img').src), null, { timeout: 1500 });
+  await page.waitForTimeout(600);
+  await page.locator('#heroGo').click();
+  check((await page.locator('#emb').inputValue()) === ht && /Buste/.test(await page.locator('#preview').innerText()), 'knappen i toppen går rett til steg 2 med tekst og hamster på plass');
+  await page.locator('#flowClose').click();
+
+  // Eskeåpningen: spill gjennom med rulling
+  const sc = await page.evaluate(() => { const r = document.querySelector('.scene').getBoundingClientRect(); return { top: r.top + scrollY, span: r.height - innerHeight }; });
+  const seen = [];
+  for (const f of [0.08, 0.3, 0.5, 0.7, 0.98]) {
+    await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), sc.top + sc.span * f);
+    await page.waitForTimeout(120);
+    seen.push(await page.evaluate(() => [...document.querySelectorAll('.scene-caps li')].map((l, i) => getComputedStyle(l).visibility === 'visible' && +getComputedStyle(l).opacity > 0.9 ? i + 1 : 0).filter(Boolean).join('')));
+  }
+  check(seen.join(',') === '1,2,3,4,5', 'eskeåpningen viser én tekst om gangen, i rekkefølge', seen.join(','));
+  await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); localStorage.clear(); });
+  await page.reload(); await page.waitForLoadState('load');
+
   // Hver «Send en hamster»-knapp åpner bestillingen
   const starts = await page.locator('[data-start]').count();
   let startOk = true;
@@ -73,10 +97,11 @@ async function run(label, contextOpts) {
   check(pickImgs, 'fire hamsterbilder i steg 1');
   await shot('steg1');
   await page.locator('#pick [data-pick="skjev"]').click();
+  await page.locator('.fstep[data-step="2"]').waitFor({ timeout: 1500 }).catch(() => {});   // View Transitions bytter etter neste bilde
+  check(await page.locator('.fstep[data-step="2"]').isVisible(), 'ett trykk på hamster → steg 2');
   // 3D-visningen tar over forhåndsvisningen når den er lastet. Lås til bilde mens broderingen testes.
   const has3d = await page.locator('#preview [data-pv="foto"]').count() > 0;
   if (has3d) await page.locator('#preview [data-pv="foto"]').click();
-  check(await page.locator('.fstep[data-step="2"]').isVisible(), 'ett trykk på hamster → steg 2');
 
   // Steg 2: brodering maks 20 tegn, vises i forhåndsvisningen
   check(/79 kr/.test(await page.locator('#embPrice').textContent()), 'broderingstillegget vises ved feltet');
@@ -212,10 +237,12 @@ async function run(label, contextOpts) {
   await page.locator('#oneMore').click();
   check(await page.locator('.fstep[data-step="1"]').isVisible(), '«Send en til» starter på nytt');
   await page.locator('#pick [data-pick="lang"]').click();
+  await page.locator('.fstep[data-step="2"]').waitFor({ timeout: 1500 });
   check((await page.locator('#emb').inputValue()) === '' && await page.locator('#revealNo').isChecked(), 'ny bestilling starter blank og anonym');
   await page.locator('#flowNext').click();   // uten brodering
   check((await page.locator('#toName').inputValue()) === '', 'forrige mottaker er ikke lagret videre');
   check(/Naken mage/.test(await page.locator('#summary').innerText()) && /Betal 308 kr/.test(await page.locator('#flowNext').textContent()), 'uten brodering: 249 + frakt 59 = 308 kr');
+  check(/14 dagers angrerett/.test(await page.locator('#summary').innerText()), 'uten brodering opplyses det om angrerett');
   await page.locator('#toName').fill('Per Hansen');
   await page.locator('#toZip').pressSequentially('5003');
   await page.waitForFunction(() => document.getElementById('toCity').value === 'Bergen', null, { timeout: 5000 }).catch(() => {});
@@ -285,8 +312,10 @@ function wav() { // 0,1 s stillhet
 }
 
 (async () => {
-  await run('mobil', { ...devices['iPhone 13'] });
-  await run('desktop', { viewport: { width: 1280, height: 800 } });
+  // HH_BARE=mobil|desktop kjører bare den ene (kjekt for å kjøre dem samtidig).
+  const bare = process.env.HH_BARE;
+  if (!bare || bare === 'mobil') await run('mobil', { ...devices['iPhone 13'] });
+  if (!bare || bare === 'desktop') await run('desktop', { viewport: { width: 1280, height: 800 } });
   console.log(failed ? '\n' + failed + ' sjekk(er) feilet.' : '\nAlt i orden.');
   process.exit(failed ? 1 : 0);
 })();

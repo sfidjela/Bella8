@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,800&family=Gochi+Hand&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/alive.css">
+<link rel="stylesheet" href="css/scene.css">
 <!-- Strukturerte data. Pris og lagerstatus (offers) legges til når pris er godkjent og varene finnes. -->
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ItemList","name":"Heklahamstere","itemListElement":[
@@ -33,27 +34,32 @@
   <a class="logo" href="#toppen">heklahamster<span>.</span>no</a>
   <nav class="top-nav" aria-label="Hovedmeny">
     <a href="#hamsterne">Hamsterne</a>
-    <a href="#slik">Slik funker det</a>
+    <a href="#slik">Slik oppleves det</a>
     <button class="btn btn-small" type="button" data-start>Send en hamster</button>
   </nav>
 </header>
 
 <main id="toppen">
   <section class="hero">
-    <div class="hero-copy">
+    <div class="hero-top">
       <p class="eyebrow">Norges minst etterspurte gave</p>
       <h1>INGEN<br>BA OM<br><em>DETTE.</em></h1>
-      <p class="hero-lead">En stygg hamster. Med din tekst. Til noen du kjenner. Hvorfor? Godt spørsmål.</p>
-      <button class="btn btn-ink btn-big" type="button" data-start>Finn et offer</button>
-      <p class="hero-fine">Tre steg. Under to minutter. Null gode grunner.</p>
     </div>
     <div class="hero-art">
-      <div class="hero-fig">
-        <img data-img="hero" alt="Fire rare heklede hamstere på rekke: en lang, en skjev, en bustete og en feit" width="1400" height="788" fetchpriority="high">
-        <span class="sticker" aria-hidden="true">100 %<br>unød&shy;vendig</span>
-        <span class="pen hero-pen" aria-hidden="true">Ikke godkjent.<br>– sløydlærer</span>
-      </div>
+      <button class="hero-cut" id="heroCut" type="button" aria-label="Bytt til neste hamster"></button>
+      <span class="sticker" aria-hidden="true">100 %<br>unød&shy;vendig</span>
+      <span class="pen hero-pen" aria-hidden="true">Ikke godkjent.<br>– sløydlærer</span>
+      <div class="hero-thumbs" id="heroThumbs" role="group" aria-label="Velg hamster"></div>
     </div>
+    <form class="hero-form" id="heroForm" novalidate>
+      <label for="heroText">Si det med hamster.</label>
+      <div class="hero-field">
+        <input id="heroText" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="go" placeholder="Skriv noe dumt" aria-describedby="heroFine">
+        <span class="count" id="heroCount">0/20</span>
+      </div>
+      <button class="btn btn-ink btn-big" type="submit" id="heroGo">Send den til noen</button>
+      <p class="hero-fine" id="heroFine"></p>
+    </form>
   </section>
 
   <div class="ticker" aria-hidden="true"><div>✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL ✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL ✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL ✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL ✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL ✳ SEND NOE RART ✳ HEKLET MED VEKSLENDE HELL&nbsp;</div></div>
@@ -71,25 +77,26 @@
     <p class="fineprint" data-demo-note>Bildene er konseptbilder. Butikken er ikke åpnet ennå.</p>
   </section>
 
-  <section class="band band-rosa" id="slik">
-    <p class="eyebrow">Dessverre veldig enkelt</p>
-    <h2>TRE STEG.<br>ÉN DÅRLIG IDÉ.</h2>
-    <ol class="how">
-      <li><span class="how-n">1</span><h3>Velg en raring.</h3><p>Lang, skjev, bustete eller feit. Du kjenner sikkert noen som passer.</p></li>
-      <li><span class="how-n">2</span><h3>Skriv noe dumt.</h3><p>Inntil 20 tegn broderes på magen. Legg ved en hemmelig hilsen som tekst, lyd eller video.</p></li>
-      <li><span class="how-n">3</span><h3>Vi sender den.</h3><p>Mottakeren får en pakke uten forklaring. Du velger om du vil stå for det.</p></li>
-    </ol>
-  </section>
-
-  <section class="qr-feature">
-    <div class="qr-feature-img">
-      <img data-img="qr" alt="Heklet hamster med brodert tekst og QR-etikett, og en mobil som viser en videohilsen" width="900" height="985" loading="lazy">
-    </div>
-    <div class="qr-feature-copy">
-      <p class="eyebrow">Lappen rundt halsen</p>
-      <h2>HVEM SENDTE DEN DRITTEN HER?</h2>
-      <p>På hamsteren henger en QR-kode. Mottakeren skanner den og får lese, høre eller se hilsenen din. Lenken er privat og umulig å gjette.</p>
-      <p>Om du røper hvem du er, bestemmer du selv.</p>
+  <!-- Eskeåpningen: styres av rullingen (CSS scroll-driven animations).
+       Uten støtte, eller med redusert bevegelse, vises alt som en vanlig, stillestående seksjon. -->
+  <section class="scene" id="slik" aria-label="Slik oppleves det for mottakeren">
+    <div class="scene-stage">
+      <ol class="scene-caps">
+        <li><h2>DET KOMMER EN PAKKE.</h2><p>Ingen anledning. Ingen forklaring.</p></li>
+        <li><h2>DET ER EN HAMSTER.</h2><p>Den ser ut som den angrer.</p></li>
+        <li><h2>DEN HAR NOE PÅ MAGEN.</h2><p>Dine ord, brodert på en lapp. Maks 20 tegn.</p></li>
+        <li><h2>OG EN LAPP RUNDT HALSEN.</h2><p>Mottakeren skanner koden og får lese, høre eller se hilsenen din.</p></li>
+        <li><h2>NÅ LURER DE PÅ HVEM.</h2><p>Du bestemmer om de får vite det.</p><button class="btn btn-ink btn-big" type="button" data-start>Send en hamster</button></li>
+      </ol>
+      <div class="scene-art" aria-hidden="true">
+        <div class="eske">
+          <div class="eske-bak"></div>
+          <div class="eske-hull"><div class="eske-ham" id="sceneHam"></div></div>
+          <i class="klaff klaff-v"></i><i class="klaff klaff-h"></i>
+          <div class="eske-front"><span class="eske-tape"></span><span class="eske-til pen">Til: deg<br>Fra: ?</span></div>
+        </div>
+        <div class="tlf"><p class="tlf-brand">heklahamster.no</p><p class="tlf-txt">Noen syntes du trengte en hamster.</p><p class="tlf-hvem">Hvem sendte den?</p><p class="tlf-svar">MISTENK ALLE.</p></div>
+      </div>
     </div>
   </section>
 
@@ -103,7 +110,7 @@
 <footer class="foot">
   <div>
     <p class="logo">heklahamster<span>.</span>no</p>
-    <p class="foot-note">Dette er en konseptdemo. Bildene er illustrasjoner, prisen er ikke fastsatt, og ingen betaling eller ekte bestilling behandles.</p>
+    <p class="foot-note">Dette er en konseptdemo. Bildene er illustrasjoner, og ingen betaling eller ekte bestilling behandles.</p>
   </div>
   <p class="foot-contact">Kontakt (eksempel):<br><span class="selectable">hei@heklahamster.no</span><br><a href="admin.html" id="adminLink">Ordreoversikt (demo)</a></p>
 </footer>

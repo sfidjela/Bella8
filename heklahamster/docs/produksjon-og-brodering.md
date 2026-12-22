@@ -5,8 +5,7 @@ Beslutninger så langt (16.11.2026):
 - Hamsterne produseres i utlandet, sannsynligvis Kina, og legges på lager.
 - Broderingen gjøres i Norge, etter hver bestilling.
 - Noe hekling gjøres lokalt i Norge av folk som står utenfor arbeidslivet.
-- Hamsterne selges som **pynt for voksne, ikke som leke**. Da kreves ikke CE-merking etter leketøyreglene,
-  men produktet må merkes og markedsføres slik. Siden sier nå «Pynt for voksne, ikke en leke».
+- Hamsterne selges som pynt for voksne. **NB: det fritar trolig ikke fra CE-kravet**, se kostnadsoverslag.md del 5. Må avklares med DSB.
 - Firma registreres når produksjonen er avklart.
 - Brodering: **egen maskin, brodert filtlapp som vi syr på magen selv** i starten (besluttet). Nettsiden viser nå teksten på en slik lapp.
 - Norskheklede hamstere blir en **egen, dyrere variant**.

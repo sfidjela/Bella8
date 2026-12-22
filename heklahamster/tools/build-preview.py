@@ -11,7 +11,7 @@ body = html.split('<!-- BODY -->')[1].split('<!-- /BODY -->')[0]
 fonts = re.search(r'<link rel="stylesheet" href="(https://fonts\.googleapis\.com[^"]+)">', html).group(1)
 
 assets = {p.stem: 'data:image/webp;base64,' + base64.b64encode(p.read_bytes()).decode()
-          for p in sorted((root / 'assets').glob('*.webp')) if p.stem in ('lang', 'skjev', 'bust', 'feit', 'hero', 'qr')}
+          for p in sorted((root / 'assets').glob('*.webp')) if p.stem not in ('hero', 'qr', 'gave', 'gjeng')}
 assets_js = 'window.HH=window.HH||{};HH.assets={' + ','.join('"%s":"%s"' % kv for kv in assets.items()) + '};'
 # 3D-modellene (assets/3d/*.glb) publiseres som egne filer ved siden av forhåndsvisningen.
 overrides = ("HH.config.singleFile=true;"
@@ -24,7 +24,7 @@ scripts = [assets_js, read('js/vendor/qrcode.js'), read('js/config.js'), overrid
 
 out = ('<title>Heklahamster.no</title>\n'
        '<meta name="claude:viewport-fit-sides" content="cover">\n'
-       '<link rel="stylesheet" href="%s">\n<style>\n%s\n</style>\n%s\n' % (fonts, read('css/style.css') + '\n' + read('css/alive.css'), body)
+       '<link rel="stylesheet" href="%s">\n<style>\n%s\n</style>\n%s\n' % (fonts, read('css/style.css') + '\n' + read('css/alive.css') + '\n' + read('css/scene.css'), body)
        + ''.join('<script>\n%s\n</script>\n' % s.replace('</script', '<\\/script') for s in scripts))
 pathlib.Path(sys.argv[1]).write_text(out, encoding='utf-8')
 

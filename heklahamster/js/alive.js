@@ -183,22 +183,22 @@
     if (!t.closest) return;
     if (t.closest('[data-chip]')) { sew(); return; }
     if (t.closest('#grOpen')) { yarn(9); return; }
-    if (t.closest('[data-pick]')) {
-      prevEmb = null;
-      // app.js har allerede byttet til steg 2 (lytteren dens er registrert først). Stempelet
-      // legges oppå forhåndsvisningen og forsinker ingenting.
-      requestAnimationFrame(function () {
-        var fig = document.querySelector('#preview .hamster');
-        if (!fig || still() || !fig.offsetWidth) return;
-        fx(fig, 'boing');
-        var old = fig.querySelector('.al-stamp'); if (old) old.remove();
-        var s = document.createElement('span');
-        s.className = 'al-stamp pen';
-        s.setAttribute('aria-hidden', 'true');
-        s.textContent = STAMPS[Math.floor(Math.random() * STAMPS.length)];
-        fig.appendChild(s);
-      });
-    }
+  });
+
+  // app.js sier fra når steg 2 er tegnet, også når bildet flyr inn med View Transitions.
+  document.addEventListener('hh:picked', function () {
+    prevEmb = null;
+    requestAnimationFrame(function () {
+      var fig = document.querySelector('#preview .hamster');
+      if (!fig || still() || !fig.offsetWidth) return;
+      fx(fig, 'boing');
+      var old = fig.querySelector('.al-stamp'); if (old) old.remove();
+      var s = document.createElement('span');
+      s.className = 'al-stamp pen';
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = STAMPS[Math.floor(Math.random() * STAMPS.length)];
+      fig.appendChild(s);
+    });
   });
 
   /* ---------- Garnnøster (lerret) ----------

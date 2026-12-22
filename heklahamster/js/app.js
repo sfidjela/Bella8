@@ -62,15 +62,71 @@
 
   document.addEventListener('click', function (e) {
     var pick = e.target.closest('[data-pick]');
-    if (pick) { choose(pick.dataset.pick); return; }
+    if (pick) { choose(pick.dataset.pick, pick.querySelector('.hamster')); return; }
     if (e.target.closest('[data-start]')) { openFlow(state.product ? Math.min(state.step, 3) : 1); }
   });
 
-  function choose(id) {
-    if (state.product !== id) { state.product = id; }
+  /* «from» er bildet kunden trykket på. Der nettleseren støtter View Transitions, flyr det
+     samme bildet inn i forhåndsvisningen i steg 2. Ellers byttes det rett over. */
+  function choose(id, from) {
+    state.product = id;
     state.reached = Math.max(state.reached, 2);
-    openFlow(2);
+    var show = function () { openFlow(2); document.dispatchEvent(new CustomEvent('hh:picked')); };
+    if (!from || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+    from.style.viewTransitionName = 'hamster';
+    var target = null;
+    var vt = document.startViewTransition(function () {
+      from.style.viewTransitionName = '';
+      show();
+      target = $('preview').querySelector('.hamster');
+      if (target) target.style.viewTransitionName = 'hamster';
+    });
+    var done = function () { if (target) target.style.viewTransitionName = ''; };
+    vt.finished.then(done, done);
   }
+
+  // ---------- Toppen: skriv rett på hamsteren ----------
+  // Teksten er den samme som broderingen i steg 2, og følger med gjennom eskeåpningen.
+  var heroId = state.product || 'skjev', heroIdle = 0, heroTimer = null;
+  $('heroThumbs').innerHTML = cfg.products.map(function (p) {
+    return '<button type="button" data-hero="' + p.id + '" aria-label="' + esc(p.name) + '"><img src="' + cfg.img('kutt-' + p.id) + '" alt=""></button>';
+  }).join('');
+  $('heroFine').textContent = cfg.priceNok + ' kr for hamsteren. ' + cfg.embroideryPriceNok + ' kr for å få sagt det. ' + cfg.shippingNok + ' kr i frakt.';
+  function renderHero() {
+    var p = HH.product(heroId), text = state.embroidery || cfg.embroiderySuggestions[heroIdle % cfg.embroiderySuggestions.length];
+    $('heroCut').innerHTML = HH.cutout(p, text);
+    $('sceneHam').innerHTML = HH.cutout(p, text);
+    if (document.activeElement !== $('heroText')) $('heroText').value = state.embroidery;
+    $('heroCount').textContent = HH.chars(state.embroidery).length + '/' + cfg.embroideryMax;
+    document.querySelectorAll('[data-hero]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.hero === heroId)); });
+  }
+  // Lappen i eskeåpningen er pynt: koden går til butikken, aldri til en ekte hilsen.
+  $('sceneHam').insertAdjacentHTML('afterend', '<span class="eske-qr"><canvas id="sceneQr"></canvas></span>');
+  drawQr($('sceneQr'), cfg.shopUrl);
+  function setHero(id) {
+    heroId = id;
+    if (document.startViewTransition && !flowOpen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('heroCut').style.viewTransitionName = 'hero-hamster';
+      var vt = document.startViewTransition(renderHero), off = function () { $('heroCut').style.viewTransitionName = ''; };
+      vt.finished.then(off, off);
+    } else renderHero();
+  }
+  $('heroText').addEventListener('input', function (e) {
+    var v = HH.clampChars(e.target.value, cfg.embroideryMax);
+    if (v !== e.target.value) e.target.value = v;
+    state.embroidery = v; renderHero(); save();
+  });
+  $('heroThumbs').addEventListener('click', function (e) { var b = e.target.closest('[data-hero]'); if (b) setHero(b.dataset.hero); });
+  $('heroCut').addEventListener('click', function () {
+    var i = cfg.products.findIndex(function (p) { return p.id === heroId; });
+    setHero(cfg.products[(i + 1) % cfg.products.length].id);
+  });
+  $('heroForm').addEventListener('submit', function (e) { e.preventDefault(); choose(heroId, null); });
+  // Til kunden skriver selv, viser lappen eksempler (aldri lagret som bestilling).
+  heroTimer = setInterval(function () {
+    if (state.embroidery || flowOpen || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    heroIdle++; renderHero();
+  }, 2800);
 
   // ---------- «Fortsett bestillingen» ----------
   function updateResume() {
@@ -96,7 +152,8 @@
     $('flow').hidden = true;
     $('site').removeAttribute('inert');
     document.documentElement.classList.remove('locked');
-    updateResume();
+    if (state.product) heroId = state.product;
+    renderHero(); updateResume();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   $('flowClose').addEventListener('click', function () {
@@ -459,7 +516,7 @@
         '<div><dt>Frakt i Norge</dt><dd>' + pr.shipping + ' kr</dd></div>' +
         '<div class="summary-total"><dt>Å betale</dt><dd>' + pr.total + ' kr</dd></div>' +
       '</dl>' +
-      '<p class="fineprint">Sendes innen ' + cfg.shipWithinDays + ' virkedager. Brodert vare har ikke angrerett, siden den er laget for én person. Pynt for voksne, ikke en leke for barn.</p>' +
+      '<p class="fineprint">Sendes innen ' + cfg.shipWithinDays + ' virkedager. ' + (pr.embroidery ? 'Brodert vare har ikke angrerett, siden den er laget for én person.' : 'Du har 14 dagers angrerett.') + ' Pynt for voksne, ikke en leke for barn.</p>' +
       (cfg.priceIsPlaceholder ? '<p class="fineprint">Konseptpris. Endelig pris settes før butikken åpner.</p>' : '');
     $('payNote').textContent = cfg.paymentEnabled ? '' :
       'Demo: Knappen trekker ingen penger og sender ingen hamster. Du får se bekreftelsen og hilsenen.';
@@ -590,5 +647,6 @@
   }
   $('grViewClose').addEventListener('click', closeGreetingView);
 
+  renderHero();
   updateResume();
 })();

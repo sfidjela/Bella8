@@ -53,25 +53,29 @@ HH.config = {
       id: 'lang', name: 'Langhamsteren', nameHtml: 'Lang&shy;hamsteren',
       line: 'Litt for lang. Litt for stolt.',
       grade: '3−', remark: 'Fulgte ikke oppskriften.',
-      tint: 'rosa', belly: { x: 50, y: 60, w: 30 }, model: { pos: '0 -0.17 0.19', normal: '0 0 1' }
+      tint: 'rosa', belly: { x: 50, y: 60, w: 30 }, model: { pos: '0 -0.17 0.19', normal: '0 0 1' },
+      cut: { ar: '348 / 943', x: 50, y: 57, w: 66 }
     },
     {
       id: 'skjev', name: 'Skjevehamsteren', nameHtml: 'Skjeve&shy;hamsteren',
       line: 'Noe gikk galt. Vi vet ikke hva.',
       grade: '2+', remark: 'Ser i to retninger. Finner ingen av dem.',
-      tint: 'blaa', belly: { x: 53, y: 68, w: 36 }, model: { pos: '0 -0.26 0.59', normal: '0 0 1' }
+      tint: 'blaa', belly: { x: 53, y: 68, w: 36 }, model: { pos: '0 -0.26 0.59', normal: '0 0 1' },
+      cut: { ar: '590 / 885', x: 49, y: 71, w: 50 }
     },
     {
       id: 'bust', name: 'Bustehamsteren', nameHtml: 'Buste&shy;hamsteren',
       line: 'Har hatt en vanskelig uke.',
       grade: '2', remark: 'Garnet tok slutt. Tålmodigheten også.',
-      tint: 'gul', belly: { x: 50, y: 66, w: 42 }, model: { pos: '0 -0.32 0.48', normal: '0 0 1' }
+      tint: 'gul', belly: { x: 50, y: 66, w: 42 }, model: { pos: '0 -0.32 0.48', normal: '0 0 1' },
+      cut: { ar: '670 / 913', x: 50, y: 64, w: 52 }
     },
     {
       id: 'feit', name: 'Tjukkhamsteren', nameHtml: 'Tjukk&shy;hamsteren',
       line: 'Liten kropp. Store problemer.',
       grade: '4−', remark: 'Overraskende rund. Mistenkelig fornøyd.',
-      tint: 'fersken', belly: { x: 50, y: 69, w: 32 }, model: { pos: '0 -0.27 0.88', normal: '0 0 1' }
+      tint: 'fersken', belly: { x: 50, y: 69, w: 32 }, model: { pos: '0 -0.27 0.88', normal: '0 0 1' },
+      cut: { ar: '671 / 673', x: 50, y: 68, w: 48 }
     }
   ],
 
@@ -124,4 +128,12 @@ HH.hamsterFigure = function (product, embroidery, opts) {
     '<img src="' + HH.config.img(product.id) + '" alt="' + HH.esc(product.name) + ', en rar heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
     '<span class="stitch" data-stitch style="left:' + b.x + '%;top:' + b.y + '%;max-width:' + b.w + '%;width:max-content;--fs:' + HH.stitchSize(product, text) + '"' + (text ? '' : ' hidden') + '>' + HH.esc(text) + '</span>' +
     '</figure>';
+};
+
+/* Frittstående hamster (uten bakgrunn) med tekst på magelappen. Brukes i toppen og i eskeåpningen. */
+HH.cutout = function (product, text) {
+  var c = product.cut;
+  var longest = String(text || '').split(/\s+/).reduce(function (m, w) { return Math.max(m, HH.chars(w).length); }, 4);
+  return '<span class="cut" style="--ar:' + c.ar + '"><img src="' + HH.config.img('kutt-' + product.id) + '" alt="' + HH.esc(product.name) + '">' +
+    '<span class="cut-lapp"' + (text ? '' : ' hidden') + ' style="--x:' + c.x + '%;--y:' + c.y + '%;--w:' + c.w + '%;--fs:' + Math.min(13, 1.35 * c.w / longest).toFixed(2) + '">' + HH.esc(text) + '</span></span>';
 };

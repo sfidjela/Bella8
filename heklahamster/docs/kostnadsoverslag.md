@@ -45,24 +45,21 @@ Fire prøver koster altså rundt **1 700–2 000 kr** med ekspressfrakt.
 
 Salgspris med brodering: 387 kr (249 + 79 + frakt 59). Uten: 308 kr. Tallene under er uten moms.
 
-| | Med brodering, gunstig | Uten brodering, gunstig | Med brodering, dyrt | Uten brodering, dyrt |
-|---|---|---|---|---|
-| Inntekt | 310 | 246 | 310 | 246 |
-| Hamster levert | 75 | 75 | 125 | 125 |
-| Filt og tråd | 5 | – | 5 | – |
-| Arbeid med lappen (12 min à 250 kr/t) | 50 | – | 50 | – |
-| Eske, silkepapir, QR-lapp | 15 | 15 | 15 | 15 |
-| Porto | 60 | 60 | 145 | 145 |
-| Betalingsgebyr (ca. 3 %) | 12 | 9 | 12 | 9 |
-| **Igjen per salg** | **ca. 93 kr** | **ca. 87 kr** | **ca. −42 kr** | **ca. −48 kr** |
+Rettet 22.12.2026: den første utgaven regnet med 60 kr i porto. Det tallet var gjettet. Forhandlere av postkassepakker
+oppgir 97–109 kr med moms for pakker opptil 1 kg. Bring sin egen prisliste for bedrifter er fortsatt ikke sjekket.
 
-**Det som avgjør marginen er porto, ikke hamsteren.**
+| Uten moms, hamster til 100 kr levert, porto 97–109 kr | Inntekt | Kostnad | **Igjen per salg** |
+|---|---|---|---|
+| I dag, med brodering (387 kr) | 310 | 260–269 | **ca. 41–50 kr** |
+| I dag, uten brodering (308 kr) | 246 | 202–211 | **ca. 35–44 kr** |
+| Fastpris 399 kr, alt med | 319 | 260–269 | ca. 50–59 kr |
+| Fastpris 449 kr, alt med | 359 | 261–270 | **ca. 89–98 kr** |
 
-- Bring sin listepris for Pakke til hentested starter på 145 kr for 1 kg. Da taper dere penger på hvert salg med 59 kr i frakt.
-- Pakke i postkassen er mye billigere, men eska må være flat nok til å gå i postkassen. En 12 cm hamster må kunne klemmes i en flat eske.
-- **Gjør dette først:** be Bring om bedriftspris på Pakke i postkassen, og test om en hamster får plass.
+Kostnaden er hamster, filt (5), 12 min arbeid (50), eske og lapp (15), porto og 3 % betalingsgebyr.
+Broderimaskin, annonser, svinn og testing er **ikke** med. En maskin til 24 000 kr alene tilsvarer ca. 500 salg med dagens margin.
 
-Om du hekler og broderer selv uten å regne lønn, øker marginen med 50 kr per brodert hamster.
+Målene er mindre strenge enn antatt: Bring tillater 45 cm lengde, og lengde + bredde + tykkelse opptil 90 cm.
+Pakker som ikke får plass i postkassen, gir et tillegg. Test med en ekte hamster i en ekte postkasse.
 
 ## 5. CE-merking og økologisk: hva koster det ekstra?
 
@@ -80,8 +77,11 @@ Besluttet: dere broderer og syr på lappene selv i starten.
 - Noen produsenter tar testkostnaden inn i stykkprisen på første ordre. Spør om det.
 - **Viktig:** når dere syr på lappen selv, er dere de som ferdigstiller produktet. Da må lappen og sømmen også være med i
   testen og den tekniske dokumentasjonen, ellers dekker ikke produsentens rapport hamsteren dere selger.
-- Dere har bestemt at hamsterne selges som pynt for voksne. Da kreves ikke CE etter leketøyreglene.
-  **Anbefaling:** dropp CE i starten. Det koster mer per hamster enn hamsteren selv ved små partier.
+- **Rettet 22.12.2026:** her sto det at CE ikke kreves når hamsteren selges som «pynt for voksne». Det holder ikke.
+  EUs veiledning sier at forventet bruk veier tyngre enn hva selgeren kaller varen, og at «dette er ikke en leke» ikke
+  hjelper når varen ser ut som en leke. Et mykt, utstoppet dyr på 12 cm ligger tett på det. Bamser på nøkkelringer
+  er brukt som eksempel på leker.
+  **Anbefaling:** regn CE inn i budsjettet, start med **én** design så det bare trengs én test, og spør DSB skriftlig før innkjøp.
 
 ### Økologisk (GOTS)
 
@@ -105,6 +105,11 @@ skriv «økologisk» på siden før dere har dokumentasjon for hele kjeden.
 5. Oppdater regnestykket med ekte tall.
 
 ## Kilder
+
+- EU-veiledning nr. 20 om leketøysdirektivet: https://webgate.ec.europa.eu/circabc-ewpp/rest/download/57b4ab1d-9adb-4ea2-ac53-e13f0379fcb2
+- Leketøyforskriften: https://lovdata.no/dokument/SF/forskrift/2013-11-18-1403
+- Bring, vilkår for Pakke hjem i postkassen fra 1.12.2026: https://www.bring.no/vilkar/Pakke-hjem-i-postkassen_01122026.pdf
+- Mystore, fraktpriser for små nettbutikker 2026: https://www.mystore.no/blogg/fraktkostnader-for-sm%C3%A5-nettbutikker-i-norge-2026
 
 - ComplianceGate, kostnad for EN 71-testing: https://www.compliancegate.com/product-safety-lab-testing-costs/
 - Plushtoys-factory, EN 71-testing per design: https://plushtoys-factory.com/plush-toy-safety-testing-cost/
