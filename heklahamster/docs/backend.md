@@ -32,7 +32,7 @@ Lenken «Første eier» lager brukeren din. `--behold` beholder databasen fra si
 | `POST hilsen`, `hilsen/meld` | `nokkel`, `grunn` | hilsenen, `medieUrl` virker i to timer |
 | `POST adresse`, `adresse/lagre` | `nokkel, adresse, postnr, sted` | `fornavn, ferdig` |
 | `POST hilsen` med koden fra en merkelapp | `nokkel` = 38 tegn + `.lapp` | `lapp`: det den som hekler trenger (se «Merkelappen»). Er pakken lukket, kommer hilsenen i stedet |
-| `POST min/endre` med koden fra en merkelapp | `nokkel`, `lapp`: `{svar: {hamster, ord}}` / `{angre: true}` / `{gave: fornavn}` | `lapp`, eller nøkkelen til hilsenen når fornavnet er mottakerens |
+| `POST min/endre` med koden fra en merkelapp | `nokkel`, `lapp`: `{svar: {hamster, ord}}` / `{angre: true}` / `{gave: postnummer}` | `lapp`, eller nøkkelen til hilsenen når postnummeret er det pakken ble sendt til |
 | `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted,ventet` / `avbestill: true` | bestillingen slik kjøperen ser den. `egneOrd: true` = kjøperen fant på ordene selv, og har ikke angrerett. `slettet`, `ordSlettet` og `hilsenSlettet` sier hva som er borte |
 
 `forrigeRef` er referansene til tidligere forsøk på den samme bestillingen. Kom et av dem frem likevel (svaret ble borte på veien), tar den rettede plassen, så det blir én hamster. Er noen alt i gang med den første, er det den som gjelder, og svaret har `forste: true`. `ventet: true` betyr at kjøperen trodde mottakeren ikke hadde svart. Har mottakeren svart i mellomtiden, blir svaret `besvart`, så ingen skriver over adressen uten å vite det.
@@ -85,7 +85,7 @@ En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, m
 
 1. Den som hekler, skanner den med mobilkameraet når hamsteren er ferdig, uten å logge inn (`verksted/lapp.html`). Siden spør hvilken hamster den ligner på, og hva som står på magen, uten å røpe svaret. Stemmer begge, går bestillingen videre. Stemmer noe ikke, sier siden stopp, og det står øverst på «I dag».
 2. Den som pakker, skanner den i Verkstedet og får de samme spørsmålene. Så må nummeret på adresselappen stemme.
-3. Når pakken er lukket, åpner koden hilsenen for mottakeren. Mobilen som laget hamsteren, får ikke se den. Er pakken sendt uten at noen har sagt fra i Verkstedet, kan mottakeren skrive fornavnet sitt og få hilsenen likevel.
+3. Når pakken er lukket, åpner koden hilsenen for mottakeren. Mobilen som laget hamsteren, får ikke se den. Er pakken sendt uten at noen har sagt fra i Verkstedet, kan mottakeren skrive postnummeret på esken og få hilsenen likevel. Navnet holder ikke, for det står ofte på magen.
 
 Tilstandene til en merkelapp (`tag_state`): `lages`, `ferdig`, `vent`, `gammel`, `avbestilt`, `pakket`. Siden bak merkelappen viser aldri hvem hamsteren er til, hvem den er fra, eller at det finnes en hilsen med innhold.
 

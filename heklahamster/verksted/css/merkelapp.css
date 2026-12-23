@@ -13,6 +13,9 @@
 /* Teksten er skrevet slik den blir sydd, så den er lett å sammenligne med magen. */
 .ml-ordet { width: 100%; min-height: 72px; padding: 12px 18px; border: 3px solid var(--mose); border-radius: var(--r); background: var(--lin); color: var(--nype); font: 400 clamp(1.5rem, 7vw, 2rem)/1.2 var(--tittel); overflow-wrap: anywhere; touch-action: manipulation; }
 .ml-spor .knapper .knapp { flex: 1 1 auto; min-height: 54px; }
+/* Et nytt skjermbilde hviler et sekund før det tar imot trykk (se M.hvil). */
+.ml-hviler .ml-bilder, .ml-hviler .ml-ord, .ml-hviler .knapper { opacity: .4; }
+.ml-hviler a { pointer-events: none; }
 
 .ml-stopp { border-top: 14px solid var(--nype); margin: -22px -24px 0; padding: 18px 24px 0; }
 .ml-stopp h2 { margin-top: 26px; }

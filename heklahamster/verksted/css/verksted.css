@@ -367,6 +367,10 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
 .skann-spor, .skann-ok, .skann-pakk { max-width: 680px; }
 .skann-ok .knapper .knapp, .skann-spor .knapper .knapp { min-height: 54px; }
 .skann-pakk form { margin-top: 8px; }
+/* Kommer man tilbake fra skriveren, må man se hvilken av hamsterne på bordet det gjelder. */
+.skann-denne { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--papir-kant); }
+.skann-denne img { width: 64px; height: 80px; object-fit: cover; background: var(--lin); }
+.skann-denne p { min-width: 0; overflow-wrap: anywhere; }
 .skann-pakk .felt { max-width: 300px; margin-left: 46px; }
 .skann-pakk .felt input { font-size: 1.5rem; }
 .skann-pakk form .knapp-hoved { min-height: 58px; min-width: 240px; font-size: 1.12rem; }

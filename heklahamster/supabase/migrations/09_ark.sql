@@ -69,8 +69,8 @@ end $$;
 create or replace function hh.tag_state(o hh.orders, p_code text) returns text language sql immutable as $$
   select case
     when o.cancelled_at is not null then 'avbestilt'
-    when o.packed_at is not null or o.shipped_at is not null then 'pakket'
     when right(p_code, 6) <> hh.sheet_for(o) then 'gammel'
+    when o.packed_at is not null or o.shipped_at is not null then 'pakket'
     when o.hold is not null then 'vent'
     when hh.tag_ok(o) then 'ferdig'
     else 'lages' end
@@ -140,18 +140,18 @@ begin
 end $$;
 -- Det samme for den som har arket, men ikke er logget inn. Koden på lappen er nøkkelen, og den kan bare dette.
 create or replace function hh.tag_reply(p_code text, p jsonb) returns jsonb language plpgsql as $$
-declare g hh.greetings; o hh.orders; st text; r jsonb := '{}'; navn text;
+declare g hh.greetings; o hh.orders; st text; r jsonb := '{}';
 begin
   if p_code !~ '^[0-9a-f]{38}$' then perform hh.fail('lenke', 'Denne koden virker ikke. Skann den en gang til.'); end if;
   select * into g from hh.greetings where tag_token = left(p_code, 32);
   if not found then perform hh.fail('lenke', 'Denne koden virker ikke. Skann den en gang til.'); end if;
   select * into o from hh.orders where id = g.order_id for update;
   if p ? 'gave' then
-    -- Pakken er sendt uten at noen har sagt fra i Verkstedet, eller mobilen har skannet lappen før. Den som har fått hamsteren, skal ikke møte en hekleoppskrift av den grunn. Fornavnet sitt vet de, og den som hekler, har aldri sett det.
+    -- Pakken er sendt uten at noen har sagt fra i Verkstedet, eller mobilen har skannet lappen før. Den som har fått hamsteren, skal ikke møte en hekleoppskrift av den grunn.
+    -- Postnummeret står på esken, og den som hekler, har aldri sett det. Et navn holder ikke, for det står ofte på magen.
     if o.cancelled_at is not null or o.payment = 'venter' or g.hidden_at is not null then return '{"gave": false}'; end if;
     if not hh.hit('gave:' || o.id, 5, 86400) then return '{"gave": false, "forMange": true}'; end if;
-    navn := lower(hh.line(p ->> 'gave'));
-    if navn = '' or not (navn = lower(o.recipient_name) or split_part(navn, ' ', 1) = any (string_to_array(lower(regexp_replace(o.recipient_name, '[-,.]', ' ', 'g')), ' '))) then return '{"gave": false}'; end if;
+    if coalesce(o.zip, '') !~ '^\d{4}$' or btrim(coalesce(p ->> 'gave', '')) <> o.zip then return '{"gave": false}'; end if;
     perform hh.log(o.id, null, 'lapp', 'Mottakeren har hamsteren og åpnet hilsenen' || case when o.packed_at is null and o.shipped_at is null then '. Den var ikke merket som pakket' else '' end);
     return jsonb_build_object('gave', true, 'side', o.brand, 'nokkel', g.token);
   end if;
@@ -173,6 +173,8 @@ begin
     if o.address = 'slettet' then return null; end if;      -- alt om den er slettet
     return jsonb_build_object('lapp', hh.tag_json(o, hh.tag_state(o, left(p_token, 38)), o.id || 'a'));
   end if;
+  -- En gammel merkelapp kan henge på en hamster som ble lagt på hylla og sendt til noen andre. Den skal aldri åpne hilsenen.
+  if v_lapp and o.words_deleted_at is null and hh.tag_state(o, p_token) = 'gammel' then return null; end if;
   if g.hidden_at is not null or o.cancelled_at is not null then return null; end if;
   if o.shipped_at is not null and g.opened_at is null then
     update hh.greetings set opened_at = now() where order_id = o.id;

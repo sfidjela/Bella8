@@ -46,11 +46,11 @@
   /* Alle feil har .kode, .felt og en melding som kan vises rett til den som jobber. */
   function feil(kode, melding, felt, status) { var e = new Error(melding); e.kode = kode; e.felt = felt || ''; e.status = status || 0; return e; }
   V.kall = function (vei, data) {
-    return fetch('/api/' + vei, { method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin', cache: 'no-store', headers: data ? { 'content-type': 'application/json', 'x-hh': '1' } : {} })
+    return fetch('/api/' + vei, { method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin', cache: 'no-store', headers: data ? { 'content-type': 'application/json', 'x-hh': '1' } : {}, signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined })
       .catch(function () { throw feil('nett', 'Får ikke kontakt. Sjekk nettet og prøv igjen.'); })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.ok) return j;
-        var f = j.feil || {};
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j) return j;
+        var f = (j || {}).feil || {};
         throw feil(f.kode || 'server', f.melding || 'Noe gikk galt. Prøv igjen.', f.felt, r.status);
       }); });
   };

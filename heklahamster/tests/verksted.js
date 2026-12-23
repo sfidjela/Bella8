@@ -34,7 +34,7 @@ async function run(label, vis) {
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push(e.message));
-    p.on('console', m => { if (m.type() === 'error' && !/status of (401|403|404|409|400)/.test(m.text())) errors.push(m.text()); });     // svar vi ber om selv, som feil passord, er ikke feil i siden
+    p.on('console', m => { if (m.type() === 'error' && !/status of (401|403|404|409|400)/.test(m.text()) && !(p.utenNett && /ERR_FAILED/.test(m.text()))) errors.push(m.text()); });     // svar vi ber om selv, som feil passord, er ikke feil i siden
     p.on('response', r => { if (r.status() === 404 && !/\/api\//.test(r.url())) errors.push('mangler: ' + r.url()); });
     return p;
   };
@@ -126,21 +126,27 @@ async function run(label, vis) {
   await smal('arket på mobilen'); await shot('6-lapp-arket', true);
   await page.click('#ferdig'); await page.locator('.ml-bilder').waitFor();
   check(await page.locator('.ml-bilde').count() === 3 && !/Stripehamsteren|Du er savnet/.test(await page.locator('#lapp').innerText()), 'det første spørsmålet røper ikke svaret'); await smal('det første spørsmålet'); await shot('7-lapp-hvilken');
+  { await page.waitForTimeout(1050); await page.locator('.ml-bilde img[alt="Stripehamsteren"]').click(); await page.locator('.ml-ord').waitFor(); const b = await page.locator('.ml-ordet').first().boundingBox();
+    for (const ms of [50, 300, 300]) { await page.waitForTimeout(ms); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
+    await page.waitForTimeout(200); check(await page.locator('.ml-ord').isVisible() && /Spørsmål 2/.test(await page.locator('#lapp').innerText()), 'raske trykk på bildet svarer ikke på det neste spørsmålet også'); await page.getByText('Tilbake til bildene').click(); }
   { const feil = await page.locator('.ml-bilde img').evaluateAll(b => b.map(i => i.alt).filter(a => a !== 'Stripehamsteren')[0]); await svar(feil, 'Du er savnet');
     check(await tilTittel(/^Stopp\. Dette stemmer ikke/) && new RegExp('Du har\\s+' + feil + '[\\s\\S]*Det skal være\\s+Stripehamsteren').test((await page.locator('.ml-stopp').innerText()).replace(/\u00ad/g, '')) && !/Det skal stå/.test(await page.locator('.ml-stopp').innerText()), 'feil hamster til merkelappen: siden sier stopp, og viser hva som er galt'); }
   await smal('stopp'); await shot('8-lapp-stopp', true);
   await page.click('#igjen'); await svar('Stripehamsteren', null); check(await til(async () => /Det skal stå/.test(await page.locator('.ml-stopp').innerText())) && !/Det skal være/.test(await page.locator('.ml-stopp').innerText()), 'feil ord på magen: siden viser hva som skal stå');
   page = [heklers, heklers = page][0]; check((await hent(o.nr)).steg === 'hekle', 'den går ikke videre når noe ikke stemmer');
   await ga('#idag'); await page.evaluate(() => V.oppdater()); check(await til(async () => (await page.locator('.forst').innerText()).includes(o.nr + ' stemte ikke')), 'og det står øverst på «I dag»'); await shot('9-stemte-ikke');
-  page = [heklers, heklers = page][0]; await page.click('#igjen'); await svar('Stripehamsteren', 'Du er savnet'); check(await tilTittel(/^Alt stemmer$/), 'riktig hamster og riktige ord: alt stemmer'); await shot('10-lapp-stemmer');
+  page = [heklers, heklers = page][0]; await page.click('#igjen');
+  { let gang = 0; page.utenNett = true; const tregt = async r => { gang++; if (gang > 1) return r.fallback(); await new Promise(f => setTimeout(f, 900)); await r.abort(); }; await page.route('**/api/min/endre', tregt); await svar('Stripehamsteren', 'Du er savnet');
+    check(await tilTittel(/^Sjekker …$/, 800), 'mens svaret sendes, står det «Sjekker …»'); check(await tilTittel(/^Svaret kom ikke frem$/), 'er nettet borte, sier siden det, og ikke at noe er feil'); await page.locator('#send').click(); }
+  check(await tilTittel(/^Alt stemmer$/), 'riktig hamster og riktige ord: alt stemmer'); await shot('10-lapp-stemmer');
   await page.waitForTimeout(1050); await page.click('#angre'); check(await tilTittel(/Er hamsteren ferdig/), 'den som trykket feil, kan angre'); await page.waitForTimeout(1050); await page.click('#ferdig'); await svar('Stripehamsteren', 'Du er savnet'); await tilTittel(/^Alt stemmer$/);
   { const sma = await page.evaluate(() => [...document.querySelectorAll('button, a, summary')].filter(e => e.offsetParent).map(e => [e.textContent.trim().slice(0, 30), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44)); check(!sma.length, 'alt man trykker på der, er minst 44 px høyt', JSON.stringify(sma)); }
   page = [heklers, heklers = page][0]; await page.evaluate(() => V.oppdater()); await ga('#idag/pakke');
   check(await til(() => lapp(o.nr, 'pakke').isVisible()) && await page.locator('.forst').count() === 0, 'da ligger den under «Pakk»'); await ga('#idag'); check(!/stemte ikke/.test(await page.locator('.idag').innerText()), 'og beskjeden øverst er borte');
   // Pakken er sendt, men ingen har sagt fra i Verkstedet. Mottakeren skal likevel få hilsenen.
-  { const m = await lagSide(browser); await apne(m, her(koden)); await m.locator('.lp-gave summary').click(); await m.fill('#lpNavn', 'Per'); await m.locator('.lp-gave [type=submit]').click();
-    check(await til(async () => /Det navnet står ikke på denne pakken/.test(await m.locator('#lpFeil').innerText())), 'den som ikke vet hvem den er til, får ikke hilsenen'); await smal('gave', m);
-    await m.fill('#lpNavn', 'ingrid'); await m.locator('.lp-gave [type=submit]').click(); check(await til(async () => /\/hilsen\.html#[0-9a-f]{32}$/.test(m.url())), 'men mottakeren får den med fornavnet sitt', m.url()); await m.context().close(); }
+  { const m = await lagSide(browser); await apne(m, her(koden)); await m.locator('.lp-gave summary').click(); await m.fill('#lpPost', '7031'); await m.locator('.lp-gave [type=submit]').click();
+    check(await til(async () => /Det er ikke postnummeret på denne pakken/.test(await m.locator('#lpFeil').innerText())), 'den som ikke vet hvem den er til, får ikke hilsenen'); await smal('gave', m);
+    await m.fill('#lpPost', '7030'); await m.locator('.lp-gave [type=submit]').click(); check(await til(async () => /\/hilsen\.html#[0-9a-f]{32}$/.test(m.url())), 'men mottakeren får den med postnummeret på esken', m.url()); await m.context().close(); }
 
   // ---------- Pakk, med kamera ----------
   const bilder = await page.evaluate(tekst => {        // en film av QR-koden, som JPEG-bilder etter hverandre
@@ -162,7 +168,7 @@ async function run(label, vis) {
   check(!/Stripehamsteren|Du er savnet|Ingrid/.test(await page.locator('#innhold').innerText()), 'heller ikke her røper siden svaret'); await smal('spørsmålet når den pakkes');
   await svar('Stripehamsteren', null); check(await til(async () => /Ikke pakk denne/.test(await page.locator('.ml-stopp').innerText())), 'stemmer ikke ordene, skal den ikke pakkes'); await shot('12-ikke-pakk', true);
   await page.waitForTimeout(1050); await page.getByText('Sjekk en gang til').click(); await svar('Stripehamsteren', 'Du er savnet');
-  check(await tilTittel(/^Nå adresselappen$/) && /ikke skrevet ut ennå/.test(await page.locator('.skann-pakk').innerText()) && await page.locator('#aNr').count() === 0, 'hamsteren stemmer. Så kommer adresselappen, og den må skrives ut først');
+  check(await tilTittel(/^Nå adresselappen$/) && /ikke skrevet ut ennå/.test(await page.locator('.skann-pakk').innerText()) && await page.locator('#aNr').count() === 0, 'hamsteren stemmer. Så kommer adresselappen, og den må skrives ut først'); check(/Stripehamsteren[\s\S]*«Du er savnet»/.test(await page.locator('.skann-denne').innerText()) && await page.locator('.skann-denne img').isVisible(), 'og siden viser hvilken hamster det gjelder');
   await page.waitForTimeout(1050); await page.locator('.skann-pakk .knapp-hoved').click(); await page.locator('.ut-adresse').waitFor();
   { const a = await page.locator('.ut-adresse').innerText(); check(/Ingrid Prøve/.test(a) && /Eksempelveien 4/.test(a) && /7030 TRONDHEIM/.test(a) && a.includes(o.nr) && !/hamster|savnet|Kjersti/i.test(a), 'adresselappen har navn, adresse og nummer, og sier ikke hva som er inni', a); }
   await skrivUt(true); await page.locator('.ut-neste a').click(); check(await til(() => page.locator('#aNr').isVisible()), 'etter utskriften fortsetter pakkingen der den slapp'); await smal('adresselappen'); await shot('13-adresselappen', true);
@@ -173,7 +179,9 @@ async function run(label, vis) {
   const blind = await lagSide(browser, tilstand); await blind.goto(BASE + '/verksted/#skann/pakke/' + feilOrdre.nr);      // en maskin uten kamera
   check(await til(async () => /ikke noe kamera/.test(await blind.locator('.kamera').innerText())), 'uten kamera sier siden hva man gjør i stedet');
   await blind.fill('#nr', feilOrdre.nr); await blind.locator('#nummer [type=submit]').click(); check(await tilTittel(/^Hvilken ligner den på\?$/, 6000, blind), 'nummeret på merkelappen kan skrives inn. Spørsmålene er de samme');
-  await svar('Glishamsteren', 'Hvorfor?', blind); await tilTittel(/^Nå adresselappen$/, 6000, blind); await blind.waitForTimeout(1050); await blind.locator('[data-posten]').click(); await blind.fill('#aNr', '0155'); await blind.locator('.skann-pakk [type=submit]').click();
+  await svar('Glishamsteren', 'Hvorfor?', blind); await tilTittel(/^Nå adresselappen$/, 6000, blind);
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }), l = (await V.api('lapper', { ids: [o.id] })).lapper[0]; await V.api('lapper', { ids: [o.id], skrevetUt: 'adresse', rev: { [o.id]: l.rev } }); }, feilOrdre.nr);
+  check(await til(() => blind.locator('#aNr').isVisible(), 9000), 'skrives lappen ut på en annen maskin, går siden videre av seg selv'); await blind.waitForTimeout(1050); await blind.locator('[data-posten]').click(); await blind.fill('#aNr', '0155'); await blind.locator('.skann-pakk [type=submit]').click();
   check(await til(async () => /Stopp/.test(await blind.locator('#aFeil').innerText())), 'med en lapp fra Posten er det postnummeret som må stemme', await blind.locator('#aFeil').innerText().catch(() => ''));
   await page.context().close(); page = blind;      // resten uten kamera, ellers leser det den samme koden om og om igjen
 

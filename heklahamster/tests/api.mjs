@@ -344,12 +344,18 @@ await gjor(p3, 'sjekk', 'hekle'); const foer = (await hylla()).length; await eie
 lik('byttet hamster: den gamle på hylla, og en ny må hekles', [(await hylla()).length - foer, (await se(p3)).erHeklet, (await se(p3)).steg], [1, false, 'sjekk']);
 await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); lik('byttet tilbake: den som var heklet, er der ennå, men lappen må skannes igjen', [(await se(p3)).erHeklet, (await se(p3)).steg], [true, 'hekle']);
 
+// ---------- En gammel merkelapp kan henge på en hamster fra hylla, og havne hos en annen ----------
+{ const o = await nyordre({ brodering: '', hilsen: { type: 'tekst', tekst: 'Bare til deg', visAvsender: false } }), lapp = async () => (await papir(o.id))[0].lappLenke.split('#')[1]; await gjor(o, 'sjekk', 'hekle'); const gml = await lapp();
+  await eier.v('ordre_endre', { id: o.id, hamster: 'polse' }); await gjor(o, 'sjekk', 'hekle', 'pakke'); const ny = await lapp(), hva = async (k) => { const r = await gjest.api('hilsen', { nokkel: k }); return [r.s, r.j.tekst]; };
+  lik('pakket: den nye merkelappen åpner hilsenen, den gamle gjør det ikke', [await hva(ny), await hva(gml), (await skann(gml + '.lapp')).j.lapp.tilstand], [[200, 'Bare til deg'], [404, undefined], 'gammel']);
+  await gjor(o, 'sende'); lik('det samme når den er sendt', [await hva(ny), await hva(gml)], [[200, 'Bare til deg'], [404, undefined]]); }
+
 // ---------- Mottakeren skanner, men ingen har merket den som pakket ----------
 { const o = await nyordre({ mottaker: { navn: 'Anne-Grethe Lie', modus: 'har', adresse: 'Lia 3', postnr: '5003', sted: 'Bergen' }, hilsen: { type: 'tekst', tekst: 'Bare til deg', visAvsender: false } }); await gjor(o, 'sjekk'); const kode = (await papir(o.id))[0].lappLenke.split('#')[1], jeg = (gave) => svar({ gave }, kode);
   er('siden viser arbeidet, og røper ingenting', (await skann(kode)).j.lapp.tilstand === 'lages' && !/Anne|Lie|Bare til deg/.test(JSON.stringify((await skann(kode)).j)));
-  lik('feil navn og tomt felt åpner ingenting', [(await jeg('Kari')).j, (await jeg(' ')).j, (await jeg('L')).j], [{ gave: false }, { gave: false }, { gave: false }]);
-  { const r = (await jeg(' grethe ')).j; lik('riktig fornavn åpner hilsenen', [r.gave, r.side, r.nokkel === o.hilsenNokkel], [true, 'varm', true]); } er('loggen sier at den ikke var merket som pakket', /ikke merket som pakket/.test(JSON.stringify((await se(o)).logg)));
-  await jeg('Per'); lik('og så er det slutt på forsøkene', (await jeg('Anne')).j, { gave: false, forMange: true });
+  lik('feil postnummer, tomt felt og navnet på magen åpner ingenting', [(await jeg('5004')).j, (await jeg(' ')).j, (await jeg('Anne-Grethe')).j], [{ gave: false }, { gave: false }, { gave: false }]);
+  { const r = (await jeg(' 5003 ')).j; lik('postnummeret på esken åpner hilsenen', [r.gave, r.side, r.nokkel === o.hilsenNokkel], [true, 'varm', true]); } er('loggen sier at den ikke var merket som pakket', /ikke merket som pakket/.test(JSON.stringify((await se(o)).logg)));
+  await jeg('0001'); lik('og så er det slutt på forsøkene', (await jeg('5003')).j, { gave: false, forMange: true });
   await gjor(o, 'hekle', 'pakke'); lik('mottakeren kan melde fra med koden på lappen', [(await gjest.api('hilsen/meld', { nokkel: kode, grunn: 'Ekkel' })).s, (await se(o)).meldt], [200, true]); }
 
 // ---------- Tapt svar, og meldinger ----------

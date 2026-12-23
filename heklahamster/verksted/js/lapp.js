@@ -7,9 +7,9 @@
   var rot = $('lapp'), kode = '', l = null, omgang = 0;
 
   function api(vei, data) {
-    return fetch('../api/' + vei, { method: 'POST', body: JSON.stringify(data), credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', 'x-hh': '1' } })
+    return fetch('../api/' + vei, { method: 'POST', body: JSON.stringify(data), credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', 'x-hh': '1' }, signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined })
       .catch(function () { throw { melding: 'Vi får ikke kontakt. Sjekk at mobilen har nett, og prøv igjen.' }; })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok) return j; throw { status: r.status, melding: (j.feil || {}).melding || 'Noe gikk galt hos oss. Vent litt, og prøv igjen.' }; }); });
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (r.ok && j) return j; throw { status: r.status, melding: ((j || {}).feil || {}).melding || 'Noe gikk galt hos oss. Vent litt, og prøv igjen.' }; }); });
   }
   var svar = function (s) { return api('min/endre', { nokkel: kode, lapp: s }).then(function (r) { if (r.lapp) l = r.lapp; return r; }); };
   /* Den som har vært innlogget i Verkstedet på denne mobilen, kan gå rett til pakkingen (se kjerne.js). */
@@ -21,8 +21,9 @@
   function glem() { try { localStorage.setItem('hh_laget', (localStorage.getItem('hh_laget') || '').split(' ').filter(function (k) { return k && k !== kode.slice(0, 10); }).join(' ')); } catch (e) { /* privat modus */ } }
   function dag(d) { return new Date(d + 'T12:00:00').toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }); }
 
+  var trykket = -1e4; document.addEventListener('click', function () { trykket = Date.now(); }, true);
   function vis(html, tittel) {
-    rot.innerHTML = '<div class="lapp">' + html + '</div>'; window.scrollTo(0, 0);
+    rot.innerHTML = '<div class="lapp">' + html + '</div>'; window.scrollTo(0, 0); if (Date.now() - trykket < 15000) M.hvil(rot.firstChild);
     var h = rot.querySelector('h1'); h.tabIndex = -1; h.focus({ preventScroll: true });
     document.title = (tittel || h.textContent) + ' – Merkelappen';
   }
@@ -97,16 +98,16 @@
 
   // ---------- Noen glemte å si fra at den er pakket, og nå står mottakeren her ----------
   function gave() {
-    $('gave').innerHTML = '<details class="lp-gave"><summary>Har du fått denne hamsteren i gave?</summary><form novalidate><p>Så hyggelig! Skriv fornavnet ditt, slik det sto på pakken, så åpner vi hilsenen din.</p>' +
-      '<div class="felt"><label for="lpNavn">Fornavnet ditt</label><input id="lpNavn" autocomplete="given-name" maxlength="40" aria-describedby="lpFeil"></div><p class="feil" id="lpFeil" role="alert" hidden></p><button type="submit" class="knapp">Åpne hilsenen</button></form></details>';
+    $('gave').innerHTML = '<details class="lp-gave"><summary>Har du fått denne hamsteren i gave?</summary><form novalidate><p>Så hyggelig! Skriv postnummeret som sto på esken, så åpner vi hilsenen din.</p>' +
+      '<div class="felt"><label for="lpPost">Postnummeret på esken</label><input id="lpPost" inputmode="numeric" autocomplete="postal-code" maxlength="4" aria-describedby="lpFeil"></div><p class="feil" id="lpFeil" role="alert" hidden></p><button type="submit" class="knapp">Åpne hilsenen</button></form></details>';
     var f = $('gave').querySelector('form'), p = $('lpFeil'), b = f.querySelector('button'), si = function (t) { p.textContent = t; p.hidden = false; };
     f.onsubmit = function (e) {
-      e.preventDefault(); p.hidden = true; if (!$('lpNavn').value.trim()) { si('Skriv fornavnet ditt.'); return $('lpNavn').focus(); }
+      e.preventDefault(); p.hidden = true; if (!/^\d{4}$/.test($('lpPost').value.trim())) { si('Skriv de fire sifrene i postnummeret.'); return $('lpPost').focus(); }
       b.disabled = true;
-      api('min/endre', { nokkel: kode, lapp: { gave: $('lpNavn').value } }).then(function (r) {
+      api('min/endre', { nokkel: kode, lapp: { gave: $('lpPost').value } }).then(function (r) {
         if (r.gave) glem();      // mobilen er mottakerens, så neste gang åpner lappen hilsenen med en gang
         if (r.gave) return location.assign('../' + (r.side === 'frekk' ? 'frekk/' : '') + 'hilsen.html#' + r.nokkel);
-        b.disabled = !!r.forMange; si(r.forMange ? 'Det var for mange forsøk. Prøv igjen i morgen.' : 'Det navnet står ikke på denne pakken. Skriv det slik det sto på pakken.'); $('lpNavn').select();
+        b.disabled = !!r.forMange; si(r.forMange ? 'Det var for mange forsøk. Prøv igjen i morgen.' : 'Det er ikke postnummeret på denne pakken. Se etter på esken den kom i.'); $('lpPost').select();
       }).catch(function (x) { b.disabled = false; si(x.melding || 'Prøv en gang til.'); });
     };
   }

@@ -211,7 +211,7 @@
       },
       hamster: function () {
         var valg = alle.filter(function (h) { return h.aktiv || h.id === o.hamster.id; }).map(function (h) { return [h.id, h.navn]; });
-        return V.sporr({ tittel: 'Bytt hamster', tekst: o.erHeklet ? 'Den er alt heklet. Bytter du, legges den på hylla, og det må hekles en ny til ' + o.nr + '.' : o.gjort.sjekk ? 'Arket er alt skrevet ut. Bytter du, må du ta det tilbake og skrive ut et nytt.' : '', felt: [{ navn: 'hamster', ledetekst: 'Hvilken skal lages?', valg: valg, verdi: o.hamster.id }], ja: 'Bytt',
+        return V.sporr({ tittel: 'Bytt hamster', tekst: o.erHeklet ? 'Den er alt heklet. Bytter du, tar du av merkelappen og legger den på hylla, og det må hekles en ny til ' + o.nr + '.' : o.gjort.sjekk ? 'Arket er alt skrevet ut. Bytter du, må du ta det tilbake og skrive ut et nytt.' : '', felt: [{ navn: 'hamster', ledetekst: 'Hvilken skal lages?', valg: valg, verdi: o.hamster.id }], ja: 'Bytt',
           utfor: function (f) { return f.hamster === o.hamster.id ? null : endre({ hamster: f.hamster }); } }).then(lagret('Hamsteren er byttet.' + (o.gjort.sjekk ? ' Kast det gamle arket, og skriv ut et nytt.' : ''), { hamster: o.hamster.id }));
       },
       adresse: function () {
