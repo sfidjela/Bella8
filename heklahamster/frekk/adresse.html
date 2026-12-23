@@ -7,9 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f7e83d">
 <title>Hvor skal pakken?</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@400;600;700&family=Gochi+Hand&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<link rel="preload" href="../assets/skrifter/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/skrifter/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/sider.css">
 </head>
@@ -27,14 +29,17 @@
 /* Siden mottakeren får på SMS når avsenderen ikke har adressen.
    Den vet bare fornavnet. Ingenting om avsender, hamster eller hilsen vises her. */
 (function () {
-  var root = document.getElementById('ask'), esc = HH.esc, token = '', name = '';
+  var root = document.getElementById('ask'), esc = HH.esc, token = '', name = '', test = false, written = null;     // written: det mottakeren selv har skrevet mens siden er åpen
   var $ = function (id) { return document.getElementById(id); };
   var FIELDS = { adresse: 'aAddress', postnr: 'aZip', sted: 'aCity' };   // navnene serveren bruker → feltet i skjemaet
 
-  function form() {
+  /* fix: skjemaet åpnes igjen for å rette. Adressen vi har fra før vises aldri, for lenken kan ligge hos avsenderen også. */
+  function form(fix) {
     root.innerHTML = HH.brandLine() +
-      '<h1 class="gr-title">' + (name ? '<span class="ask-name' + (HH.chars(name).length > 9 ? ' is-long' : '') + '">' + esc(name) + ',</span> noen' : 'Noen') + ' vil sende deg noe.</h1>' +
-      '<p class="gr-lead">Vi kan ikke si hva det er eller hvem det er fra, men vi trenger adressen din.</p>' +
+      (fix ? '<h1 class="gr-title">Ny forklaring?</h1><p class="gr-lead">' + (written ? 'Rett det som ble feil.' : 'Skriv hele adressen på nytt. Den vi har, viser vi ikke til noen.') + '</p>'
+        : '<h1 class="gr-title">' + (name ? '<span class="ask-name' + (HH.chars(name).length > 9 ? ' is-long' : '') + '">' + esc(name) + ',</span> noen' : 'Noen') + ' vil sende deg noe.</h1>' +
+          '<p class="gr-lead">Vi kan ikke si hva det er eller hvem det er fra, men vi trenger adressen din.</p>') +
+      (test ? '<p class="note prove">Vi øver fortsatt. Dette er en prøve, så det kommer ingen pakke.</p>' : '') +
       '<form class="form ask-form" id="askForm" novalidate>' +
         '<div class="field"><label for="aAddress">Gateadresse</label>' +
           '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
@@ -49,18 +54,24 @@
         '<button class="btn btn-big" type="submit" id="askGo">Send hit</button>' +
         '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken. <a href="../personvern.html">Personvern</a></p>' +
       '</form>';
-    HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; });
+    HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; ['aAddress', 'aZip', 'aCity'].forEach(fine); });
     $('aZip').addEventListener('input', function (e) {
       var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-      if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip') && $('aZip').value === zip) $('aCity').value = c; });
+      if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip') && $('aZip').value === zip) { $('aCity').value = c; fine('aCity'); } });
     });
+    $('askForm').addEventListener('input', function (e) { fine(e.target.id); });      // feilen forsvinner når man begynner å rette
     $('askForm').addEventListener('submit', send);
+    if (fix) {
+      if (written) { $('aAddress').value = written.address; $('aZip').value = written.zip; $('aCity').value = written.city; }
+      $('aAddress').focus();
+    }
   }
 
   function err(id, text) {
     var el = $(id + 'Err'); el.textContent = text; el.hidden = !text;
     if (id !== 'ask') { if (text) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid'); }
   }
+  function fine(id) { err(id, ''); }
   function send(e) {
     e.preventDefault();
     var v = { address: $('aAddress').value.trim(), zip: $('aZip').value.trim(), city: $('aCity').value.trim() };
@@ -68,17 +79,27 @@
     var bad = root.querySelector('[aria-invalid]');
     if (bad) { bad.focus(); return; }
     var go = $('askGo'); go.disabled = true; go.textContent = 'Sender …';
-    HH.store.saveAddress(token, v).then(thanks, function (x) {
+    HH.store.saveAddress(token, v).then(function () { written = v; thanks(true); }, function (x) {
       go.disabled = false; go.textContent = 'Send hit';
       if (x.kode === 'lenke') return unknown();
+      if (x.kode === 'for_sent') return tooLate();
       var id = FIELDS[x.felt] || 'ask';
       err(id, x.message);
       if (id !== 'ask') $(id).focus();
     });
   }
 
-  function thanks() {
-    root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Takk. Da finner den fram.</h1><p class="gr-lead">Prøv å se overrasket ut når den kommer.</p>';
+  function thanks(canFix) {
+    root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Takk. Da finner den fram.</h1>' +
+      '<p class="gr-lead">' + (test ? 'Dette var en prøve, så det kommer ingen pakke. Øv gjerne på å se overrasket ut.' : 'Prøv å se overrasket ut når den kommer.') + '</p>' +
+      (canFix ? '<p><button class="link" type="button" id="askFix">Rett adressen</button></p>' : '') +
+      '<div class="ask-spor"><p>Alt vi har på avsenderen:</p><div aria-hidden="true">' + HH.yarnPrint('avtrykk0', 'var(--penn)') + '</div></div>';
+    if (canFix) $('askFix').addEventListener('click', function () { form(true); });
+    root.querySelector('h1').focus();
+  }
+  function tooLate() {
+    root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">For sent.</h1><p class="gr-lead">Pakken er lukket og går til adressen vi har fra før. Er den feil, skriver du til <span data-firma="epost">oss</span> med en gang.</p>';
+    HH.applyCompany(root);
     root.querySelector('h1').focus();
   }
   function unknown() {
@@ -87,11 +108,12 @@
   }
 
   function load() {
-    token = location.hash.replace(/^#/, '');
+    token = location.hash.replace(/^#/, ''); written = null;
     HH.fetchInto(root, HH.brandLine() + '<p class="gr-title gr-wait" role="status">Et øyeblikk …</p>', function () { return HH.store.getAddressRequest(token); }, function (r) {
       if (!r) return unknown();
-      if (r.done) return thanks();
-      name = r.firstName; form();
+      name = r.firstName; test = !!r.test;
+      if (r.done) return thanks(r.canFix);
+      form();
     });
   }
   window.addEventListener('hashchange', load);

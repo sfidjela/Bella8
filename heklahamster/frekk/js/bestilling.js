@@ -106,10 +106,10 @@
       $('fOrd').addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim() === o.brodering) return shut(); change({ brodering: i.value.trim() }, { brodering: 'bOrd' }, function () { return 'Lagret. Nå skal det stå «' + o.brodering + '».'; }); });
     }
     if (open === 'adresse') {
-      HH.addressLookup($('bAdr'), function (a) { $('bAdr').value = a.address; $('bPostnr').value = a.zip; $('bSted').value = a.city; });
+      HH.addressLookup($('bAdr'), function (a) { $('bAdr').value = a.address; $('bPostnr').value = a.zip; $('bSted').value = a.city; ['bAdr', 'bPostnr', 'bSted'].forEach(fine); });
       $('bPostnr').addEventListener('input', function (e) {
         var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-        if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('bPostnr') && $('bPostnr').value === zip) $('bSted').value = c; });
+        if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('bPostnr') && $('bPostnr').value === zip) { $('bSted').value = c; fine('bSted'); } });
       });
       $('fAdr').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -119,6 +119,9 @@
     }
     if (open === 'avbestill') { $('bAvbTittel').focus(); $('fAvb').addEventListener('submit', function (e) { e.preventDefault(); change({ avbestill: true }, {}, function () { return ''; }); }); }
   }
+  /* Feilen har gjort jobben sin når kunden begynner å rette. */
+  function fine(id) { var p = $(id + 'Err'); if (p) { p.hidden = true; $(id).removeAttribute('aria-invalid'); } }
+  root.addEventListener('input', function (e) { if (e.target.id) fine(e.target.id); });
   function shut() { var was = open; open = ''; draw(); var b = root.querySelector('[data-apne="' + was + '"]'); if (b) b.focus(); }
 
   /* felt: navnet serveren bruker → feltet i skjemaet, så feilen havner på riktig sted. */

@@ -48,7 +48,7 @@
     if (g.type === 'video') return '<video id="grMedia" controls playsinline preload="metadata" src="' + esc(url) + '"></video><p class="err" id="grMediaErr" role="alert" hidden></p>';
     return '<div class="opptak" id="grTape">' +
         '<button class="opptak-knapp" type="button" id="grPlay" aria-label="Spill av"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-spill" d="M7 4.5v15l13-7.5z"/><path class="i-pause" d="M6 4.5h4.4v15H6zM13.6 4.5H18v15h-4.4z"/></svg></button>' +
-        '<div class="opptak-linje"><svg viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path class="o1" d="' + LINE + '"/><path class="o2" pathLength="1" d="' + LINE + '"/></svg>' +
+        '<div class="opptak-linje"><svg viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path d="' + LINE + '"/></svg><svg class="o-gaatt" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path d="' + LINE + '"/></svg>' +
           '<input type="range" id="grSeek" min="0" max="100" step="0.5" value="0" aria-label="Hvor i opptaket"></div>' +
         '<p class="opptak-tekst"><span id="grSays">Opptak fra avhøret</span><span id="grTime">0:00</span></p>' +
         '<audio id="grMedia" preload="metadata" src="' + esc(url) + '"></audio></div><p class="err" id="grMediaErr" role="alert" hidden></p>';
@@ -166,9 +166,9 @@
     function set(on, text) { tape.classList.toggle('spiller', on); btn.setAttribute('aria-label', on ? 'Pause' : 'Spill av'); talk(on); if (text) says.textContent = text; tick(); }
     m.addEventListener('play', function () { set(true, 'Den forklarer seg'); });
     m.addEventListener('pause', function () { if (!m.ended) set(false, 'Den tenker seg om'); });
-    m.addEventListener('ended', function () { wanted = false; set(false, 'Det var alt den ville si'); });
+    m.addEventListener('ended', function () { wanted = false; set(false, 'Mer sier den ikke'); });
     ['timeupdate', 'loadedmetadata', 'durationchange', 'progress'].forEach(function (n) { m.addEventListener(n, tick); });
-    btn.addEventListener('click', function () { if (m.paused) start(); else { wanted = false; m.pause(); } });
+    btn.addEventListener('click', function () { if (m.paused) start(); else { wanted = false; m.pause(); set(false, 'Den tenker seg om'); } });   // knappen svarer med en gang
     seek.addEventListener('input', function () { var d = length(); if (d) { m.currentTime = seek.value / 100 * d; tick(); } });
     return start;
   }

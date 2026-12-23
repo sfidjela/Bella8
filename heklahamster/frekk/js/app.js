@@ -16,9 +16,11 @@
 
   // Overskriften kan endres i verkstedet. Blir en linje for lang, krymper alle tre i stedet for å renne ut.
   function fitTitle() {
-    var h = $('heroTitle'), room = h.clientWidth - parseFloat(getComputedStyle(h).paddingLeft);
+    var h = $('heroTitle'), marg = parseFloat(getComputedStyle(h).paddingLeft), room = h.clientWidth - marg - Math.min(marg, 24);
     h.style.removeProperty('--krymp');
-    var widest = Math.max.apply(null, [].map.call(h.children, function (el) { return el.scrollWidth; }));
+    var widest = Math.max.apply(null, [].map.call(h.children, function (el) {     // selve teksten, ikke linja den står på
+      var r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width;
+    }));
     if (widest > room + 1) h.style.setProperty('--krymp', (room / widest).toFixed(3));
   }
   fitTitle();
@@ -59,7 +61,9 @@
         '<span class="product-no" aria-hidden="true">' + (i + 1) + '</span><span class="visually-hidden">' + p.nameHtml + '</span>' +
       '</button>';
     }).join('');
-    $('products').classList.toggle('er-mange', cfg.products.length > 14);
+    // Blir de mange, står de i flere rader på stor skjerm også.
+    ['products', 'heroThumbs'].forEach(function (id) { $(id).classList.toggle('er-mange', cfg.products.length > 14); });
+    $('products').style.setProperty('--kol', Math.min(14, Math.ceil(cfg.products.length / 2)));
     pointAt(pointed);
 
     // Samme mål for alle: 967 piksler er den høyeste, så høyden på veggen stemmer mellom dem.
@@ -242,8 +246,9 @@
   function updateResume() {
     var p = HH.product(state.product);
     var btn = $('resume');
-    btn.hidden = !p || flowOpen;
-    if (p) btn.textContent = 'Fortsett med ' + p.name + ' →';
+    var hide = !p || flowOpen;
+    if (btn.hidden !== hide) { btn.hidden = hide; fitTitle(); }     // stripa tar plass fra toppen, så overskriften måles på nytt
+    if (p) btn.innerHTML = '<span>Du har en åpen sak.</span> <b>Fortsett med ' + esc(p.name) + ' →</b>';
   }
   $('resume').addEventListener('click', function () { openFlow(Math.min(state.step, 3)); });
 
@@ -767,7 +772,7 @@
           '<p><button class="btn btn-small" type="button" id="copyAddr">Kopier lenken</button> <span id="copyStatus" role="status"></span></p></div>'
         : '') +
       '<div class="done-grid">' +
-        '<div class="tag-wrap"><svg class="tag-thread" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 6C200 70 340 -20 560 26S900 56 1000 40"/></svg>' +
+        '<div class="tag-wrap"><svg class="tag-thread" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6C200 70 340 -20 560 26S900 56 1000 40"/></svg>' +
         '<div class="tag">' +
           '<span class="tag-hole" aria-hidden="true"></span>' +
           '<canvas id="qrCanvas" role="img" aria-label="QR-kode til den private hilsenen"></canvas>' +

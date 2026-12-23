@@ -11,9 +11,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Send noen en heklet hamster de ikke har bedt om. Dine ord på magen, en hilsen bak en QR-kode, og navnet ditt bare hvis du vil. Alt er med i prisen.">
 <title>Heklahamster.no: Ingen ba om dette.</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@400;600;700&family=Gochi+Hand&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<link rel="preload" href="../assets/skrifter/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/skrifter/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/alive.css">
 <link rel="stylesheet" href="css/scene.css">
@@ -51,6 +53,8 @@
     <button class="btn btn-small" type="button" data-start>Send en hamster</button>
   </nav>
 </header>
+<!-- Påbegynt bestilling. Teksten settes av js/app.js. -->
+<button class="resume" id="resume" type="button" hidden></button>
 <!-- Sperrebånd når butikken er stengt i verkstedet. Teksten settes av js/app.js. -->
 <div class="sperret" data-stengt hidden><b>Stengt</b><p></p></div>
 
@@ -105,7 +109,7 @@
       <button class="link" type="button" id="newPrint">Ta avtrykk av en til</button>
     </div>
     <div class="print-copy">
-      <h2 data-tekst="avtrykk.tittel">Ingen er like. Det gjør saken vanskelig.</h2>
+      <h2 data-tekst="avtrykk.tittel">Ingen er like.<br>Det gjør saken vanskelig.</h2>
       <p data-tekst="avtrykk.tekst1">Hver hamster hekles for hånd, rundt og rundt. Derfor får alle sitt eget avtrykk, sitt eget blikk og sin egen måte å stå skjevt på.</p>
       <p data-tekst="avtrykk.tekst2">Velger du Pølsehamsteren, får du en pølsete hamster som aldri har vært sett før. Den på bildet er en slektning.</p>
       <p class="facts" id="facts"></p>
@@ -118,7 +122,7 @@
     <figure class="laget-stor" id="lagetStor" aria-live="polite"></figure>
     <div class="laget-side">
       <h2 id="lagetTittel" data-tekst="laget.tittel">Tatt på fersk gjerning.</h2>
-      <p data-tekst="laget.tekst">Disse er ferdig heklet, og de er ekte. Vi rakk å ta bilde før de forsvant ut døra.</p>
+      <p data-tekst="laget.tekst">Ferdig heklet og helt ekte. Fotografert like før flukten.</p>
       <ol class="laget-film" id="lagetFilm"></ol>
     </div>
   </section>
@@ -200,7 +204,6 @@
   </nav>
 </footer>
 
-<button class="resume" id="resume" type="button" hidden></button>
 </div>
 
 <!-- ============ BESTILLING ============ -->
