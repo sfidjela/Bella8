@@ -96,7 +96,7 @@ async function run(label, vis) {
   check((await page.locator('.stasjon h2').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')).join(', ') === '1 Gjør klar, 2 Lages, 3 Pakk, 4 Send', 'de fire stegene står alltid i samme rekkefølge');
   await ga('#idag/sjekk');
   check(await til(() => lapp(o.nr, 'sjekk').isVisible()), 'bestillingen ligger under «Gjør klar»');
-  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.ruter .kun-lest').innerText()), 'ordene vises tegn for tegn');
+  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.ruter .kun-lest').innerText()), 'ordene vises tegn for tegn'); check(/10 tegn på magen/.test(await lapp(o.nr, 'sjekk').innerText()), 'med det samme antallet som på arket');
   await smal('Gjør klar'); await shot('2-gjor-klar');
   await lapp(o.nr, 'sjekk').getByText('Skriv ut arket').click();
   check(await til(async () => await page.locator('.ut-ark').count() === 2), 'ett ark til den som hekler, med to sider');

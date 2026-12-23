@@ -119,7 +119,7 @@
     }).join('') + '</ol><div class="neste">' + neste() + '</div></section>';
 
     var hamster = '<section class="lapp ordre-hamster" data-plass="1">' + V.hamsterfigur(o, alle) + '<div><h2>' + V.delbart(o.hamster.navn) + '</h2>' + (o.laget ? '<p>Nr. ' + o.laget.nr + ' fra hylla' + (o.laget.navn ? ', ' + esc(o.laget.navn) : '') + '</p>' : '') +
-      (o.brodering ? V.rutetekst(o.brodering) + '<p class="hjelp">' + V.tegn(o.brodering).length + ' tegn på magen</p>' : '<p class="uten-ord">' + (o.ordSlettet ? 'Ordene er slettet' : 'Uten ord på magen') + '</p>') +
+      (o.brodering ? V.rutetekst(o.brodering) + '<p class="hjelp">' + Merkelapp.antall(o.brodering) + ' tegn på magen</p>' : '<p class="uten-ord">' + (o.ordSlettet ? 'Ordene er slettet' : 'Uten ord på magen') + '</p>') +
       '<div class="knapper">' + (o.brodering ? knapp('kopierOrd', 'Kopier ordene') : '') + (kan ? knapp('ord', o.brodering ? 'Rett opp ordene' : 'Legg til ord') + knapp('hamster', 'Bytt hamster') : '') + (o.laget && apen && !o.gjort.pakke ? knapp('hylla', 'Legg tilbake på hylla') : '') + '</div></div></section>';
     if (lapp && lapp.hamster) hamster += '<section class="lapp" data-plass="2"><h2>Slik gjør du</h2><ol class="lp-steg">' + Merkelapp.steg(lapp).map(function (s) { return '<li><b>' + s[0] + '</b><br>' + s[1] + '</li>'; }).join('') + '</ol></section>' +
       (lapp.laget || lapp.erHeklet ? '' : '<section class="lapp op" data-plass="3">' + (lapp.oppskrift ? Merkelapp.oppskrift(lapp.oppskrift) : '<h4>Oppskriften</h4><p>Den er ikke skrevet ennå. Spør den som ga deg arket.</p>') + '</section>');

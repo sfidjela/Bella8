@@ -838,10 +838,10 @@ end $$;
 
 -- ---------- Det som er på gang fra før ----------
 -- Det som er pakket eller sendt, er ferdig med ark og merkelapp. Alt annet begynner på «Gjør klar», for ingen har fått et slikt ark ennå, og den gamle lappen rundt halsen kan ikke brukes.
--- Er hamsteren alt ferdig laget, går den rett til «Pakk» når arket er skrevet ut. Det som er pakket uten adresse, må innom «Pakk» igjen, så adresselappen kommer på.
+-- Er hamsteren alt laget, sier arket det, og den nye merkelappen skannes som på alle andre. Ellers ville siden sagt at alt stemte uten å ha spurt. Det som er pakket uten adresse, begynner også på nytt, så adresselappen kommer på.
 update hh.orders set packed_at = null where packed_at is not null and shipped_at is null and cancelled_at is null and address is null;
-update hh.orders o set sheet_code = case when packed_at is not null or shipped_at is not null then hh.sheet_for(o) end, checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
-  where sheet_code is null and (packed_at is not null or shipped_at is not null or made_at is not null and (embroidery = '' or stitched_at is not null));
+update hh.orders o set sheet_code = hh.sheet_for(o), checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
+  where sheet_code is null and (packed_at is not null or shipped_at is not null);
 update hh.orders set checked_at = null where sheet_code is null and checked_at is not null and cancelled_at is null and shipped_at is null;
 -- Adresselappene fra før har ikke kontrolltall. De som ikke er limt på en pakke ennå, skrives ut på nytt.
 update hh.events e set kind = 'ark' from hh.orders o where o.id = e.order_id and e.kind = 'utskrift' and o.packed_at is null and o.shipped_at is null;

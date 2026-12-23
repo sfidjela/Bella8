@@ -87,6 +87,7 @@
 .uj-notat { flex: 1; min-width: 0; padding-top: calc(6 * var(--mm)); font-size: calc(3.7 * var(--mm)); }
 .uj-notat b { display: block; font-size: calc(4.2 * var(--mm)); font-weight: 600; }
 .uj-notat i { display: block; height: calc(8.5 * var(--mm)); border-bottom: calc(.25 * var(--mm)) solid #8a8a8a; }
+.uj-hel { white-space: nowrap; }      /* nummeret deles ikke over to linjer */
 .uj-ved p + p { margin-top: calc(6 * var(--mm)); }
 .uj-ved b { display: block; font-size: calc(4.2 * var(--mm)); font-weight: 600; }
 .uj-kryss { display: block; width: calc(9 * var(--mm)); height: calc(9 * var(--mm)); margin-top: calc(2.4 * var(--mm)); border: calc(.5 * var(--mm)) solid #171717; }
