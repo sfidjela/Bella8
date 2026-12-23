@@ -6,6 +6,7 @@
 'use strict';
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const merke = require('./merke');
 
 const BASE = process.env.HH_URL || 'http://localhost:4173/', KODE = process.env.HH_KODE || 'hamster';
 const shots = process.argv[2] || null;
@@ -209,12 +210,18 @@ async function run(label, contextOpts) {
   // Avsender: ingenting er valgt på forhånd
   await page.locator('#flowNext').click();
   check(await page.locator('#revealErr').isVisible() && !(await page.locator('#revealYes').isChecked()) && !(await page.locator('#revealNo').isChecked()) && await page.locator('.fstep[data-step="2"]').isVisible(), 'kunden må selv velge om avsenderen skal være hemmelig');
+  const viVet = async () => await page.locator('#viVet').isVisible() && /Vi vet hvem du er.*støtt eller krenket, kan de ta kontakt med oss/.test(await page.locator('#viVet').innerText());
+  await hemmelig();
+  check(await viVet() && /men ikke hvem/.test(await page.locator('#revealHelp').innerText()), 'den som vil være hemmelig, får vite at vi vet hvem de er, og at mottakeren kan ta kontakt');
   await page.locator('#revealYes').check({ force: true });
+  check(await viVet(), 'og det står der også når navnet skal vises');
+  await merke.legg(page); check(!(await merke.under(page)).length, 'merket fra Netlify dekker ingen knapper i steg 2', (await merke.under(page)).join(', '));
   await page.locator('#flowNext').click();
   check(await page.locator('#senderErr').isVisible(), 'avsløring uten navn stoppes');
   await page.locator('#senderName').fill('Tante Bjørg');
   await page.locator('#flowNext').click();
   check(await page.locator('.fstep[data-step="3"]').isVisible(), 'gyldig steg 2 → steg 3');
+  check(!(await merke.under(page)).length && await merke.bort(page), 'eller i steg 3, og plassen er borte når merket er det');
 
   // Steg 3
   await page.locator('#flowNext').click();
@@ -308,7 +315,10 @@ async function run(label, contextOpts) {
   check(await g.locator('meta[name="robots"]').getAttribute('content') === 'noindex,nofollow,noarchive', 'hilsen.html er merket noindex');
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på hilsensiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-hilsen.png') });
-  await g.locator('#grReport').evaluate(b => b.closest('details').open = true);
+  check(await g.locator('.gr-report summary').isVisible() && /støtt eller krenket\? Ta kontakt med oss/.test(await g.locator('.gr-report summary').innerText()), 'mottakeren ser at de kan ta kontakt hvis de er støtt eller krenket');
+  await g.locator('.gr-report summary').click();
+  check(/Vi vet hvem som har sendt/.test(await g.locator('#grReportForm').innerText()) && await g.locator('#grReportForm a').count() === 0, 'og at vi vet hvem avsenderen er, uten en e-postadresse som ikke finnes');
+  check(JSON.stringify(await g.evaluate(() => ['', 'hei@eksempel.no', '"><img src=x>@a.no'].map(e => { HH.config.company = { epost: e }; return HH.contactLine(); }))) === JSON.stringify(['', ' Du kan også skrive til <span data-firma="epost"><a href="mailto:hei@eksempel.no">hei@eksempel.no</a></span>.', '']), 'e-postadressen vår kommer med når den er lagt inn');
   await g.locator('#grGrunn').fill('Prøve fra testen');
   await g.locator('#grReport').click();
   check(await til(async () => /Takk/.test(await g.locator('#grReportStatus').innerText())), '«Meld fra» gir tilbakemelding');
@@ -621,6 +631,7 @@ async function run(label, contextOpts) {
     await page.goto(BASE + side + '.html');
     const tekst = await page.locator('body').innerText();
     check(/Prøvefirma AS/.test(tekst) && /999 888 777/.test(tekst) && await bredde(page) <= 0 && !/—|i denne nettleseren|\[|Telefon:|Firmaopplysningene kommer/.test(tekst), side + '.html viser firmaet, og bare det som er fylt ut');
+    check(/Vi vet hvem du er|Men vi vet det/.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
     check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /Første gang hilsenen åpnes.*lagrer vi tidspunktet/.test(tekst) && /Vi lagrer ikke hvem/.test(tekst), side + '.html sier det som gjelder nå');
   }
   verksted = i => { i.firma = {}; }; verksted = verksted.toString();

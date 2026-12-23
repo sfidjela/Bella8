@@ -602,3 +602,11 @@ body:has(#resume:not([hidden]) + #sisteSak:not([hidden])) .hero { --stripe: 97px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Merket fra Netlify, nederst til høyre (js/felles.js) ----------
+   Det dekker 189 × 61 px. På en smal skjerm får knappene en stripe under seg, på en bred flyttes de til siden. */
+.har-merke .flow-bar { padding-bottom: 66px; }
+.har-merke .foot, .har-merke .ask, .har-merke .gr-side { padding-bottom: 92px; }
+@media (min-width: 1001px), (min-width: 600px) and (max-height: 559px) {
+  .har-merke .flow-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding-right: max(206px, calc((100% - 1140px) / 2 + var(--gutter-r))); }
+}

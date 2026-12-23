@@ -7,6 +7,7 @@
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
+const merke = require('./merke');
 
 const BASE = (process.argv[2] || 'http://localhost:4201').replace(/\/$/, ''), OPPSETT = process.argv[3] || '', shots = process.argv[4] || null;
 const KODE = process.env.HH_KODE || 'hamster', EPOST = 'eier@eksempel.no', PASSORD = 'garn-og-tre-noster';
@@ -183,12 +184,22 @@ async function run(label, vis) {
   await ga('#idag'); await ga('#idag/sjekk'); await til(() => lapp(nye[1], 'sjekk').isVisible());
   await page.locator('[data-velger=sjekk]').click();
   for (const nr of nye) await page.locator('.slip', { hasText: nr }).locator('[data-velg]').check();
+  await merke.legg(page); check(!(await merke.under(page)).length, 'merket fra Netlify dekker verken menyen eller knappen til de valgte', (await merke.under(page)).join(', ')); await merke.bort(page);
   check(/2 valgt/.test(await page.locator('.valglinje').innerText()), 'to er valgt'); await smal('velg flere'); await shot('10-velg-flere');
   await page.locator('[data-gjorvalgte]').click(); check(await beskjed(/2 bestillinger er sjekket/), 'to gjøres ferdig sammen');
   await ga('#idag/hekle'); await til(() => lapp(nye[0], 'hekle').isVisible());
   const hylle = page.locator('.slip', { has: page.locator('[data-hylle]') }).first(), hyllenr = await hylle.locator('.slip-topp a').innerText(); await shot('11-hylla');
   await hylle.locator('[data-hylle]').click(); check(await beskjed(new RegExp(hyllenr + ' fikk nr\\. \\d+ fra hylla')), 'en ferdig fra hylla brukes til bestillingen');
   await page.locator('#beskjed button').click(); check(await til(() => lapp(hyllenr, 'hekle').locator('[data-gjor]').isVisible()), 'og kan legges tilbake');
+
+  // ---------- Prisen ----------
+  const pris = async t => { await page.evaluate(() => { location.hash = '#nettsiden/pris'; }); await page.locator('#s_hamster').waitFor();      // uten et trykk imellom, som når man går tilbake i nettleseren
+    await page.fill('#s_hamster', String(t)); await page.locator('.lapp [type=submit]').click(); };
+  const visMeg = () => page.evaluate(() => fetch('/js/innhold.js?side=varm&fersk=' + Date.now()).then(r => r.text()).then(t => Number(t.match(/"priser":\{[^}]*"hamster":(\d+)/)[1])));
+  await pris(459); check(await beskjed(/^Lagret/) && await visMeg() === 459, 'ny pris gjelder på nettsiden med en gang');
+  await pris(469); check(await til(async () => await visMeg() === 469), 'og den kan endres en gang til rett etterpå');      // ble tatt for et dobbelttrykk
+  await page.locator('#beskjed button').click(); check(await til(async () => await visMeg() === 459), '«Angre» gir den forrige prisen tilbake');
+  await pris(449); check(await til(async () => await visMeg() === 449), 'og så er den som før');
 
   // ---------- Finne en bestilling ----------
   await ga('#ordrer'); await til(() => page.locator('.ordreliste').isVisible()); await page.selectOption('#filter', 'alle'); await page.fill('#sok', o.nr);

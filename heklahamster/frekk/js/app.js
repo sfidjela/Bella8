@@ -462,7 +462,7 @@
     $('panelSender').hidden = !state.reveal;
     $('revealHelp').firstElementChild.textContent = state.reveal
       ? 'Navnet vises først når mottakeren trykker «Hvem sendte den?».'
-      : 'Mottakeren får bare vite at noen står bak. Vi lagrer ikke navnet ditt på hilsenen.';
+      : 'Mottakeren får bare vite at noen står bak, ikke hvem.';
     document.querySelectorAll('#embChips .chip').forEach(function (c) {
       c.classList.toggle('is-on', c.dataset.chip === state.embroidery);
     });

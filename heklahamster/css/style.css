@@ -639,3 +639,11 @@ input:not(:focus) + .suggest { display: none; }
 @media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { column-gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (max-width: 319px) { .top .logo { font-size: 1rem; } .top .btn-small { padding-inline: 8px; font-size: .86rem; } .hero-navn { font-size: .9rem; padding: 4px 9px 4px 20px; } .seg span { padding-inline: 3px; } }
+
+/* ---------- Merket fra Netlify, nederst til høyre (js/felles.js) ----------
+   Det dekker 189 × 61 px. På en smal skjerm får knappene en stripe under seg, på en bred flyttes de til siden. */
+.har-merke .flow-bar { padding-bottom: 66px; }
+.har-merke .foot, .har-merke .ask, .har-merke .gr { padding-bottom: 92px; }
+@media (min-width: 1001px), (min-width: 600px) and (max-height: 559px) {
+  .har-merke .flow-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding-right: max(206px, calc((100vw - 1120px) / 2 + var(--gutter-r))); }
+}

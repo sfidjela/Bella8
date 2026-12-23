@@ -54,7 +54,7 @@
         '<p class="note zip-note" id="aZipNote" role="status"></p>' +
         '<p class="err" id="askErr" role="alert" hidden></p>' +
         '<button class="btn btn-big" type="submit" id="askGo">Send hit</button>' +
-        '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken. <a href="../personvern.html?frekk">Personvern</a></p>' +
+        '<p class="fineprint">Vi vet hvem som sender pakken, og de får ikke se adressen din. Den brukes bare til denne ene pakken. <a href="../personvern.html?frekk">Personvern</a></p>' +
       '</form>';
     HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; $('aZipNote').textContent = ''; ['aAddress', 'aZip', 'aCity'].forEach(fine); });
     HH.zipField($('aZip'), $('aZipNote'), function (city) { $('aCity').value = city; fine('aCity'); });

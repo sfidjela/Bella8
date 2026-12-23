@@ -66,6 +66,12 @@ HH.applyCompany = function (root) {
   (root || document).querySelectorAll('[data-firma]').forEach(function (el) { if (v[el.dataset.firma]) el.innerHTML = v[el.dataset.firma]; });
 };
 HH.applyCompany();
+/* Til skjemaet der mottakeren kan ta kontakt: e-postadressen vår, når den er lagt inn i verkstedet. */
+HH.contactLine = function () {
+  var p = document.createElement('p'); p.innerHTML = ' Du kan også skrive til <span data-firma="epost"></span>.';
+  HH.applyCompany(p);
+  return p.querySelector('a') ? p.innerHTML : '';
+};
 
 /* Prisen for en bestilling. Serveren regner ut den samme, og det er den som gjelder. */
 HH.priceOf = function (draft) {
@@ -176,3 +182,12 @@ document.addEventListener('click', function (e) {
 HH.copyField = function (id, url, knapp) {
   return '<p class="kopi"><input id="' + id + '" type="text" readonly value="' + HH.esc(url) + '" aria-label="Lenken"><button class="btn" type="button" data-kopier="' + id + '">' + HH.esc(knapp) + '</button></p>';
 };
+
+/* Netlify legger et merke nederst til høyre når prosjektet står på gratisplanen. Vi skjuler det ikke, men flytter knappene våre så ingen havner under (.har-merke i stilarkene). */
+(function () {
+  function start() {
+    var se = function () { document.documentElement.classList.toggle('har-merke', !!document.getElementById('nl-badge-frame')); };
+    se(); new MutationObserver(se).observe(document.body, { childList: true });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

@@ -75,7 +75,7 @@
           '<p class="err" id="aCityErr" role="alert" hidden></p></div></div></div>' +
         '<p class="err" id="askErr" role="alert" hidden></p>' +
         '<button class="btn btn-blaa btn-big" type="submit" id="askSend">Send den hit</button>' +
-        '<p class="fineprint">Adressen brukes bare til å sende deg denne ene pakken. Vi spør aldri om penger, kortnummer eller passord. <a href="personvern.html">Slik tar vi vare på den</a></p>' +
+        '<p class="fineprint">Vi vet hvem som sender pakken, og de får ikke se adressen din. Vi bruker den bare til denne ene pakken, og spør aldri om penger, kortnummer eller passord. <a href="personvern.html">Slik tar vi vare på den</a></p>' +
       '</form>';
 
     HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; ['aAddress', 'aZip', 'aCity'].forEach(function (id) { feil(id, ''); }); $('askSend').focus(); });

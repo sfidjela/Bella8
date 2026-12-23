@@ -29,7 +29,7 @@
     ['Det står at lappene må skrives ut på nytt', 'Da har noen rettet navnet, adressen eller ordene etter at lappene kom ut av skriveren. Kast de gamle, og skriv ut nye før du pakker.', 'pakker'],
     ['Pakken kom i retur', 'Åpne bestillingen, angre at den er sendt, og rett adressen. Skriv ut en ny adresselapp, og send den en gang til.', 'pakker'],
     ['Vi rekker ikke fristen', 'Åpne bestillingen og endre fristen. Kjøperen ser den nye datoen på sin side, men får ingen melding, så skriv gjerne noen ord selv. Kommer det inn mer enn dere klarer, kan en eier stenge butikken en stund under «Nettsidene».', 'pakker'],
-    ['Noen har meldt fra om en hilsen', 'Da står det på bestillingen. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting.', 'pakker'],
+    ['Mottakeren er støtt eller krenket', 'Tar de kontakt fra hilsensiden, står det på bestillingen, sammen med det de skrev. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting. Ta det opp med kjøperen på e-post. Har mottakeren skrevet hvordan vi når dem, svarer vi dem også. Vi sier aldri hvem kjøperen er.', 'pakker'],
     ['Kameraet vil ikke skanne', 'Skriv bestillingsnummeret i feltet under kameraet. Det står på verkstedlappen.'],
     ['Jeg har glemt passordet mitt', 'Si fra til en eier. Eieren lager en ny lenke til deg under «Folk», og der velger du et nytt passord.'],
     ['Noen har sluttet', 'Gå til «Folk» og trykk «Steng tilgangen». Da blir de logget ut med en gang.', 'eier']
