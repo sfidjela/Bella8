@@ -11,26 +11,42 @@ const APENT = [
   /^\/api\/(hilsen|adresse|min|inn|ut|meg|invitasjon|verksted)(\/|$)/
 ];
 
-const side = (feil) => `<!doctype html><html lang="nb"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>Heklahamster – lukket forhåndsvisning</title>
-<link rel="stylesheet" href="/css/skrifter.css">
+const esc = (s) => String(s).replace(/[&<>"']/g, (t) => '&#' + t.charCodeAt(0) + ';');
+
+/* Døra: det første alle ser til butikken åpner. Hver nettside har sin egen, og hamsteren spør på magen. */
+const DORER = {
+  varm: { rot: '/', farge: '#e2e8da', alt: 'En trøtt, heklet hamster med «Hvem der?» brodert på magen', b: 800, h: 1000, tittel: 'Hvem er det som banker på?',
+    tekst: 'Heklahamster.no åpner snart. Har du fått en kode, er du hjertelig velkommen inn.', knapp: 'Kom inn', feil: 'Den koden stemte ikke. Prøv en gang til.',
+    stil: `.dor{background:var(--lav)}.dor-bilde{background:#d5ccc0}.dor-bilde img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+@media(max-width:799px){.dor-bilde{height:46svh;min-height:270px}.dor-bilde img{object-position:50% 50%}}@media(max-width:799px) and (max-height:720px){.dor-bilde img{object-position:50% 36%}}` },
+  frekk: { rot: '/frekk/', farge: '#ff8db7', alt: 'En heklet hamster i oppstilling, med «Kode?» brodert på magen', b: 636, h: 900, tittel: 'Kodeord, takk.',
+    tekst: 'Heklahamster.no har ikke åpnet ennå. Har du fått en kode, slipper den deg inn.', knapp: 'Slipp meg inn', feil: 'Feil kode. Prøv igjen, den ser på.',
+    stil: `.dor{background:var(--gul)}.dor-bilde{--rad:74px;display:grid;grid-template-rows:100%;place-items:end center;background:repeating-linear-gradient(to top,transparent 0 calc(var(--rad) - 4px),var(--blekk) calc(var(--rad) - 4px) var(--rad)) var(--rosa);border-bottom:var(--strek)}
+.dor-bilde img{height:88%;width:auto;max-width:86%;object-fit:contain;object-position:50% 100%}.dor h1{font-size:clamp(2.6rem,11vw,4.4rem)}
+@media(max-width:799px){.dor-bilde{height:46svh;min-height:270px}}@media(min-width:800px){.dor-bilde{--rad:150px;border-bottom:0;border-right:var(--strek)}.dor-bilde img{height:78%}}` }
+};
+const side = (feil, til = '/', skrev = '') => {
+  const d = /^\/frekk(\/|$)/.test(til) ? DORER.frekk : DORER.varm;
+  return `<!doctype html><html lang="nb"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${d.farge}">
+<title>${d.tittel} | Heklahamster.no</title>
+<link rel="icon" href="${d.rot}assets/ikon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${d.rot}assets/ikon-180.png">
+<link rel="stylesheet" href="${d.rot}css/skrifter.css"><link rel="stylesheet" href="${d.rot}css/style.css">
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e7ece1;color:#26342c;font:1.0625rem/1.6 Figtree,'Helvetica Neue',Arial,sans-serif;padding:24px;box-sizing:border-box}
-form{width:min(100%,380px);display:flex;flex-direction:column;gap:14px}
-h1{font-family:'Young Serif',Georgia,serif;font-weight:400;font-size:2.4rem;line-height:1.12;margin:0}
-p{margin:0}
-input,button{font:inherit;padding:14px 16px;border-radius:10px;border:1.5px solid #6f7f73}
-input{background:#fff}
-button{background:#34503f;border-color:#34503f;color:#fff;font-weight:600;cursor:pointer}
-.feil{color:#9a2f3a;font-weight:600}
-</style></head><body><form method="post" action="/__kode">
-<h1>Vi er snart klare</h1><p>Heklahamster.no er under arbeid. Har du fått en kode, er du hjertelig velkommen inn.</p>
-${feil ? '<p class="feil" role="alert">Den koden stemte ikke. Prøv en gang til.</p>' : ''}
-<label for="kode"><b>Kode</b></label><input id="kode" name="kode" type="password" autocomplete="off" autofocus required>
-<input type="hidden" name="til" id="til">
-<button type="submit">Kom inn</button></form>
-<script>document.getElementById('til').value = location.pathname === '/__kode' ? '/' : location.pathname + location.search + location.hash;</script></body></html>`;
+@view-transition{navigation:none}
+.dor{min-height:100svh;display:grid;grid-template-rows:auto 1fr}.dor-bilde{overflow:hidden}.dor-bilde img{display:block}
+.dor form{display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:100%;max-width:30rem;box-sizing:border-box;padding:26px max(24px,env(safe-area-inset-right)) 40px max(24px,env(safe-area-inset-left))}
+.dor h1{margin:6px 0 0}.dor p{margin:0}.dor .field{width:100%;margin-top:6px}.dor .btn{margin-top:6px}.dor .err{font-weight:600}
+@media(min-width:800px){.dor{grid-template:1fr/minmax(0,1fr) minmax(0,1fr)}.dor form{align-self:center;padding:48px clamp(32px,6vw,96px);max-width:38rem;gap:20px}}
+${d.stil}
+</style></head><body><main class="dor"><div class="dor-bilde"><img src="${d.rot}assets/dor.webp" width="${d.b}" height="${d.h}" alt="${d.alt}"></div>
+<form method="post" action="/__kode">
+<p class="logo">heklahamster<span>.</span>no</p><h1>${d.tittel}</h1><p>${d.tekst}</p>
+<div class="field"><label for="kode">Koden du har fått</label><input id="kode" name="kode" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required value="${esc(skrev.slice(0, 60))}"${feil ? ' autofocus aria-invalid="true" aria-describedby="kodeFeil"' : ''}></div>
+${feil ? `<p class="err" id="kodeFeil" role="alert">${d.feil}</p>` : ''}
+<input type="hidden" name="til" id="til" value="${esc(til)}"><button class="btn btn-ink btn-big" type="submit">${d.knapp}</button></form></main>
+<script>if (location.pathname !== '/__kode') document.getElementById('til').value = location.pathname + location.search + location.hash;</script></body></html>`;
+};
 
 const hash = async (tekst) => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tekst));
@@ -81,21 +97,22 @@ export default async (request, context) => {
 
   if (!APENT.some((m) => m.test(url.pathname))) {
     const kode = Netlify.env.get('HH_KODE');
-    if (!kode) return html(side(false), 503);
+    if (!kode) return html(side(false, url.pathname), 503);
     const nokkel = await hash('heklahamster:' + kode);
     if (url.pathname === '/__kode') {
       if (request.method !== 'POST') return Response.redirect(url.origin + '/', 303);
       const skjema = await request.formData();
-      if (String(skjema.get('kode') || '').trim() !== kode) return html(side(true), 401);
       // Tilbake til siden de ville til. Bare stier på vårt eget nettsted.
       let til = '/';
       try { const u = new URL(String(skjema.get('til') || '/'), url.origin); if (u.origin === url.origin && !u.pathname.startsWith('//')) til = u.pathname + u.search + u.hash; } catch { /* til forsiden */ }
+      const skrev = String(skjema.get('kode') || '').trim();
+      if (skrev !== kode) return html(side(true, til, skrev), 401);
       return new Response(null, { status: 303, headers: {
         location: til, 'cache-control': 'no-store',
         'set-cookie': `hh_kode=${nokkel}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`
       } });
     }
-    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(false), 401);
+    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(false, url.pathname + url.search), 401);
   }
   return erApi ? api(request, context, url) : context.next();
 };
