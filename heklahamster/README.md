@@ -8,12 +8,14 @@ Tre deler, samme selskap og samme hamstere:
 - **Den frekke nettsiden** (`frekk/`): noen har sendt en hamster anonymt, og siden er etterforskningen. Det spøkes aldri med dem som lager hamsterne.
 - **Verkstedet** (`verksted/`): der dere jobber. Ordre fra ny til sendt, meldinger, utskrift, hamstere, tekster og priser.
 
+Slik går en bestilling: **gjør klar** (les ordene, og skriv ut arket) → **lages** (den som hekler, har alt på arket, og skanner merkelappen når hamsteren er ferdig) → **pakk** (den som pakker, sjekker det samme en gang til) → **send**. Stemmer noe ikke, stopper det der.
+
 Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
 **Status:** Alt virker med prøvebestillinger. Betaling med Vipps er bygget og prøvd mot en etterligning, men slått av til Vipps er godkjent og koblet til. Prisen er 449 kr, alt inkludert.
 Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast. Det som ikke er bestemt ennå, har `data-mangler` i koden. Ta bort merket når teksten er ferdig.
 
-**Før koden legges ut neste gang:** Versjonen på nett er `77f69bb`, uten betaling. Alt etter den trenger `08_betaling.sql`, `09_betalingsjobb.sql` og den nye serverfunksjonen hos Supabase først, se `docs/betalingsplan.md`. Haster det med en liten rettelse, bygger du den på `77f69bb`.
+**Før koden legges ut neste gang:** Versjonen på nett er `77f69bb`, uten betaling. Alt etter den trenger `10_betaling.sql`, `11_betalingsjobb.sql` og den nye serverfunksjonen hos Supabase først, se `docs/betalingsplan.md`. Haster det med en liten rettelse, bygger du den på `77f69bb`.
 
 ## Hvor ting er
 
@@ -29,6 +31,7 @@ Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.htm
 | `js/store.js` | Det eneste stedet nettsidene snakker med lageret |
 | `js/felles.js` | Legger inn det som er endret i Verkstedet |
 | `verksted/` | Verkstedet |
+| `verksted/lapp.html` | Det den som hekler ser når merkelappen skannes, uten innlogging |
 | `supabase/` | Databasen og serverfunksjonen |
 | `netlify/edge-functions/` | Porten (kodelås og veien inn til lageret) og innholdet fra Verkstedet |
 | `docs/backend.md` | **Slik henger det sammen bak nettsidene**, og hvordan det kjøres og legges ut |
@@ -60,8 +63,8 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 
 - Nøklene i lenkene er på 128 bit og kan ikke gjettes. De står etter `#`, så de havner ikke i logger.
 - Hilsenen er privat. I Verkstedet ser dere bare at den finnes. En eier kan åpne den hvis mottakeren har tatt kontakt, og det blir loggført.
-- Avsenderen får vite i steg 2 at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
-- Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet på en hemmelig avsender.
+- Kjøperen må skrive for- og etternavn i steg 3. Det navnet ser bare eiere og medarbeidere i Verkstedet. I steg 2 får de vite at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
+- Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet kjøperen bestilte med. Den viser bare det kjøperen selv har valgt å fortelle mottakeren.
 - Den som hekler, ser ikke navn, adresse eller pris.
 - Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, notater og meldinger. Hilsenen og ordene på magen har sin egen frist. Begge er ett år, regnet fra sending eller avbestilling, og nettsidene viser det som er valgt. Ordrenummer, dato, pris og steg blir stående.
 - Kartverket får det kunden skriver i adressefeltet, for å foreslå adresser. Ellers går ingenting til andre.

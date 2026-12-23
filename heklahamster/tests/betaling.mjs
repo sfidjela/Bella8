@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import postgres from '../tools/node_modules/postgres/src/index.js';
 import { signer } from '../supabase/functions/api/vipps.js';
 import { PROVENOKLER } from '../tools/vipps-etterligning.mjs';
+import loypa from './loypa.mjs';
 
 const PORT = Number(process.argv[2] || 4246), MAPPE = process.argv[3] || null, BARE = process.env.HH_BARE || '', ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, feil = 0, ipNr = 0; const barn = [];
@@ -44,7 +45,7 @@ class Klient {
   v(h, kropp = {}) { return this.kall('/api/verksted/' + h, kropp); }
   bestill(mer) { this.ip = '10.7.1.' + (++ipNr % 250); return this.api('bestilling', ordre(mer)); }
 }
-const ordre = (mer = {}) => ({ klientRef: crypto.randomUUID(), side: 'varm', hamster: 'skjev', brodering: 'Glad i deg', visteSum: 449, epost: 'kari@eksempel.no',
+const ordre = (mer = {}) => ({ klientRef: crypto.randomUUID(), side: 'varm', hamster: 'skjev', brodering: 'Glad i deg', visteSum: 449, kjoper: 'Kari Nordmann', epost: 'kari@eksempel.no',
   hilsen: { type: 'tekst', tekst: 'Hei!', visAvsender: false, avsender: '' }, mottaker: { navn: 'Ola Nordmann', modus: 'har', adresse: 'Storgata 1', postnr: '0155', sted: 'Oslo' }, ...mer });
 const SPOR = { navn: 'Ola Nordmann', modus: 'spor', mobil: '40000001' };
 const EIER = { epost: 'eier@eksempel.no', passord: 'garn-og-tre-noster' };
@@ -94,7 +95,7 @@ async function server() {
   const igjen = (await k.api('bestilling', inn)).j; lik('samme innhold gir samme ordre og samme betaling', [igjen.nr, igjen.betal], [a.nr, a.betal]);
   er('ubetalte ligger ikke på «I dag»', !(await eier.v('idag')).j.ordrer.some((x) => x.nr === a.nr));
   er('ubetalte ligger ikke blant de aktive', !(await eier.v('ordrer', { filter: 'aktive' })).j.ordrer.some((x) => x.nr === a.nr));
-  lik('ubetalt kan ikke lages', (await eier.v('steg', { ids: [o.id], steg: 'sjekk' })).j.feil?.kode, 'ikke_betalt');
+  lik('ubetalt kan ikke lages', (await eier.v('lapper', { ids: [o.id], skrevetUt: 'ark', koder: { [o.id]: '' } })).j.feil?.kode, 'ikke_betalt');
   lik('hilsenen kan ikke åpnes før det er betalt', (await k.api('hilsen', { nokkel: a.hilsenNokkel })).s, 404);
   const [f1] = await forsok(a.nr); er('koden lagres bare som avtrykk', f1.return_hash.length === 64 && f1.state === 'CREATED');
   const kode1 = koden((await t.vipps()).betalinger.at(-1).retur);
@@ -167,8 +168,8 @@ async function server() {
   // ---------- Sendt: trekk. Angret. Avbestilt: slipp. Betalt tilbake. ----------
   await t.styr({ stille: true });
   const agg = async (r) => { const v = (await t.vipps()).betalinger.find((x) => x.reference === r).aggregate; return [v.authorizedAmount.value, v.capturedAmount.value, v.cancelledAmount.value, v.refundedAmount.value]; };
-  const p1 = await kjop(), id1 = (await ordren(p1.nr)).id, steg = (id, s, mer) => eier.v('steg', { ids: [id], steg: s, ...mer });
-  for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await steg(id1, s);
+  const p1 = await kjop(), id1 = (await ordren(p1.nr)).id, { steg, sendAlt } = loypa((h, p) => eier.v(h, p));
+  await sendAlt(id1);
   lik('sendt legger et trekk i utboksen', (await eier.v('betaling_ordre', { id: id1 })).j.jobber.map((j) => j.type), ['trekk']);
   await t.sjekk(); lik('de første fem minuttene kan man angre', await agg(p1.ref), [44900, 0, 0, 0]);
   await steg(id1, 'sende', { angre: true }); lik('angret: ingen jobb igjen', (await eier.v('betaling_ordre', { id: id1 })).j.jobber, []);
@@ -188,10 +189,10 @@ async function server() {
   lik('avbestilt av kjøperen: sluppet', [await agg(p2.ref), (await ordren(p2.nr)).payment], [[44900, 0, 44900, 0], 'refundert']);
   const ang = await eier.v('avbestill', { id: id2, angre: true }); lik('da kan den ikke tas opp igjen', [ang.s, ang.j.feil?.kode, !!(await ordren(p2.nr)).cancelled_at], [409, 'refundert', true]);
 
-  const p3 = await kjop(), id3 = (await ordren(p3.nr)).id; for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await steg(id3, s);
+  const p3 = await kjop(), id3 = (await ordren(p3.nr)).id; await sendAlt(id3);
   await naa(t); await t.sjekk(); await steg(id3, 'sende', { angre: true }); await eier.v('avbestill', { id: id3 }); await naa(t); await t.sjekk();
   lik('trukket, så avbestilt: betalt tilbake', await agg(p3.ref), [44900, 44900, 0, 44900]);
-  const p4 = await kjop(), id4 = (await ordren(p4.nr)).id; await t.kunde(p4.ref, 'bankenSlipper'); for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await steg(id4, s); await naa(t); await t.sjekk();
+  const p4 = await kjop(), id4 = (await ordren(p4.nr)).id; await t.kunde(p4.ref, 'bankenSlipper'); await sendAlt(id4); await naa(t); await t.sjekk();
   er('banken slapp reservasjonen: feilen vises', /reservation has expired/.test((await eier.v('betaling_ordre', { id: id4 })).j.jobber[0]?.feil), (await eier.v('betaling_ordre', { id: id4 })).j);
   await steg(id4, 'sende', { angre: true });
   await db`update hh.payments set authorized_at = now() - interval '6 days' where ref = ${p4.ref}`; er('gammel reservasjon sier fra', (await eier.v('idag')).j.betalingStopp.some((x) => x.nr === p4.nr && x.type === 'gammel'));
@@ -236,7 +237,7 @@ async function funn() {
   const ordren = async (nr) => (await db`select * from hh.orders where no = ${nr}`)[0];
   const agg = async (r) => { const v = (await t.vipps()).betalinger.find((x) => x.reference === r).aggregate; return [v.authorizedAmount.value, v.capturedAmount.value, v.cancelledAmount.value, v.refundedAmount.value]; };
   const kjop = async (inn = ordre()) => { k.ip = '10.7.2.' + (++ipNr % 250); const r = (await k.api('bestilling', inn)).j, ref = refAv(r.betal), kode = koden((await t.kunde(ref, 'godkjenn')).retur); await k.api('betaling/retur', { kode }); return { ...r, ref, kode, id: (await ordren(r.nr)).id }; };
-  const steg = (id, s, mer) => eier.v('steg', { ids: [id], steg: s, ...mer }), send = async (id) => { let r; for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) r = await steg(id, s); return r; };
+  const { steg, sendAlt: send } = loypa((h, p) => eier.v(h, p));
   const min = async (o) => (await k.api('min', { nokkel: o.bestillingNokkel })).j, retur = async (o) => (await k.api('betaling/retur', { kode: o.kode })).j.status;
 
   // ---------- En ubetalt bestilling som er lagt bort, kan ikke tas opp igjen ----------
@@ -308,7 +309,7 @@ async function funn() {
   await dr.db`update hh.settings set value = to_jsonb(now() - interval '3 hours') where key = 'betaling_jobb'`; lik('en gammel kjøring teller ikke', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger', vilkar: true })).s, 400); await dr.sjekk();
   lik('vilkårene må bekreftes', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger' })).j.feil?.felt, 'vilkar'); lik('så kan den slås på', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger', vilkar: true })).j.aktiv, true);
   const dKjop = async () => { const r = (await D.k.bestill()).j, ref = refAv(r.betal); await D.k.api('betaling/retur', { kode: koden((await dr.kunde(ref, 'godkjenn')).retur) }); return (await dr.db`select id, no from hh.orders where no = ${r.nr}`)[0]; }, pk = async () => (await D.eier.v('betaling')).j.provekjop;
-  const x1 = await dKjop(); lik('prøvekjøpet er ikke gjort ennå', await pk(), null); for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await D.eier.v('steg', { ids: [x1.id], steg: s }); await naa(dr); await dr.sjekk(); await D.eier.v('betaling_tilbake', { id: x1.id });
+  const x1 = await dKjop(); lik('prøvekjøpet er ikke gjort ennå', await pk(), null); await loypa((h, p) => D.eier.v(h, p)).sendAlt(x1.id); await naa(dr); await dr.sjekk(); await D.eier.v('betaling_tilbake', { id: x1.id });
   er('prøvekjøpet er gjort', !!(await pk())); await dKjop(); const p2 = await pk(); er('og blir stående når andre kjøper, uten å peke på bestillingen deres', !!p2 && !/HH-/.test(JSON.stringify(p2)), p2);
   await dr.stopp();
 }

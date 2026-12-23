@@ -238,7 +238,7 @@ create function hh.payments_waiting(p_miljo text, p_antall int default 20) retur
     and created_at < now() - interval '1 minute' order by checked_at nulls first, created_at limit p_antall) x
 $$;
 
--- Er det noe å gjøre? Det spør den faste jobben om før den vekker serveren (09_betalingsjobb.sql).
+-- Er det noe å gjøre? Det spør den faste jobben om før den vekker serveren (11_betalingsjobb.sql).
 -- Er vi koblet til Vipps, melder den seg minst én gang i timen, så vi vet at den går.
 create function hh.job_seen() returns timestamptz language sql stable as $$ select (hh.setting('betaling_jobb') #>> '{}')::timestamptz $$;
 create function hh.payment_work() returns boolean language sql stable as $$
@@ -336,6 +336,7 @@ declare
   v_adr text := hh.line(p #>> '{mottaker,adresse}');
   v_zip text := hh.line(p #>> '{mottaker,postnr}');
   v_city text := hh.line(p #>> '{mottaker,sted}');
+  v_kjoper text := hh.line(p ->> 'kjoper');
   v_epost text := lower(hh.line(p ->> 'epost'));
   v_size bigint; v_mime text; v_sum int;
 begin
@@ -362,6 +363,10 @@ begin
   if char_length(v_tekst) > 2000 then perform hh.fail('for_langt', 'Hilsenen er for lang.', 'hilsen'); end if;
   if v_vis and v_avs = '' then perform hh.fail('mangler', 'Skriv navnet mottakeren skal få se, eller velg å holde det hemmelig.', 'avsender'); end if;
   if v_navn = '' or char_length(v_navn) > 80 then perform hh.fail('mangler', 'Hvem skal få hamsteren? Skriv navnet.', 'navn'); end if;
+  if p ->> 'kjoper' is null then perform hh.fail('ugyldig', 'Bestillingen mangler noe. Last siden på nytt og prøv igjen.'); end if;      -- en fane fra før feltet kom
+  if v_kjoper = '' then perform hh.fail('mangler', 'Skriv navnet ditt. Bare vi får se det.', 'kjoper'); end if;
+  if position(' ' in v_kjoper) = 0 then perform hh.fail('mangler', 'Skriv både fornavn og etternavn.', 'kjoper'); end if;
+  if char_length(v_kjoper) > 80 then perform hh.fail('for_langt', 'Navnet ditt er for langt. Det er plass til 80 tegn.', 'kjoper'); end if;
   if v_epost !~ '^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$' or char_length(v_epost) > 200 then
     perform hh.fail('mangler', 'Skriv e-postadressen din, så du får kvittering.', 'epost'); end if;
   if v_spor then
@@ -389,11 +394,11 @@ begin
   end if;
 
   insert into hh.orders (no, client_ref, brand, is_test, hamster_id, embroidery, price_hamster, price_embroidery, price_shipping, payment,
-      buyer_email, buyer_token, recipient_name, recipient_phone, address, zip, city, address_token, address_at, ship_days, due_date, content_hash)
+      buyer_name, buyer_email, buyer_token, recipient_name, recipient_phone, address, zip, city, address_token, address_at, ship_days, due_date, content_hash)
     values (case when not v_prove then 'HH-' || nextval('hh.order_no_seq') else 'TEST-' || nextval('hh.test_no_seq') end,
       ref, v_side, v_prove, h.id, v_emb, (pr ->> 'hamster')::int, case when v_emb <> '' then (pr ->> 'brodering')::int else 0 end, (pr ->> 'frakt')::int,
       case when aktiv then 'venter' else 'test' end,
-      v_epost, hh.new_token(), v_navn, case when v_spor then v_mobil end,
+      v_kjoper, v_epost, hh.new_token(), v_navn, case when v_spor then v_mobil end,
       case when not v_spor then v_adr end, case when not v_spor then v_zip end, case when not v_spor then v_city end,
       case when v_spor then hh.new_token() end, case when not v_spor then now() end,
       dager, case when not v_spor then hh.add_workdays(hh.today(), dager) end, case when aktiv then v_hash end)
@@ -464,17 +469,17 @@ begin
   laast := o.cancelled_at is not null or o.shipped_at is not null or o.packed_at is not null;
   egen := o.address_token is null and not coalesce(borte, false);      -- kjøperen skrev adressen selv da den ble bestilt
   return jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
-    'steg', st, 'gjort', jsonb_build_object('sjekk', o.checked_at, 'hekle', o.made_at, 'brodere', o.stitched_at, 'pakke', o.packed_at, 'sende', o.shipped_at),
+    'steg', st, 'gjort', hh.done_json(o),
     'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'dittBilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
     'brodering', o.embroidery, 'egneOrd', o.own_words, 'ordSlettet', o.words_deleted_at is not null, 'hilsenSlettet', g.deleted_at is not null, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
     'adresse', case when egen then o.address end, 'postnr', case when egen then o.zip end, 'sted', case when egen then o.city end, 'venterAdresse', o.address is null,
     'adresseNokkel', case when o.address is null then o.address_token end,
     'frist', o.due_date, 'sum', o.price_total, 'sporing', o.tracking,
     'hilsen', case when g.hidden_at is not null or g.kind = 'tekst' and g.body = '' then '' else g.kind end,      -- bare hva slags den er, aldri hva som står der
-    -- En tom mage kan få ord så lenge ordene ikke koster ekstra.
-    'kanEndreOrd', not laast and o.stitched_at is null and (o.embroidery <> '' or coalesce((hh.setting('priser') ->> 'brodering')::int, 0) = 0),
+    -- Ordene kan endres til arket er skrevet ut, for da har noen fått dem i hånden. En tom mage kan få ord så lenge ordene ikke koster ekstra.
+    'kanEndreOrd', not laast and o.made_at is null and not hh.sheet_ok(o) and (o.embroidery <> '' or coalesce((hh.setting('priser') ->> 'brodering')::int, 0) = 0),
     'kanEndreAdresse', not laast or (o.address is null and o.cancelled_at is null and o.shipped_at is null),
-    'kanAvbestille', not laast and o.stitched_at is null)
+    'kanAvbestille', not laast and (o.embroidery = '' or not hh.tag_ok(o)))
     || case when o.payment = 'test' then '{}' else jsonb_build_object('betaling', hh.payment_buyer(o)) end;
 end $$;
 create function hh.payment_refs(p_nokkel text) returns jsonb language sql stable as $$
@@ -526,14 +531,15 @@ declare skjul boolean := p_rolle = 'hekler'; r jsonb;
 begin
   select jsonb_build_object(
     'ordrer', coalesce((select jsonb_agg(hh.order_brief(o, skjul) order by o.hold is not null, o.due_date nulls last, o.created_at)
-      from hh.orders o where o.shipped_at is null and o.cancelled_at is null and o.payment <> 'venter' and (not skjul or hh.stage(o) in ('hekle', 'brodere'))), '[]'),
+      from hh.orders o where o.shipped_at is null and o.cancelled_at is null and o.payment <> 'venter' and (not skjul or hh.stage(o) = 'hekle')), '[]'),
     'hylla', coalesce((select jsonb_agg(hh.made_json(m) order by m.no) from hh.made m where m.order_id is null), '[]'),
     'idag', hh.today(), 'erVirkedag', hh.is_workday(hh.today())) into r;
   if skjul then return r; end if;
   return r || jsonb_build_object(
     'meldinger', coalesce((select jsonb_agg(hh.message_json(m) order by m.created_at) from hh.messages m where m.status = 'klar'), '[]'),
     'meldt', coalesce((select jsonb_agg(hh.order_brief(o)) from hh.orders o join hh.greetings g on g.order_id = o.id where g.reported_at is not null and g.hidden_at is null), '[]'),
-    'stoppet', coalesce((select jsonb_agg(jsonb_build_object('nr', o.no, 'hylle', m.no) order by o.cancelled_at desc) from hh.orders o join hh.made m on m.from_order = o.id and m.order_id is null where o.cancelled_at > now() - interval '2 days'), '[]'),
+    'stoppet', coalesce((select jsonb_agg(jsonb_build_object('nr', o.no, 'hylle', m.no) order by o.cancelled_at desc) from hh.orders o left join hh.made m on m.from_order = o.id and m.order_id is null
+      where o.cancelled_at > now() - interval '2 days' and (m.id is not null or o.sheet_code is not null)), '[]'),
     'butikk', hh.shop_state(), 'betalingStopp', hh.payment_stop(),
     'sendtUka', (select count(*) from hh.orders where shipped_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'),
     'nyeUka', (select count(*) from hh.orders where cancelled_at is null and payment <> 'venter' and created_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'));
@@ -545,7 +551,7 @@ create or replace function hh.order_match(o hh.orders, f text, q text) returns b
       when 'adresse' then o.address is null and o.payment <> 'venter' and o.shipped_at is null and o.cancelled_at is null
       when 'avbestilt' then o.cancelled_at is not null and o.payment <> 'venter'      -- det kunden aldri betalte, er ikke en avbestilling
       else hh.stage(o) = f end
-    and (q = '' or position(lower(q) in lower(concat_ws(' ', o.no, o.recipient_name, o.buyer_email, o.embroidery, o.city, o.tracking))) > 0)
+    and (q = '' or position(lower(q) in lower(concat_ws(' ', o.no, o.recipient_name, o.buyer_name, o.buyer_email, o.embroidery, o.city, o.tracking))) > 0)
 $$;
 
 -- ---------- Betaling i verkstedet ----------

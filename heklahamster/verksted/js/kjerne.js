@@ -12,8 +12,7 @@
   V.tid = function (d) { return d ? dag(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
   V.kr = function (n) { return Number(n || 0).toLocaleString('nb-NO') + ' kr'; };
   V.flertall = function (n, en, flere) { return n + ' ' + (n === 1 ? en : flere); };
-  /* Synlige tegn, så æ, é og hjerter teller som ett. */
-  V.tegn = function (t) { return window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(t || ''), function (s) { return s.segment; }) : Array.from(t || ''); };
+  V.tegn = Merkelapp.tegn; V.rutetekst = Merkelapp.ruter;      // se merkelapp.js
   /* Kopierer tekst, og sier fra på knappen. */
   V.kopier = function (tekst, knapp) {
     var reserve = function () { var t = document.createElement('textarea'), vert = document.querySelector('dialog[open]') || document.body; t.value = tekst; t.className = 'kun-lest'; vert.appendChild(t); t.select(); var ok = document.execCommand('copy'); t.remove(); if (!ok) throw feil('kopier', 'Fikk ikke kopiert. Hold fingeren på teksten og velg Kopier.'); };
@@ -27,13 +26,13 @@
   V.hvem = function (tekst) { return ' <span class="kun-lest">' + V.esc(tekst) + '</span>'; };
 
   // ---------- Stegene og fristen, sagt med vanlige ord ----------
-  V.stegrekke = ['sjekk', 'hekle', 'brodere', 'pakke', 'sende'];
+  /* kort: på målebåndet og klippekortet. hva: det man gjør, i én setning. gjort: når det er unna. */
+  V.stegrekke = ['sjekk', 'hekle', 'pakke', 'sende'];
   V.steg = {
-    sjekk: { kort: 'Sjekk', gjor: 'Sjekk ordene', skal: 'Ordene skal sjekkes', knapp: 'Ordene er greie', gjort: 'Sjekket' },
-    hekle: { kort: 'Hekle', gjor: 'Hekle', skal: 'Skal hekles', knapp: 'Ferdig heklet', gjort: 'Heklet' },
-    brodere: { kort: 'Brodere', gjor: 'Brodere', skal: 'Skal broderes', knapp: 'Ferdig brodert', gjort: 'Brodert' },
-    pakke: { kort: 'Pakke', gjor: 'Pakke', skal: 'Skal pakkes', knapp: 'Pakket', gjort: 'Pakket' },
-    sende: { kort: 'Sende', gjor: 'Sende', skal: 'Skal sendes', knapp: 'Sendt', gjort: 'Sendt' },
+    sjekk: { kort: 'Gjør klar', skal: 'Skal gjøres klar', gjort: 'Gjort klar', hva: 'Les ordene. Er de riktige, skriver du ut arket og gir det til den som skal hekle.' },
+    hekle: { kort: 'Lages', skal: 'Lages nå', gjort: 'Laget', hva: 'Arket er hos den som hekler. Når hamsteren er ferdig, skannes merkelappen, og da går den videre av seg selv.' },
+    pakke: { kort: 'Pakk', skal: 'Skal pakkes', gjort: 'Pakket', hva: 'Skann merkelappen på hamsteren. Siden sier hva du gjør.' },
+    sende: { kort: 'Send', skal: 'Skal sendes', knapp: 'Sendt', gjort: 'Sendt', hva: 'Lever pakken på posten. Skriv nummeret fra kvitteringen, og trykk «Sendt».' },
     sendt: { skal: 'Sendt' }, avbestilt: { skal: 'Avbestilt' }, venter_betaling: { skal: 'Ikke betalt ennå' }
   };
   /* Når bestillingen skal være sendt: { tekst, haster }. */
@@ -270,8 +269,10 @@
 
   // ---------- Inn og ut ----------
   function dor(html) { document.body.classList.add('er-ute'); $('dor').hidden = false; $('dorInnhold').innerHTML = html; var f = $('dorInnhold').querySelector('input:not([readonly])'); if (f) f.focus(); }
+  /* Skanner man en merkelapp med kameraet på mobilen, åpnes lapp.html. Den viser veien til pakkingen for dem som jobber her. */
+  function husk(rolle) { try { if (rolle) localStorage.setItem('hh_rolle', rolle); else localStorage.removeItem('hh_rolle'); } catch (e) { /* privat modus */ } }
   function inne(meg) {
-    V.meg = meg; document.body.classList.remove('er-ute'); $('dor').hidden = true; $('dorInnhold').innerHTML = ''; document.body.dataset.rolle = meg.rolle; V.tegnMeny();
+    V.meg = meg; husk(meg.rolle); document.body.classList.remove('er-ute'); $('dor').hidden = true; $('dorInnhold').innerHTML = ''; document.body.dataset.rolle = meg.rolle; V.tegnMeny();
     if (/^#inviter=/.test(location.hash)) history.replaceState(null, '', location.pathname);
     vis();
   }
@@ -337,7 +338,7 @@
   V.loggUt = function () {
     V.sporr({ tittel: 'Vil du logge ut?', ja: 'Logg ut', nei: 'Bli her', utfor: function () { return V.kall('ut', {}).then(function () { return true; }, function (e) { if (!e.status) throw e; return true; }); } }).then(function (ja) {      // uten nett er man fortsatt logget inn, og det skal man få vite
       if (!ja) return;
-      V.meg = null; history.replaceState(null, '', location.pathname); location.reload(); setTimeout(V.loggInn, 1500);
+      husk(''); V.meg = null; history.replaceState(null, '', location.pathname); location.reload(); setTimeout(V.loggInn, 1500);
     });
   };
   function ikkeNett(e, igjen) {

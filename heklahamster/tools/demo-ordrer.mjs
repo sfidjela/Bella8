@@ -16,6 +16,6 @@ const liste = [
   ['varm', 'skjev', 'Takk for deg', har('Leila Prøve', 'Testbakken 3', '4010', 'Stavanger'), tekst('Du er den beste kollegaen.')]
 ];
 const ut = [];
-for (const [side, hamster, brodering, mottaker, hilsen] of liste) ut.push(await post('bestilling', { klientRef: crypto.randomUUID(), side, hamster, brodering, visteSum: (await (await fetch(base + '/api/innhold?side=' + side, { headers: { cookie } })).json()).priser.hamster, epost: 'prove@eksempel.no', hilsen, mottaker }));
+for (const [side, hamster, brodering, mottaker, hilsen] of liste) ut.push(await post('bestilling', { klientRef: crypto.randomUUID(), side, hamster, brodering, visteSum: (await (await fetch(base + '/api/innhold?side=' + side, { headers: { cookie } })).json()).priser.hamster, kjoper: 'Kari Prøve', epost: 'prove@eksempel.no', hilsen, mottaker }));
 console.log(ut.map((o) => o.nr + '  ' + o.side + '  ' + o.hamster + '  «' + o.brodering + '»').join('\n'));
 if (process.argv[4] === '--lenker') console.log(JSON.stringify(ut.map((o) => ({ nr: o.nr, hilsen: o.hilsenNokkel, adresse: o.adresseNokkel, min: o.bestillingNokkel }))));

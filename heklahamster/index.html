@@ -171,7 +171,7 @@
       <div><dt data-tekst="sporsmal.adresse">Hva om jeg ikke har adressen?</dt>
         <dd data-tekst="sporsmal.adresse-svar">Skriv mobilnummeret, så spør vi mottakeren på SMS. Vi sier ikke hvem du er, bare at pakken kommer fra Heklahamster.</dd></div>
       <div><dt data-tekst="sporsmal.angre">Kan jeg ombestemme meg?</dt>
-        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene eller avbestille helt til ordene er brodert. Har du skrevet dine egne ord, er det for sent etter det. Er magen uten ord, eller tok du et av forslagene våre, har du 14 dagers angrerett, og vi betaler returen. Adressen kan du rette til hamsteren er pakket.</dd></div>
+        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene til vi begynner å lage den, og avbestille helt til den er ferdig. Har du skrevet dine egne ord, er det for sent etter det. Er magen uten ord, eller tok du et av forslagene våre, har du 14 dagers angrerett, og vi betaler returen. Adressen kan du rette til hamsteren er pakket.</dd></div>
       <div><dt data-tekst="sporsmal.hilsen">Hvem kan se hilsenen min?</dt>
         <dd data-tekst="sporsmal.hilsen-svar">Den som skanner koden rundt halsen. Vi ser at det ligger en hilsen der, men åpner den bare hvis mottakeren sier fra om at noe er galt.</dd></div>
       <div><dt data-tekst="sporsmal.barn">Kan barn leke med den?</dt>
@@ -288,7 +288,7 @@
           </div>
           <div class="panel" id="panelSender" hidden>
             <label for="senderName">Navnet ditt, slik mottakeren får se det</label>
-            <input id="senderName" type="text" maxlength="60" autocomplete="name" placeholder="Tante Bjørg" aria-describedby="senderErr">
+            <input id="senderName" type="text" maxlength="60" autocomplete="nickname" placeholder="Tante Bjørg" aria-describedby="senderErr">
             <p class="err" id="senderErr" role="alert" hidden></p>
           </div>
           <p class="err" id="revealErr" role="alert" hidden></p>
@@ -350,6 +350,12 @@
           </div>
         </div>
         </div>
+        </div>
+        <div class="field">
+          <label for="buyerName">Ditt navn</label>
+          <input id="buyerName" type="text" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-describedby="buyerNameHelp buyerNameErr">
+          <p class="field-meta" id="buyerNameHelp"><span>Fornavn og etternavn. Bare vi får se det.</span></p>
+          <p class="err" id="buyerNameErr" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="email">Din e-post</label>

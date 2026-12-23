@@ -50,8 +50,8 @@
   function iDag() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }); }
 
   // [navn på steget, mens det gjøres, når det er gjort]
-  var STEG = [['sjekk', 'Vi sjekker bestillingen', 'Bestillingen er sjekket'], ['hekle', 'Hamsteren hekles', 'Hamsteren er heklet'],
-    ['brodere', 'Ordene broderes', 'Ordene er brodert'], ['pakke', 'Den legges i silkepapir', 'Den er pakket'], ['sende', 'Den leveres til posten', 'Den er sendt']];
+  var STEG = [['sjekk', 'Vi sjekker bestillingen', 'Bestillingen er sjekket'], ['hekle', 'Hamsteren lages', 'Hamsteren er ferdig'],
+    ['pakke', 'Den legges i silkepapir', 'Den er pakket'], ['sende', 'Den leveres til posten', 'Den er sendt']];
 
   function status(o) { return (o.betaling || {}).status; }
   function overskrift(o, hvem) {
@@ -63,7 +63,7 @@
     if (status(o) === 'uavklart') return ['Vi venter på svar fra Vipps', 'Godkjente du betalingen, er alt i orden, og du skal ikke betale en gang til. Vi spør igjen hele tiden, og sender kvitteringen på e-post når svaret kommer.'];
     if (o.steg === 'venter_betaling') return ['Den er ikke betalt ennå', 'Vi har ikke fått noen betaling, og ingen penger er trukket. Bestillingen ligger her i et døgn, og vi begynner så snart den er betalt.'];
     if (o.venterAdresse) return ['Vi venter på adressen', hvem + ' har ikke svart ennå. ' + (o.prove ? 'En ekte bestilling ville blitt sendt' : 'Hamsteren sendes') + ' innen ' + cfg.shipWithinDays + (cfg.shipWithinDays === 1 ? ' virkedag' : ' virkedager') + ' etter at vi har fått adressen.'];
-    return [{ sjekk: 'Vi har fått bestillingen', hekle: 'Nå hekles den', brodere: 'Nå broderes ordene', pakke: 'Nå pakkes den', sende: 'Den er klar til å reise' }[o.steg] || 'Den er i gode hender', frist || ''];
+    return [{ sjekk: 'Vi har fått bestillingen', hekle: 'Nå lages den', pakke: 'Nå pakkes den', sende: 'Den er klar til å reise' }[o.steg] || 'Den er i gode hender', frist || ''];
   }
 
   function tegn(o, beskjed) {
@@ -74,8 +74,7 @@
     }
     ordre = o;
     var p = HH.productOf(o.hamster.id, o.hamster.navn, o.hamster.bilde), hvem = o.mottaker.split(' ')[0], hode = overskrift(o, hvem);
-    var steg = STEG.filter(function (s) { return s[0] !== 'brodere' || o.brodering; });
-    var ferdig = steg.filter(function (s) { return o.gjort[s[0]]; }).length;
+    var steg = STEG, ferdig = steg.filter(function (s) { return o.gjort[s[0]]; }).length;
     var eget = HH.safeImg(o.dittBilde), slutt = o.steg === 'avbestilt', ubetalt = o.steg === 'venter_betaling', uavklart = status(o) === 'uavklart', penger = slutt || ubetalt ? '' : HH.paymentText(o);
     var linje = function (t, v) { return '<div><dt>' + t + '</dt><dd>' + v + '</dd></div>'; };
     var hilsen = { tekst: 'Tekst', lyd: 'Lyd', video: 'Video' }[o.hilsen];      // bare hva slags den er, aldri hva den sier
@@ -105,7 +104,7 @@
             (o.kanEndreAdresse ? '<button class="btn" type="button" data-aapne="adrSkjema" aria-expanded="false">' + (o.venterAdresse ? 'Skriv adressen selv' : 'Rett adressen') + '</button>' : '') +
             (o.kanAvbestille ? '<button class="link" type="button" data-aapne="avbSkjema" aria-expanded="false">Avbestill</button>' : '') + '</div>' +
           (o.kanEndreOrd ? ordSkjema(o) : '') + (o.kanEndreAdresse ? adrSkjema(o, hvem) : '') + (o.kanAvbestille ? avbSkjema(o) : '') +
-          '<p class="fineprint">' + (o.kanEndreOrd && o.brodering ? 'Ordene kan endres til de er brodert. ' : '') + (o.kanEndreAdresse ? 'Adressen kan rettes til hamsteren er pakket.' : '') + '</p></section>' : '') +
+          '<p class="fineprint">' + (o.kanEndreOrd && o.brodering ? 'Ordene kan endres til vi begynner å lage den. ' : '') + (o.kanEndreAdresse ? 'Adressen kan rettes til hamsteren er pakket.' : '') + '</p></section>' : '') +
         '<div class="vaskelapp min-lapp"><dl>' + linje('Bestilling', esc(o.nr)) + linje('Bestilt', dag(o.bestilt)) + (o.slettet ? '' : linje('Til', esc(o.mottaker) + (o.adresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : ''))) + (o.slettet ? '' : linje('På magen', o.brodering ? '«' + esc(o.brodering) + '»' : o.ordSlettet ? 'Slettet' : 'Ingen ord')) + (hilsen ? linje('Hilsen', hilsen) : '') + linje('Pris', Number(o.sum) + ' kr') + (penger ? linje('Betaling', esc(penger)) : '') +
           (o.slettet || o.ordSlettet || o.steg === 'avbestilt' ? '' : linje('Angrerett', o.egneOrd ? 'Nei, siden ordene er dine egne' : '14 dager fra pakken er kommet frem. Vi betaler returen. <a href="vilkar.html">Slik gjør du</a>')) + '</dl></div>' +
         (cfg.company && cfg.company.epost ? '<p class="fineprint">Lurer du på noe? Skriv til <span data-firma="epost"></span>, og ta med nummeret ' + esc(o.nr) + '.</p>' : '') +
@@ -127,7 +126,7 @@
       '<input id="emb" type="text" value="' + esc(o.brodering) + '" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" aria-describedby="embErr embCount embHint">' +
       '<p class="field-meta"><span>Maks ' + cfg.embroideryMax + ' tegn. Slik blir lappen:</span><span class="count" id="embCount"></span></p><p class="field-hint" id="embHint" role="status"></p><p class="err" id="embErr" role="alert" hidden></p></div>' +
       '<p class="ord-lapp" aria-hidden="true"><span class="lapp" data-sting id="ordLapp">' + esc(o.brodering) + '</span></p>' +
-      (o.egneOrd ? '' : '<p class="note" id="ordAngre">Skriver du dine egne ord, har du ikke angrerett lenger. Du kan fortsatt avbestille helt til de er brodert.</p>') +
+      (o.egneOrd ? '' : '<p class="note" id="ordAngre">Skriver du dine egne ord, har du ikke angrerett lenger. Du kan fortsatt avbestille helt til den er ferdig.</p>') +
       '<div class="min-valg"><button class="btn btn-blaa" type="submit">Lagre ordene</button><button class="btn btn-ghost" type="button" data-lukk>Ikke endre</button></div></form>';
   }
   function felt(id, navn, mer, verdi) {

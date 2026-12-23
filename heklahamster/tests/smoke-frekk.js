@@ -322,6 +322,11 @@ async function run(label, contextOpts) {
   await page.locator('#toZip').fill('');
   await page.locator('#toZip').pressSequentially('01x55');
   check((await page.locator('#toZip').inputValue()) === '0155', 'postnummer tar bare sifre');
+  // Kjøperen skriver alltid navnet sitt, og bare vi får se det
+  check(/Skriv navnet ditt\. Bare vi får se det/.test(await tekst('#buyerNameErr')) && /Bare vi får se det\. Mottakeren får se «Tante Bjørg»\./.test(await tekst('#buyerNameHelp')), 'kjøperen må skrive navnet sitt, og får vite hvem som ser det');
+  await page.locator('#buyerName').fill(' Kari '); await page.locator('#flowNext').click();
+  check(/Det er bare halve navnet/.test(await tekst('#buyerNameErr')) && await page.locator('.fstep[data-step="3"]').isVisible(), 'bare fornavnet er ikke nok');
+  await page.locator('#buyerName').fill('Kari Kjøpersen'); check(await page.locator('#buyerNameErr').isHidden(), 'beskjeden er borte når navnet er skrevet');
   const epostFeil = [];
   for (const [v, sier] of [['', /Skriv e-postadressen/], ['ola nordmann@example.com', /mellomrom/], ['ola.example.com', /krøllalfa/], ['ola@example', /ikke ferdig/]]) { await page.locator('#email').fill(v); await page.locator('#flowNext').click(); if (!sier.test(await tekst('#emailErr'))) epostFeil.push(v); }
   check(!epostFeil.length, 'feil i e-posten sier hva som er galt', epostFeil.join(', '));
@@ -346,7 +351,7 @@ async function run(label, contextOpts) {
   check((await page.locator('#pick [data-pick="skjev"]').getAttribute('aria-pressed')) === 'true', 'tilbake til steg 1 husker valgt hamster');
   await page.locator('#flowNext').click();
   await page.locator('#flowNext').click();
-  check((await page.locator('#toAddress').inputValue()) === 'Storgata 1' && (await page.locator('#email').inputValue()) === EPOST, 'steg 3 beholder adresse og e-post');
+  check((await page.locator('#toAddress').inputValue()) === 'Storgata 1' && (await page.locator('#email').inputValue()) === EPOST && (await page.locator('#buyerName').inputValue()) === 'Kari Kjøpersen', 'steg 3 beholder adressen, navnet og e-posten');
 
   // Lukk + last siden på nytt: kladden overlever
   await page.locator('#flowClose').click();
@@ -389,7 +394,8 @@ async function run(label, contextOpts) {
   const kvitt = await tekst('#done');
   check(/Ingen penger er trukket/.test(kvitt) && /ingen hamster blir sendt/.test(kvitt), 'bekreftelsen sier tydelig at det er en prøve');
   const nr = (kvitt.match(/TEST-\d+/) || [])[0], o1 = await ordre(nr);
-  check(o1 && o1.recipient_name === 'Ola Nordmann' && o1.address === 'Storgata 1' && o1.price_total === 449 && o1.brand === 'frekk', 'bestillingen ' + nr + ' ligger hos oss, med riktig mottaker og sum');
+  check(o1 && o1.recipient_name === 'Ola Nordmann' && o1.address === 'Storgata 1' && o1.price_total === 449 && o1.brand === 'frekk' && o1.buyer_name === 'Kari Kjøpersen', 'bestillingen ' + nr + ' ligger hos oss, med riktig mottaker, kjøper og sum');
+  check(!/Kjøpersen/.test(kvitt), 'navnet til kjøperen står ikke på kvitteringen');
   check(/ville [A-Za-zæøå]+ blitt sendt senest [a-zø]+dag \d+\. [a-z]+\./.test(kvitt) && !/skal til Ola/.test(kvitt), 'kvitteringen sier når den ville blitt sendt', (kvitt.match(/blitt sendt[^.]*\.[^.]*\./) || [])[0]);
   const qrDark = await page.evaluate(() => {
     const c = document.getElementById('qrCanvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -403,7 +409,7 @@ async function run(label, contextOpts) {
   await page.locator('#copyOrder').click();
   check(await til(async () => (await page.evaluate(() => navigator.clipboard.readText())) === sakHref), 'lenken til saken kan kopieres');
   const lagret = await page.evaluate(() => JSON.stringify(localStorage));
-  check(!/Storgata|Nordmann|example\.com/.test(lagret), 'ingenting om mottakeren ligger igjen i nettleseren');
+  check(!/Storgata|Nordmann|Kjøpersen|example\.com/.test(lagret), 'ingenting om mottakeren eller kjøperen ligger igjen i nettleseren');
 
   // Kvitteringen er eneste vei til saken. Den tåler ny lasting, Tilbake fra saken, og at noen lukker den.
   const oppe = async () => { await page.locator('.done-title').waitFor({ timeout: 4000 }).catch(() => {}); return await page.locator('.done-title').isVisible() && (await tekst('#done')).includes(nr); };
@@ -413,7 +419,7 @@ async function run(label, contextOpts) {
   check(await oppe(), 'og når kunden går tilbake fra «Følg saken»');
   await page.locator('#flowClose').click();
   check(/Hamsteren til Ola\.\s+Se kvitteringen/.test(await tekst('#sisteSak')) && await page.locator('#sisteSak').isVisible() && await page.locator('#resume').isHidden(), 'etter at den er lukket, ligger den i stripa på forsiden');
-  check(!/Storgata|example\.com|Jeg så/.test(await page.evaluate(() => JSON.stringify(sessionStorage))), 'adressen, e-posten og hilsenen blir ikke liggende i fanen');
+  check(!/Storgata|example\.com|Kjøpersen|Jeg så/.test(await page.evaluate(() => JSON.stringify(sessionStorage))), 'adressen, navnet, e-posten og hilsenen blir ikke liggende i fanen');
   await shot('stripa');
   await page.goto(SIDE); await page.waitForLoadState('load');
   check(await page.locator('#flow').isHidden() && await page.locator('#sisteSak').isVisible(), 'kommer kunden inn på nytt, åpner den seg ikke av seg selv');
@@ -488,7 +494,8 @@ async function run(label, contextOpts) {
   // Avsender har ikke adressen: spør mottakeren
   await page.locator('#addrAsk').check({ force: true });
   check(await page.locator('#toPhone').isVisible() && !(await page.locator('#toAddress').isVisible()), '«Spør mottakeren» bytter adressefelt mot mobilnummer');
-  await page.locator('#email').fill(EPOST);
+  check(/Bare vi får se det\. Mottakeren må fortsatt gjette\./.test(await tekst('#buyerNameHelp')), 'er avsenderen hemmelig, sier feltet at mottakeren fortsatt må gjette');
+  await page.locator('#buyerName').fill('Kari Kjøpersen'); await page.locator('#email').fill(EPOST);
   await page.locator('#toPhone').fill('123');
   await page.locator('#flowNext').click();
   check(/åtte sifre. Her står det 3/.test(await tekst('#toPhoneErr')), 'ugyldig mobilnummer stoppes, med hva som er galt');
@@ -617,14 +624,13 @@ async function run(label, contextOpts) {
   await s.locator('#fAdr [type=submit]').click();
   check(await til(async () => /Lagret/.test(await tekst('#sakSi', s))) && (await ordre(nr)).address === 'Nyveien 7', 'rettet adresse blir lagret');
 
-  check(/Hekles nå/.test(await steg(`checked_at = now()`)) && await s.locator('.sak-steg .er-gjort').count() === 2, 'mens den hekles, er to steg krysset av');
-  check(/Broderes nå/.test(await steg(`made_at = now()`)), 'så broderes den');
-  // Vi rekker å brodere mens kunden skriver nye ord
+  // Arket skrives ut mens kunden skriver nye ord
   await s.locator('[data-apne="ord"]').click(); await s.locator('#bOrd').fill('For sent');
-  await db`update hh.orders set stitched_at = now() where no = ${nr}`;
+  await db`update hh.orders o set checked_at = now(), sheet_code = hh.sheet_for(o) where no = ${nr}`;
   await s.locator('#fOrd [type=submit]').click();
-  check(await til(async () => /kan ikke endres/.test(await tekst('#sakSi', s))) && /Pakkes nå/.test(await tekst('#sak', s)) && (await ordre(nr)).embroidery === 'Ok, du er grei', 'er det for sent å endre ordene, får kunden vite det');
-  check(await s.locator('[data-apne="ord"], [data-apne="avbestill"]').count() === 0 && await s.locator('[data-apne="adresse"]').count() === 1, 'da kan bare adressen rettes');
+  check(await til(async () => /begynt å lage den/.test(await tekst('#sakSi', s))) && /Lages nå/.test(await tekst('#sak', s)) && await s.locator('.sak-steg .er-gjort').count() === 2 && (await ordre(nr)).embroidery === 'Ok, du er grei', 'er det for sent å endre ordene, får kunden vite det');
+  check(await s.locator('[data-apne="ord"]').count() === 0 && await s.locator('[data-apne="avbestill"]').count() === 1 && await s.locator('[data-apne="adresse"]').count() === 1, 'men avbestille og rette adressen kan de fortsatt');
+  check(/Pakkes nå/.test(await steg(`made_at = now(), stitched_at = now(), tag_ok_at = now(), tag_ok_code = sheet_code`)) && await s.locator('[data-apne="ord"], [data-apne="avbestill"]').count() === 0 && await s.locator('[data-apne="adresse"]').count() === 1, 'er den ferdig, kan bare adressen rettes');
   await db`insert into hh.made (hamster_id, image_path, published, order_id) values ('skjev', 'laget/prove-min.webp', false, ${o1.id})`;
   await aapne(sakHref);
   check(await s.locator('#sakHam img').evaluate(i => /\/bilder\/laget\/prove-min\.webp$/.test(i.src) && i.decode().then(() => i.naturalWidth > 0)), 'bildet av akkurat denne hamsteren vises når det finnes');
@@ -674,7 +680,7 @@ async function run(label, contextOpts) {
     if (o.fra) { await page.locator('#revealYes').check({ force: true }); await page.locator('#senderName').fill(o.fra); }
     await page.locator('#flowNext').click();
     await page.locator('.fstep[data-step="3"]').waitFor();
-    for (const [felt, v] of [['toName', 'Marte Prøve'], ['toAddress', 'Liksomveien 8'], ['toZip', '5006'], ['toCity', 'Bergen'], ['email', EPOST]]) await page.locator('#' + felt).fill(v);
+    for (const [felt, v] of [['toName', 'Marte Prøve'], ['toAddress', 'Liksomveien 8'], ['toZip', '5006'], ['toCity', 'Bergen'], ['buyerName', 'Kari Kjøpersen'], ['email', EPOST]]) await page.locator('#' + felt).fill(v);
   };
   const send = () => page.locator('#flowNext').click();
   const ferdig = () => page.locator('.done-title').waitFor({ timeout: 20000 }).then(() => true, () => false);
@@ -776,7 +782,7 @@ async function run(label, contextOpts) {
   check(await ferdig() && await antall() === foer + 1, 'kom bestillingen fram, men ikke svaret, blir det likevel bare én hamster');
 
   // Feil fra serveren havner ved riktig felt, også når feltet er i steg 2
-  const svarFeil = { navn: 'toName', adresse: 'toAddress', postnr: 'toZip', sted: 'toCity', epost: 'email', avsender: 'senderName', brodering: 'emb' };
+  const svarFeil = { navn: 'toName', adresse: 'toAddress', postnr: 'toZip', sted: 'toCity', kjoper: 'buyerName', epost: 'email', avsender: 'senderName', brodering: 'emb' };
   await fyllUt({ fra: 'Lillebror' });
   const feilsted = [];
   for (const [felt, id] of Object.entries(svarFeil)) {

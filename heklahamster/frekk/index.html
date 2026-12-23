@@ -156,7 +156,7 @@
   <section class="suspects" aria-labelledby="suspectsTitle">
     <div class="suspects-head">
       <h2 id="suspectsTitle" data-tekst="mistenkte.tittel">Mistenk alle.</h2>
-      <p data-tekst="mistenkte.tekst">Vil du være hemmelig, får mottakeren aldri navnet ditt av oss. Da begynner de å lete selv, og det er her det blir hyggelig. Trykk på en mistenkt for å høre forklaringen.</p>
+      <p data-tekst="mistenkte.tekst">Vil du være hemmelig, sier vi ikke navnet ditt til mottakeren. Da begynner de å lete selv, og det er her det blir hyggelig. Trykk på en mistenkt for å høre forklaringen.</p>
     </div>
     <div class="board">
       <div class="board-photo">
@@ -290,7 +290,7 @@
           </div>
           <div class="panel" id="panelSender" hidden>
             <label for="senderName">Navnet ditt, slik mottakeren får se det</label>
-            <input id="senderName" type="text" maxlength="60" autocomplete="name" placeholder="Tante Bjørg" aria-describedby="senderErr">
+            <input id="senderName" type="text" maxlength="60" autocomplete="nickname" placeholder="Tante Bjørg" aria-describedby="senderErr">
             <p class="err" id="senderErr" role="alert" hidden></p>
           </div>
           <p class="field-meta" id="revealHelp"><span></span></p>
@@ -305,7 +305,7 @@
       <form class="form" id="form3" novalidate>
         <h2 class="fstep-title" tabindex="-1" data-tekst="send.tittel">Hvor skal den dukke opp?</h2>
         <p class="send-info" id="sendInfo"></p>
-        <p class="note" id="payNote">Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster blir sendt. <span class="nobr">E-post</span> og SMS går ikke av seg selv ennå. Bruk gjerne et oppdiktet navn og en oppdiktet adresse.</p>
+        <p class="note" id="payNote">Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster blir sendt. <span class="nobr">E-post</span> og SMS går ikke av seg selv ennå. Bruk gjerne oppdiktede navn og en oppdiktet adresse.</p>
 
         <div class="field">
           <label for="toName">Mottakerens navn</label>
@@ -349,6 +349,12 @@
           </div>
         </div>
         <p class="note zip-note" id="toZipNote" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="buyerName">Ditt navn</label>
+          <input id="buyerName" type="text" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-describedby="buyerNameHelp buyerNameErr">
+          <p class="field-meta" id="buyerNameHelp"><span>Fornavn og etternavn. Bare vi får se det.</span></p>
+          <p class="err" id="buyerNameErr" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="email">Din e-post</label>

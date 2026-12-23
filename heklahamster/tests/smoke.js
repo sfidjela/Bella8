@@ -241,6 +241,12 @@ async function run(label, contextOpts) {
   await page.locator('#toZip').fill('');
   await page.locator('#toZip').pressSequentially('01x55');
   check((await page.locator('#toZip').inputValue()) === '0155' && !(await page.locator('#toZipErr').isVisible()), 'postnummer tar bare sifre');
+  // Kjøperen skriver alltid navnet sitt, og bare vi får se det
+  check(/Skriv navnet ditt\. Bare vi får se det/.test(await page.locator('#buyerNameErr').innerText()) && /Bare vi får se det\. Mottakeren får se «Tante Bjørg»\./.test(await page.locator('#buyerNameHelp').innerText()), 'kjøperen må skrive navnet sitt, og får vite hvem som ser det');
+  check(await page.locator('#buyerName').getAttribute('autocomplete') === 'name' && await page.locator('#senderName').getAttribute('autocomplete') === 'nickname', 'nettleseren foreslår det fulle navnet bare der det er for oss');
+  await page.locator('#buyerName').fill(' Kari '); await page.locator('#flowNext').click();
+  check(/Skriv både fornavn og etternavn/.test(await page.locator('#buyerNameErr').innerText()) && await page.locator('.fstep[data-step="3"]').isVisible(), 'bare fornavnet er ikke nok');
+  await page.locator('#buyerName').fill('Kari Kjøpersen'); check(await page.locator('#buyerNameErr').isHidden(), 'beskjeden er borte når navnet er skrevet');
   await page.locator('#email').fill('kari@example'); await page.locator('#flowNext').click();
   check(/Det mangler noe i e-postadressen/.test(await page.locator('#emailErr').innerText()), 'en halv e-postadresse får en presis beskjed');
   await page.locator('#email').fill('kari@example.com');
@@ -261,7 +267,7 @@ async function run(label, contextOpts) {
   check((await page.locator('#pick [data-pick="skjev"]').getAttribute('aria-pressed')) === 'true', 'tilbake til steg 1 husker valgt hamster');
   await page.locator('#flowNext').click();
   await page.locator('#flowNext').click();
-  check((await page.locator('#toAddress').inputValue()) === 'Storgata 1' && (await page.locator('#email').inputValue()) === 'kari@example.com', 'steg 3 beholder adresse og e-post');
+  check((await page.locator('#toAddress').inputValue()) === 'Storgata 1' && (await page.locator('#email').inputValue()) === 'kari@example.com' && (await page.locator('#buyerName').inputValue()) === 'Kari Kjøpersen', 'steg 3 beholder adressen, navnet og e-posten');
 
   // Lukk + last siden på nytt: kladden overlever
   await page.locator('#flowClose').click();
@@ -275,6 +281,7 @@ async function run(label, contextOpts) {
   await page.locator('#flowNext').click();
   await page.locator('.done-title').waitFor();
   check(/Ingen penger er trukket/.test(await page.locator('#done').innerText()), 'bekreftelsen sier tydelig at ingenting er betalt');
+  check(!/Kjøpersen/.test(await page.locator('#done').innerText() + await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))), 'navnet til kjøperen står ikke på kvitteringen, og blir ikke liggende i nettleseren');
   const qrDark = await page.evaluate(() => {
     const c = document.getElementById('qrCanvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 80) dark++; return dark / (d.length / 4);
@@ -340,7 +347,7 @@ async function run(label, contextOpts) {
   await g.goto(folg);
   await g.locator('.min').waitFor();
   const min = await g.locator('#minRoot').innerText();
-  check(/TEST-\d+/.test(min) && /Vi har fått bestillingen/.test(min) && await g.locator('.min-steg li').count() === 5 && await g.locator('.min-steg .er-naa').count() === 1, 'bestillingen viser hvor langt hamsteren er kommet');
+  check(/TEST-\d+/.test(min) && /Vi har fått bestillingen/.test(min) && await g.locator('.min-steg li').count() === 4 && await g.locator('.min-steg .er-naa').count() === 1, 'bestillingen viser hvor langt hamsteren er kommet');
   check(!/kari@example\.com|Jeg så denne/.test(await g.content()), 'e-posten og hilsenen vises ikke på bestillingssiden');
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på bestillingssiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-bestilling.png'), fullPage: true });
@@ -372,9 +379,9 @@ async function run(label, contextOpts) {
   await gjest.route('**/api/min', async r => { const s = await r.fetch(), j = await s.json(); if (steg) steg(j); await r.fulfill({ response: s, json: j }); });
   const vis = async f => { steg = f; await g.reload(); await g.locator('.min').waitFor(); return g.locator('#minRoot').innerText(); };
   const naa = new Date().toISOString();
-  let t = await vis(o => { o.steg = 'brodere'; o.gjort = { sjekk: naa, hekle: naa }; o.kanEndreOrd = false; });
-  check(/Nå broderes ordene/.test(t) && await g.locator('.er-gjort').count() === 2 && await g.locator('[data-aapne="ordSkjema"]').count() === 0 && await g.locator('[data-aapne="adrSkjema"]').count() === 1, 'når vi broderer kan ordene ikke endres lenger, men adressen kan');
-  t = await vis(o => { o.steg = 'sendt'; o.gjort = { sjekk: naa, hekle: naa, brodere: naa, pakke: naa, sende: naa }; o.sporing = 'AB 12&3"'; o.dittBilde = '/bilder/prove-stripe.webp'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
+  let t = await vis(o => { o.steg = 'hekle'; o.gjort = { sjekk: naa }; o.kanEndreOrd = false; });
+  check(/Nå lages den/.test(t) && await g.locator('.er-gjort').count() === 1 && await g.locator('[data-aapne="ordSkjema"]').count() === 0 && await g.locator('[data-aapne="adrSkjema"]').count() === 1, 'når vi broderer kan ordene ikke endres lenger, men adressen kan');
+  t = await vis(o => { o.steg = 'sendt'; o.gjort = { sjekk: naa, hekle: naa, pakke: naa, sende: naa }; o.sporing = 'AB 12&3"'; o.dittBilde = '/bilder/prove-stripe.webp'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
   check(/på vei til Ola/.test(t) && (await g.locator('.min-topp a').getAttribute('href')).endsWith('/sporing/AB%2012%263%22') && await g.locator('#endre').count() === 0, 'sendt: lenke til sporing, og ingenting å endre');
   check(await til(() => g.locator('#minRamme img').evaluate(i => i.naturalWidth > 0 && /prove-stripe/.test(i.src))) && /bare én av den/.test(t), 'kjøperen ser bildet av akkurat sin hamster');
   t = await vis(o => { o.steg = 'sjekk'; o.brodering = ''; o.kanEndreOrd = false; o.prove = false; o.frist = '2020-01-01'; });
@@ -429,7 +436,8 @@ async function run(label, contextOpts) {
   // Avsender har ikke adressen: spør mottakeren
   await page.locator('#addrAsk').check({ force: true });
   check(await page.locator('#toPhone').isVisible() && !(await page.locator('#toAddress').isVisible()), '«Spør mottakeren» bytter adressefelt mot mobilnummer');
-  await page.locator('#email').fill('a@b.no');
+  check(/Bare vi får se det\.$/.test((await page.locator('#buyerNameHelp').innerText()).trim()) && !(await page.locator('#buyerName').inputValue()), 'er avsenderen hemmelig, sier feltet bare at det er for oss');
+  await page.locator('#buyerName').fill('Kari Kjøpersen'); await page.locator('#email').fill('a@b.no');
   await page.locator('#toPhone').fill('123');
   await page.locator('#flowNext').click();
   check(/ikke et mobilnummer/.test(await page.locator('#toPhoneErr').innerText()), 'ugyldig mobilnummer stoppes, og beskjeden sier hvorfor');
@@ -480,7 +488,7 @@ async function run(label, contextOpts) {
   await page.locator('#grWhoBtn').click();
   check(/hemmelig/i.test(await page.locator('#grWho').innerText()), 'anonym avsender forblir hemmelig');
   const svar = await page.evaluate(k => HH.store.getGreeting(k).then(JSON.stringify), (await page.locator('#openGreeting').getAttribute('href')).split('#')[1]);
-  check(!/Veien 2|a@b\.no|912/.test(svar), 'svaret om hilsenen inneholder ikke adresse, mobilnummer eller e-post');
+  check(!/Veien 2|a@b\.no|912|Kjøpersen/.test(svar), 'svaret om hilsenen inneholder ikke adresse, mobilnummer, e-post eller hvem som har bestilt');
   await page.locator('#grViewClose').click();
   await page.keyboard.press('Escape');
   check(!(await page.locator('#flow').isVisible()), 'Escape lukker bestillingen');
@@ -496,14 +504,14 @@ async function run(label, contextOpts) {
     await page.locator('#heroText').fill('Glad i deg'); await page.locator('#heroGo').click(); await page.locator('.fstep[data-step="2"]').waitFor();
     if (fil) { await page.locator('#gt' + fil[0]).check({ force: true }); await page.locator('#' + fil[1]).setInputFiles(fil[2]); await page.locator('#' + fil[3]).waitFor(); }
     await hemmelig(); await page.locator('#flowNext').click(); await page.locator('#toName').waitFor();
-    for (const [id, v] of [['toName', 'Ola Nordmann'], ['toAddress', 'Storgata 1'], ['toZip', '0155'], ['toCity', 'Oslo'], ['email', 'kari@example.com']]) await page.locator('#' + id).fill(v);
+    for (const [id, v] of [['toName', 'Ola Nordmann'], ['toAddress', 'Storgata 1'], ['toZip', '0155'], ['toCity', 'Oslo'], ['buyerName', 'Kari Kjøpersen'], ['email', 'kari@example.com']]) await page.locator('#' + id).fill(v);
   };
   const svarMed = feil => page.route('**/api/bestilling', r => r.fulfill({ status: feil.status || 400, contentType: 'application/json', body: JSON.stringify({ feil }) }), { times: 1 });
 
   // Feil fra serveren havner ved feltet det gjelder, også når det står i et tidligere steg
   await steg3();
   let riktig = [];
-  for (const [felt, id, i] of [['navn', 'toNameErr', 3], ['adresse', 'toAddressErr', 3], ['postnr', 'toZipErr', 3], ['sted', 'toCityErr', 3], ['epost', 'emailErr', 3], ['brodering', 'embErr', 2], ['avsender', 'senderErr', 2], ['hilsen', 'mediaErr', 2]]) {
+  for (const [felt, id, i] of [['navn', 'toNameErr', 3], ['adresse', 'toAddressErr', 3], ['postnr', 'toZipErr', 3], ['sted', 'toCityErr', 3], ['kjoper', 'buyerNameErr', 3], ['epost', 'emailErr', 3], ['brodering', 'embErr', 2], ['avsender', 'senderErr', 2], ['hilsen', 'mediaErr', 2]]) {
     await svarMed({ kode: 'mangler', melding: 'Prøve: feil i ' + felt, felt });
     if (await page.locator('.fstep[data-step="2"]').isVisible()) await page.locator('#flowNext').click();
     await page.locator('#toName').waitFor(); await page.locator('#flowNext').click();
@@ -641,7 +649,7 @@ async function run(label, contextOpts) {
     await page.goto(BASE + side + '.html');
     const tekst = await page.locator('body').innerText();
     check(/Prøvefirma AS/.test(tekst) && /999 888 777/.test(tekst) && await bredde(page) <= 0 && !/—|i denne nettleseren|\[|Telefon:|Firmaopplysningene kommer/.test(tekst), side + '.html viser firmaet, og bare det som er fylt ut');
-    check(/Vi vet hvem du er|Men vi har e-postadressen din/.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
+    check(/(vet vi|vi vet) hvem du er/i.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
     check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /Første gang hilsenen åpnes.*lagrer vi tidspunktet/.test(tekst) && /Vi lagrer ikke hvem/.test(tekst), side + '.html sier det som gjelder nå');
     check(side === 'vilkar' ? /Vi betaler returen\./.test(tekst) && /Hilsenen kan åpnes i ett år etter/.test(tekst) && /eller et av forslagene våre, har du 14 dagers angrerett/.test(tekst) && /hvis du skriver egne ord på en hamster du alt har bestilt/.test(tekst) && /Etter ett år er det bare det vi kan finne kjøpet igjen med/.test(tekst) : (tekst.match(/Slettes ett år etter at hamsteren er sendt/g) || []).length === 2 && /fem år etter at regnskapsåret/.test(tekst) && /Blir hamsteren aldri sendt, slettes alt ett år etter at du bestilte/.test(tekst) && /protestere/.test(tekst) && /amerikanske selskaper/.test(tekst) && !/tar vare på adresser og hilsener, står her/.test(tekst), side + '.html sier hvem som betaler returen, og hvor lenge vi lagrer');
   }

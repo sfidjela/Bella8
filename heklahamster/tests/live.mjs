@@ -49,7 +49,7 @@ er('betaling er av', c.betaling?.aktiv === false, c.betaling);
 
 console.log('Bestilling');
 const sum = c.priser.hamster + c.priser.brodering + c.priser.frakt;
-const bestill = (mer) => k.api('bestilling', { klientRef: crypto.randomUUID(), side: 'varm', hamster: c.hamstere[0].id, brodering: 'Prøve æøå', visteSum: sum, epost: 'prove@eksempel.no',
+const bestill = (mer) => k.api('bestilling', { klientRef: crypto.randomUUID(), side: 'varm', hamster: c.hamstere[0].id, brodering: 'Prøve æøå', visteSum: sum, kjoper: 'Prøve Prøvesen', epost: 'prove@eksempel.no',
   hilsen: { type: 'tekst', tekst: 'Hei!\nHemmelig 4711.', visAvsender: false, avsender: 'Skal ikke vises' }, mottaker: { modus: 'har', navn: 'Per Prøve', adresse: 'Eksempelveien 1', postnr: '0150', sted: 'Oslo' }, ...mer });
 const a = await bestill({}); er('med tekst', a.s === 201 && /^TEST-/.test(a.j.nr), a.j); console.log('       ' + a.ms + ' ms');
 er('feil pris blir stoppet', (await bestill({ visteSum: 1 })).j?.feil?.kode === 'pris_endret');
@@ -86,9 +86,13 @@ else {
   if (er('logge inn', inn.s === 200, inn.j)) {
     const o = (await v.api('verksted/ordre', { id: a.j.nr })).j; er('ordren er kommet frem', o?.nr === a.j.nr && o.brodering === 'Ny tekst', o);
     er('hilsenen er skjult for verkstedet', !JSON.stringify(o).includes('4711'));
-    for (const steg of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) er(steg, (await v.api('verksted/steg', { ids: [o.id], steg })).s === 200);
-    const lapp = (await v.api('verksted/lapper', { ids: [o.id] })).j?.lapper?.[0]; er('QR-lappen peker hit', lapp?.hilsenLenke?.startsWith(BASE + '/hilsen.html#'), lapp?.hilsenLenke);
-    er('skannet lapp finner ordren', (await v.api('verksted/finn', { tekst: lapp?.hilsenLenke })).j?.nr === o.nr);
+    const lapp = (await v.api('verksted/lapper', { ids: [o.id] })).j?.lapper?.[0], svar = { hamster: o.hamster.id, ord: o.brodering }, lappen = (d) => gjest.api('min/endre', { nokkel: lapp.lappLenke.split('#')[1], lapp: d });
+    er('merkelappen peker hit', lapp?.lappLenke?.startsWith(BASE + '/hilsen.html#'), lapp?.lappLenke);
+    er('arket er skrevet ut', (await v.api('verksted/lapper', { ids: [o.id], skrevetUt: 'ark', koder: { [o.id]: lapp.kode } })).s === 200);
+    er('skannet merkelapp finner ordren', (await v.api('verksted/finn', { tekst: lapp.lappLenke })).j?.nr === o.nr);
+    er('feil ord stoppes, uten innlogging', (await lappen({ svar: { ...svar, ord: 'Noe annet' } })).j?.lapp?.tilstand === 'lages'); er('riktig svar: ferdig', (await lappen({ svar })).j?.lapp?.tilstand === 'ferdig');
+    er('pakket', (await v.api('verksted/steg', { ids: [o.id], steg: 'pakke', lapp: lapp.lappLenke, svar, postnr: o.postnr })).s === 200);
+    er('nå åpner merkelappen hilsenen', !!(await gjest.api('hilsen', { nokkel: lapp.lappLenke.split('#')[1] })).j?.tekst); er('sendt', (await v.api('verksted/steg', { ids: [o.id], steg: 'sende' })).s === 200);
     const m = (await v.api('verksted/ordre', { id: o.id })).j.meldinger; er('meldingene er skrevet', m.length >= 2 && m.every((x) => !/\{\{/.test(x.tekst)), m.map((x) => x.type));
     er('kjøperen ser at den er sendt', (await gjest.api('min', { nokkel: a.j.bestillingNokkel })).j?.steg === 'sendt');
     er('ute igjen', (await v.api('ut', {})).s === 200 && (await v.api('meg')).s === 401);

@@ -1,18 +1,18 @@
-/* Utskrift: #utskrift/<id,id,…> og #utskrift/brodere.
-   Fire slags papir: lappen rundt halsen, adresselappen, verkstedlappen og broderilisten. Alt på arkene er målt i --mm,
-   så det man ser på skjermen er det som kommer ut av skriveren.
-   Etter utskriften spør siden om lappene kom ut. Først da merkes bestillingen som skrevet ut. */
+/* Utskrift: #utskrift/<id,id,…>. Står det «ark/» eller «adresse/» foran, er det valgt på forhånd.
+   Arket er alt den som hekler trenger: på forsiden hva som skal lages, ordene, stegene og merkelappen med QR-koden, og oppskriften på neste side.
+   Adresselappen skrives ut for seg selv når hamsteren skal pakkes. Alt på arkene er målt i --mm, så det man ser på skjermen er det som kommer ut av skriveren.
+   Etter utskriften spør siden om papiret kom ut. Først da går bestillingen videre. */
 'use strict';
 (function () {
   var esc = V.esc, LANG = { weekday: 'long', day: 'numeric', month: 'long' };
   var PAPIR = [
-    { id: 'hals', navn: 'Hamsterlapp', om: 'Henger rundt halsen. QR-koden åpner hilsenen.', rad: 3, hoyde: 85, privat: true },
-    { id: 'adresse', navn: 'Adresselapp', om: 'Limes på pakken. Sier ikke hva som er inni.', rad: 2, hoyde: 68, privat: true },
-    { id: 'gang', navn: 'Verkstedlapp', om: 'Følger hamsteren mens den lages. Uten navn og adresse.', rad: 2, hoyde: 136 },
-    { id: 'broder', navn: 'Broderiliste', om: 'Alle ordene som skal sys, store og med rute til å krysse av.' }
+    { id: 'ark', navn: 'Arket', om: 'Alt den som hekler trenger: bilde, ord, oppskrift og merkelapp. To sider for hver hamster.' },
+    { id: 'adresse', navn: 'Adresselapp', om: 'Limes på esken. Sier ikke hva som er inni.', rad: 2, hoyde: 68 },
+    { id: 'hals', navn: 'Bare merkelappen', om: 'Hvis den på arket ble borte eller ødelagt.', rad: 3, hoyde: 85 },
+    { id: 'broder', navn: 'Broderiliste', om: 'Alle ordene på ett ark, til den som broderer lappene til magen.' }
   ];
   var ARKHOYDE = 272, PER_LISTE = 9;                       // millimeter til lapper på et A4-ark, og linjer på broderilisten
-  var ordrer = [], valgt = {}, lenker = {}, firma = {}, visFirma = true, liste = false, papir = {};      // papir: hvilke av de to lappene hver bestilling har fått på dette besøket
+  var ordrer = [], valgt = {}, firma = {}, visFirma = true;
 
   // ---------- Små deler ----------
   /* QR-koden som én svart flate, så det ikke blir glipper mellom rutene på papiret. Den hvite kanten er med. */
@@ -27,7 +27,6 @@
   }
   function bilde(v) { return /^\/(assets|bilder)\/[\w./-]+$/.test(v || '') ? v : ''; }     // bare våre egne bilder
   function stempel(o) { return o.prove ? '<p class="ut-prove">PRØVE</p>' : ''; }
-  function frist(o) { return o.frist ? V.dato(o.frist, LANG) : ''; }
   /* Tekst som gjøres mindre til den får plass: største og minste skrift, og høyden den kan bruke, i millimeter. */
   function pass(cls, tekst, maks, min, hoyde) { return '<p class="' + cls + '" data-maks="' + maks + '" data-min="' + min + '" data-hoyde="' + hoyde + '" style="--fs:' + maks + '">' + esc(tekst) + '</p>'; }
 
@@ -64,7 +63,7 @@
   function halslapp(o) {
     var f = o.side === 'frekk';
     return '<article class="ut-lapp ut-hals' + (f ? ' er-frekk' : '') + '">' + (f ? FREKK : VARM) +
-      (lenker[o.id] ? qr(lenker[o.id]) : '<p class="ut-qr ut-venter">QR-koden settes inn når du skriver ut</p>') +
+      qr(o.lappLenke) +
       '<p class="ut-hals-ord">' + (f ? '<b>Skann meg,</b> det er en hilsen til deg.<small>Jeg vet hvem som sendte meg.</small>' : 'Skann meg, det er en hilsen til deg.') + '</p>' +
       '<p class="ut-hals-nr">' + esc(o.nr) + '</p>' + stempel(o) + '</article>';
   }
@@ -77,14 +76,21 @@
       '<p class="ut-adresse-nr">' + esc(o.nr) + '</p>' + stempel(o) + '</article>';
   }
 
-  // ---------- Verkstedlappen: et klippekort, likt det på skjermen ----------
-  function ganglapp(o) {
-    var steg = [['hekle', 'Heklet'], ['brodere', 'Brodert'], ['pakke', 'Pakket']].filter(function (s) { return s[0] !== 'brodere' || o.brodering; }), b = bilde(o.hamster.bilde);
-    return '<article class="ut-lapp ut-gang"><ol class="ut-hakk">' + steg.map(function (s) { return '<li' + (o.gjort[s[0]] ? ' class="er-gjort"' : '') + '><svg viewBox="0 0 14 9" aria-hidden="true"><path d="M.4 0L7 8.4L13.6 0"/></svg>' + s[1] + '</li>'; }).join('') + '</ol>' +
-      '<p class="ut-klipp">Klipp bort trekanten når det er gjort.</p>' +
-      '<div class="ut-gang-topp"><div><p class="ut-gang-nr">' + esc(o.nr) + '</p><p class="ut-gang-navn">' + esc(o.hamster.navn) + '</p><p class="ut-gang-frist">' + (o.frist ? 'Sendes senest<b>' + esc(frist(o)) + '</b>' : 'Fristen kommer når vi har adressen') + '</p></div>' + (b ? '<img src="' + b + '" alt="">' : '') + '</div>' +
-      (o.brodering ? '<div class="ut-gang-ord"><p>Ordene på magen</p>' + pass('ut-sydd', o.brodering, 13, 3.4, 38) + '</div>' : '<div class="ut-gang-ord er-tom"><p>Ingen ord på magen</p></div>') +
-      '<div class="ut-gang-bunn">' + qr(location.origin + '/verksted/#ordre/' + encodeURIComponent(o.nr)) + '<p>Skann koden, så åpnes bestillingen i verkstedet.</p></div>' + stempel(o) + '</article>';
+  // ---------- Arket til den som hekler ----------
+  function navnet(o) { return '<h2 class="uj-navn">' + V.delbart(o.hamster.navn) + '</h2>'; }
+  function forside(o) {
+    var b = bilde(o.laget && o.laget.bilde) || bilde(o.hamster.bilde), n = V.tegn(o.brodering).length;
+    return '<div class="uj"><header class="uj-topp"><p class="uj-nr">' + esc(o.nr) + '</p>' + stempel(o) + '<p class="uj-frist">' + (o.ferdigSenest ? 'Ferdig senest<b>' + esc(V.dato(o.ferdigSenest, LANG)) + '</b>' : '') + '</p></header>' +
+      '<div class="uj-hva">' + (b ? '<img src="' + b + '" alt="">' : '<span class="uj-uten"></span>') + '<div><p class="uj-over">' + Merkelapp.hva(o)[0] + '</p>' + navnet(o) + '<p>' + Merkelapp.hva(o)[1] + '</p>' +
+      '<p class="uj-over">På magen skal det stå</p>' + (o.brodering ? '<div class="uj-ord">' + Merkelapp.ruter(o.brodering) + '</div><p>' + n + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '<p class="uj-bar">Ingenting. Magen skal være bar.</p>') + '</div></div>' +
+      '<ol class="uj-steg">' + Merkelapp.steg(o, true).map(function (s) { return '<li><b>' + s[0] + '</b><span>' + s[1] + '</span></li>'; }).join('') + '</ol>' +
+      '<div class="uj-bunn">' + halslapp(o) + '<div class="uj-ved"><p><b>Klipp ut denne</b>og knyt den rundt halsen på ' + esc(o.nr) + '. Den hører bare til denne hamsteren.</p><p><b>Har du ikke mobil?</b>Hopp over «Skann merkelappen», og sett kryss her. Da gjør den som tar imot det.</p><i class="uj-kryss"></i></div></div></div>';
+  }
+  /* Oppskriften står i to spalter. Den høyre er kort, for bak der ligger merkelappen som klippes ut når man skriver ut på begge sider av arket. */
+  function bakside(o) {
+    var hode = '<header class="uo-topp"><p>' + esc(o.nr) + '</p>';
+    if (o.laget || o.erHeklet) return '<div class="uo">' + hode + '</header><p class="uo-tom">Denne siden er tom med vilje. Hamsteren er alt heklet.</p></div>';
+    return '<div class="uo">' + hode + navnet(o) + '</header>' + (o.oppskrift ? '<div class="uo-spalter"><div>' + Merkelapp.oppskrift(o.oppskrift) + '</div><div></div></div>' : '<p class="uo-tom">Oppskriften er ikke skrevet ennå. Spør den som ga deg arket.</p>') + '</div>';
   }
 
   // ---------- Broderilisten ----------
@@ -96,13 +102,15 @@
   }
 
   // ---------- Arkene ----------
+  function av(o) { return o.steg === 'avbestilt'; }
   function del(a, n) { var ut = []; for (var i = 0; i < a.length; i += n) ut.push(a.slice(i, i + n)); return ut; }
   function med(id) {
-    return ordrer.filter(function (o) { return !o.avbestilt && (id !== 'adresse' || o.harAdresse) && (id !== 'broder' || o.brodering); });
+    return ordrer.filter(function (o) { return !av(o) && (id !== 'adresse' || o.harAdresse) && (id !== 'broder' || o.brodering); });
   }
-  /* Lappene legges i rader nedover arket, og slag etter slag. Én bestilling får dermed plass på ett ark. */
+  /* Først arkene til dem som hekler, to sider til hver. Lappene legges i rader nedover et ark for seg selv. */
   function ark() {
-    var lag = { hals: halslapp, adresse: adresselapp, gang: ganglapp }, ut = [], igjen = 0;
+    var lag = { hals: halslapp, adresse: adresselapp }, sider = [], ut = [], igjen = 0;
+    if (valgt.ark) med('ark').forEach(function (o) { sider.push(forside(o), bakside(o)); });
     PAPIR.forEach(function (p) {
       if (!valgt[p.id] || !p.hoyde) return;
       del(med(p.id), p.rad).forEach(function (rad) {
@@ -112,7 +120,7 @@
     });
     ut = ut.map(function (h) { return h + '<p class="ut-maal"><span></span>Streken skal være 5 cm. Er den kortere, velg 100 % i utskriftsvinduet og skriv ut på nytt.</p>'; });
     if (valgt.broder) { var deler = del(med('broder'), PER_LISTE); deler.forEach(function (d, i) { ut.push(broderiark(d, i + 1, deler.length)); }); }
-    return ut;
+    return sider.concat(ut);
   }
   function tilpass(bord) {
     bord.classList.add('er-maalt');                       // samme mål hver gang, uansett hvor stor skjermen er
@@ -122,12 +130,35 @@
       while (fs > min && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.dataset.hoyde * 4)) { fs = Math.max(min, fs * .95); el.style.setProperty('--fs', fs.toFixed(2)); }
       if (fs === min) el.classList.add('er-delt');
     });
+    [].forEach.call(bord.querySelectorAll('.uj-ord'), function (el) {      // lange navn og tre rader med ord skal også få plass ved siden av bildet
+      for (var b = 11, om = el.parentNode; b >= 7; b -= .5) { el.style.setProperty('--rute', b); if (om.scrollHeight <= om.clientHeight + 1) break; }
+    });
+    [].forEach.call(bord.querySelectorAll('.uo-spalter'), fordel);
     bord.classList.remove('er-maalt');
+  }
+  /* Fyller venstre spalte, og så den høyre. Får ikke alt plass, gjøres skriften mindre. */
+  function fordel(el) {
+    var v = el.children[0], h = el.children[1], fs, full = function (s) { return s.scrollHeight > s.clientHeight + 1; };
+    for (fs = 3.5; fs >= 2; fs -= .1) {
+      el.classList.toggle('er-trang', fs < 2.55);      // da er skriften så liten at oppskriften bør kortes ned
+      el.style.setProperty('--fs', fs.toFixed(1));
+      while (h.firstChild) v.appendChild(h.firstChild);
+      while (full(v) && v.lastChild) h.insertBefore(v.lastChild, h.firstChild);
+      if (full(h)) continue;
+      // En del som så vidt har begynt nederst til venstre, flyttes hel over til høyre når det er plass. En overskrift står aldri alene igjen.
+      var del = [], n = v.lastChild; while (n && n.nodeName !== 'H4') { del.unshift(n); n = n.previousSibling; }
+      if (!n || !n.previousSibling || del.length > 5) return;
+      del.unshift(n); for (var i = del.length - 1; i >= 0; i--) h.insertBefore(del[i], h.firstChild);
+      if (!full(h)) return;
+      if (del.length > 1) { del.forEach(function (d) { v.appendChild(d); }); return; }
+    }
   }
   function merknader() {
     var ut = [], nr = function (a) { return a.map(function (o) { return o.nr; }).join(', '); };
-    var av = ordrer.filter(function (o) { return o.avbestilt; }), uten = ordrer.filter(function (o) { return !o.avbestilt && !o.harAdresse; });
-    if (av.length) ut.push(nr(av) + ' er avbestilt og er ikke med.');
+    var borte = ordrer.filter(av), uten = ordrer.filter(function (o) { return !av(o) && !o.harAdresse; });
+    if (borte.length) ut.push(nr(borte) + ' er avbestilt og er ikke med.');
+    if (valgt.ark) med('ark').filter(function (o) { return !o.oppskrift && !o.laget && !o.erHeklet; }).map(function (o) { return o.hamster.navn; }).filter(function (n, i, alle) { return alle.indexOf(n) === i; }).forEach(function (n) { ut.push(n + ' har ingen oppskrift ennå. Skriv den inn under «I butikken», så kommer den med på arket.'); });
+    if (valgt.ark && med('ark').some(function (o) { return o.arkGammelt; })) ut.push('Det gamle arket til ' + nr(med('ark').filter(function (o) { return o.arkGammelt; })) + ' gjelder ikke lenger. Ta det tilbake, og kast det.');
     if (valgt.adresse && uten.length) ut.push(nr(uten) + ' mangler adresse og får ingen adresselapp ennå.');
     if (valgt.adresse && !firma.adresse) ut.push(V.meg.rolle === 'eier' ? 'Lappen er uten avsender, fordi dere ikke har skrevet inn adressen deres ennå. Kommer pakken i retur, vet ikke posten hvor den skal.' : 'Lappen er uten avsender. En av eierne må skrive inn adressen først.');
     return ut;
@@ -135,34 +166,40 @@
 
   function tegnArk(rot) {
     var a = ark(), bord = rot.querySelector('.ut-bord'), knapp = rot.querySelector('[type=submit]'), linjal = '<p class="ut-linjal" aria-hidden="true">' + Array.from({ length: 21 }, function (x, i) { return '<i>' + (i + 1) + '</i>'; }).join('') + '</p>';
-    bord.innerHTML = a.length ? linjal + a.map(function (h, i) { return '<section class="ut-ark" aria-label="Ark ' + (i + 1) + '">' + h + '</section>'; }).join('') : '<div class="tomt"><h2>Ingenting å skrive ut</h2><p>Kryss av for det du trenger.</p></div>';
-    knapp.disabled = !a.length; knapp.textContent = a.length ? 'Skriv ut ' + a.length + ' ark' : 'Skriv ut';
+    bord.innerHTML = a.length ? linjal + a.map(function (h, i) { return '<section class="ut-ark" aria-label="Side ' + (i + 1) + '">' + h + '</section>'; }).join('') : '<div class="tomt"><h2>Ingenting å skrive ut</h2><p>Kryss av for det du trenger.</p></div>';
+    knapp.disabled = !a.length; knapp.textContent = a.length ? 'Skriv ut ' + V.flertall(a.length, 'side', 'sider') : 'Skriv ut';
     rot.querySelector('.ut-merk').innerHTML = merknader().map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
-    rot.querySelector('.ut-kodehjelp').hidden = !valgt.hals; rot.querySelector('.ut-firmavalg').hidden = !valgt.adresse || !firma.navn;
+    rot.querySelector('.ut-arkhjelp').hidden = !valgt.ark; rot.querySelector('.ut-firmavalg').hidden = !valgt.adresse || !firma.navn;
     tilpass(bord);
+    var trange = [].map.call(bord.querySelectorAll('.er-trang'), function (e) { return e.parentNode.querySelector('h2').textContent.replace(/\u00ad/g, ''); }).filter(function (n, i, alle) { return alle.indexOf(n) === i; });
+    if (trange.length) rot.querySelector('.ut-merk').insertAdjacentHTML('beforeend', '<li>Oppskriften til ' + esc(trange.join(' og ')) + ' er så lang at skriften blir veldig liten. Kort den ned under «I butikken».</li>');
   }
   function klart(bord) {     // skrift og bilder må være på plass før skriveren får arket
     return Promise.all([document.fonts ? document.fonts.ready : null].concat([].map.call(bord.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })));
   }
   function skrivUt(rot) {
-    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, gamle = [], slag = ['hals', 'adresse'].filter(function (s) { return valgt[s]; });
-    var nye = !slag.length ? [] : ordrer.filter(function (o) { return !o.avbestilt && !o.skrevetUt; });
-    /* Pakken trenger begge lappene. Først når begge har kommet ut, er bestillingen skrevet ut. */
+    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, gamle = [];
+    var slag = ['ark', 'adresse'].filter(function (s) { return valgt[s] && med(s).length; }), ledd = [slag.indexOf('ark') >= 0 && (med('ark').length > 1 ? 'arkene' : 'arket'), slag.indexOf('adresse') >= 0 && (med('adresse').length > 1 ? 'adresselappene' : 'adresselappen')].filter(Boolean);
+    /* Det som kom ut, merkes. Er noe endret imens, gjelder ikke papiret, og da sier serveren fra. */
     function merk() {
-      nye.forEach(function (o) { slag.forEach(function (s) { if (s === 'hals' || o.harAdresse) (papir[o.id] = papir[o.id] || {})[s] = true; }); });
-      var hele = nye.filter(function (o) { return papir[o.id].hals && papir[o.id].adresse; });
-      if (!hele.length) return hele;
-      return V.api('lapper', { ids: hele.map(function (o) { return o.id; }), rev: V.rev(hele), skrevetUt: true }).then(function (r) { gamle = r.endret || []; return hele.filter(function (o) { return gamle.indexOf(o.nr) < 0; }); });
+      return slag.reduce(function (forst, s) {
+        return forst.then(function () {
+          var mine = med(s), data = { ids: mine.map(function (o) { return o.id; }), skrevetUt: s };
+          if (s === 'ark') { data.koder = {}; mine.forEach(function (o) { data.koder[o.id] = o.kode; }); } else data.rev = V.rev(mine);
+          return V.api('lapper', data).then(function (r) { gamle = gamle.concat(r.endret || []); });
+        });
+      }, Promise.resolve()).then(function () { return true; });
     }
     function spor() {
-      if (spurt || !nye.length || !bord.isConnected) return; spurt = true;
-      V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: nye.length === 1 ? 'De hører til ' + nye[0].nr + '.' : 'De hører til ' + V.flertall(nye.length, 'bestilling', 'bestillinger') + '.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (hele) {
-        if (!hele) return;
-        hele.forEach(function (o) { o.skrevetUt = true; });
-        if (gamle.length) { V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast lappene til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv dem ut på nytt.')); return V.oppdater(); }
-        V.si(hele.length === nye.length ? 'Merket som skrevet ut.' : !slag[1] ? (slag[0] === 'hals' ? 'Fint. Nå mangler bare adresselappen.' : 'Fint. Nå mangler bare hamsterlappen.') : 'Fint. De som mangler adresse, skriver du ut når dere har den.');
-        var pakkes = ordrer.filter(function (o) { return o.steg === 'pakke' && o.skrevetUt; }), n = rot.querySelector('.ut-neste');
-        if (n && pakkes.length && V.kan('skann')) { n.hidden = false; n.innerHTML = '<a class="knapp knapp-hoved" href="#skann/' + (pakkes.length === 1 ? encodeURIComponent('pakke/' + pakkes[0].nr) : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>'; n.firstChild.focus({ preventScroll: true }); }
+      if (spurt || !slag.length || !bord.isConnected) return; spurt = true;
+      var alle = med(slag[0]);
+      V.sporr({ tittel: 'Kom ' + ledd.join(' og ') + ' ut av skriveren?', tekst: (alle.length === 1 ? 'Det gjelder ' + alle[0].nr + '.' : 'Det gjelder ' + V.flertall(alle.length, 'bestilling', 'bestillinger') + '.') + (slag[0] === 'ark' ? ' Når du svarer ja, kan ikke kjøperen endre ordene lenger.' : ''), ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (ja) {
+        if (!ja) return;
+        if (gamle.length) { V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast papiret til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv det ut på nytt.')); return V.oppdater(); }
+        V.si('Merket som skrevet ut.');
+        var n = rot.querySelector('.ut-neste'), pakkes = slag.indexOf('adresse') >= 0 ? med('adresse').filter(function (o) { return o.steg === 'pakke'; }) : [];
+        n.hidden = false; n.innerHTML = (slag[0] === 'ark' ? '<b>Gi ' + (alle.length > 1 ? 'arkene til dem som skal hekle.' : 'arket til den som skal hekle.') + '</b>Legg ved lappen med ordene, hvis dere broderer den her.' : '') + (pakkes.length ? '<a class="knapp knapp-hoved" href="#skann/' + encodeURIComponent(pakkes.length === 1 ? 'pakke/' + pakkes[0].nr : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>' : '<a class="knapp knapp-hoved" href="#idag">Tilbake til «I dag»</a>');
+        knapp.classList.remove('knapp-hoved'); n.querySelector('a').focus({ preventScroll: true });
       });
     }
     knapp.disabled = true;
@@ -175,39 +212,25 @@
   }
 
   // ---------- Siden ----------
-  function hent(param) {
-    var ids = param === 'brodere' ? V.api('idag').then(function (d) { return d.ordrer.filter(function (o) { return o.steg === 'brodere'; }).map(function (o) { return o.id; }); }) : Promise.resolve(param.split(',').filter(Boolean));
-    return ids.then(function (l) { return Promise.all(l.map(function (id) { return V.api('ordre', { id: id }); })); }).then(function (l) {
-      return l.sort(function (a, b) { return (a.frist || '9') < (b.frist || '9') ? -1 : (a.frist || '9') > (b.frist || '9') ? 1 : a.bestilt < b.bestilt ? -1 : 1; });
-    });
-  }
   V.side('utskrift', {
-    tittel: 'Utskrift', under: 'ordrer', roller: ['eier', 'verksted', 'hekler'],
-    forlat: function () { lenker = {}; ordrer = []; papir = {}; },
+    tittel: 'Utskrift', under: 'ordrer', roller: ['eier', 'verksted'],
+    forlat: function () { ordrer = []; },
     tegn: function (rot, param) {
-      var hekler = V.meg.rolle === 'hekler', slag = PAPIR.filter(function (p) { return !hekler || !p.privat; });
-      liste = param === 'brodere';
-      return Promise.all([hent(param), hekler ? {} : V.api('innstillinger')]).then(function (r) {
-        var ids = hekler ? [] : r[0].filter(function (o) { return !o.avbestilt; }).map(function (o) { return o.id; });
-        return Promise.resolve(ids.length ? V.api('lapper', { ids: ids }) : { lapper: [] }).then(function (l) { return r.concat(l); });
-      }).then(function (r) {
-        ordrer = r[0]; firma = r[1].firma || {}; visFirma = !/hamster/i.test(firma.navn || ''); lenker = {};
-        r[2].lapper.forEach(function (l) { lenker[l.id] = l.hilsenLenke; });
-        if (!ordrer.length) {
-          rot.innerHTML = '<div class="tomt"><h1>' + (liste ? 'Ingen ord å brodere' : 'Ingen bestillinger valgt') + '</h1><p>' + (liste ? 'Når en hamster er ferdig heklet og skal ha ord på magen, kommer den på listen.' : 'Åpne en bestilling, eller velg flere i listen, og trykk «Skriv ut».') + '</p>' + (V.kan('ordrer') && !liste ? '<a class="knapp" href="#ordrer">Til bestillingene</a>' : '<a class="knapp" href="#idag">Til «I dag»</a>') + '</div>';
-          return;
-        }
-        // Forslaget følger hvor hamsteren er: verkstedlapp mens den lages, de to andre når den skal pakkes.
-        var lages = ordrer.some(function (o) { return /sjekk|hekle|brodere/.test(o.steg); }), ferdig = ordrer.some(function (o) { return !/sjekk|hekle|brodere|avbestilt/.test(o.steg); });
-        valgt = { broder: liste, gang: !liste && lages, hals: !liste && !hekler && ferdig, adresse: !liste && !hekler && ferdig };
+      var fast = /^(ark|adresse|hals)\//.exec(param), ids = param.slice(fast ? fast[0].length : 0).split(',').filter(Boolean);
+      return Promise.all([ids.length ? V.api('lapper', { ids: ids }) : { lapper: [] }, V.api('innstillinger')]).then(function (r) {
+        ordrer = r[0].lapper; firma = r[1].firma || {}; visFirma = !/hamster/i.test(firma.navn || '');
+        if (!ordrer.length) { rot.innerHTML = '<div class="tomt"><h1>Ingen bestillinger valgt</h1><p>Åpne en bestilling, og trykk «Skriv ut».</p><a class="knapp" href="#idag">Til «I dag»</a></div>'; return; }
+        // Forslaget følger hvor hamsteren er: arket før den er laget, og adresselappen når den skal pakkes.
+        var lages = ordrer.some(function (o) { return /sjekk|hekle/.test(o.steg); });
+        valgt = {}; valgt[fast ? fast[1] : lages ? 'ark' : 'adresse'] = true;
         rot.innerHTML = '<style>@page{size:A4;margin:0}</style><link rel="stylesheet" href="../frekk/css/skrifter.css">' +
           '<div class="side-hode"><div><h1>Utskrift</h1><p>' + (ordrer.length === 1 ? 'Bestilling ' + esc(ordrer[0].nr) + ', ' + esc(ordrer[0].hamster.navn) + '.' : V.flertall(ordrer.length, 'bestilling', 'bestillinger') + '. Den som haster mest, ligger først.') + '</p></div></div>' +
-          '<div class="ut-side"><form class="lapp ut-valg"><fieldset><legend>Hva skal på papir?</legend>' + slag.map(function (p) {
+          '<div class="ut-side"><form class="lapp ut-valg"><fieldset><legend>Hva skal på papir?</legend>' + PAPIR.map(function (p) {
             return '<label class="ut-kryss"><input type="checkbox" name="' + p.id + '"' + (valgt[p.id] ? ' checked' : '') + '><span><b>' + p.navn + '</b>' + p.om + '</span></label>';
           }).join('') + '</fieldset><label class="ut-kryss ut-firmavalg" hidden><input type="checkbox" name="firma"' + (visFirma ? ' checked' : '') + '><span><b>Firmanavnet på pakken</b>La det være av hvis navnet røper hva som er inni.</span></label>' +
-          '<ul class="ut-merk"></ul><button type="submit" class="knapp knapp-hoved">Skriv ut</button><p class="ut-neste" hidden></p>' +
-          '<p class="hjelp">Velg 100 % i utskriftsvinduet, ikke «Tilpass til siden». Da blir lappene riktig store.</p>' +
-          '<p class="hjelp ut-kodehjelp">Ikke prøv koden med kameraet på mobilen. Da åpner du en privat hilsen.' + (V.kan('skann') ? ' <a href="#skann">Skann den her i verkstedet</a> i stedet.' : '') + '</p></form><div class="ut-bord" role="region" aria-label="Slik blir arkene"></div></div>';
+          '<ul class="ut-merk"></ul><button type="submit" class="knapp knapp-hoved">Skriv ut</button><div class="ut-neste" role="status" hidden></div>' +
+          '<p class="hjelp ut-arkhjelp">Bruk tykt papir (160–200 g) hvis du har, så holder merkelappen. Du kan skrive ut på begge sider.</p>' +
+          '<p class="hjelp">Velg 100 % i utskriftsvinduet, ikke «Tilpass til siden». Da blir lappene riktig store.</p></form><div class="ut-bord" role="region" aria-label="Slik blir arkene"></div></div>';
         var form = rot.querySelector('.ut-valg');
         form.onchange = function (e) { if (e.target.name === 'firma') visFirma = e.target.checked; else valgt[e.target.name] = e.target.checked; tegnArk(rot); };
         form.onsubmit = function (e) { e.preventDefault(); skrivUt(rot); };

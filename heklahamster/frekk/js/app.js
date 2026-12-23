@@ -30,7 +30,7 @@
   // ---------- Tilstand ----------
   var blank = function () {
     return { step: 1, reached: 1, product: null, embroidery: '', greetType: 'tekst', greetText: '',
-             reveal: false, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', email: '' };
+             reveal: false, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', buyerName: '', email: '' };
   };
   var saved = HH.store.loadDraft();
   var state = Object.assign(blank(), saved || {});
@@ -641,6 +641,7 @@
     ['toAddress', function (v) { return v ? '' : 'Vi trenger en gateadresse å sende den til.'; }],
     ['toZip', function (v) { return /^\d{4}$/.test(v) ? '' : 'Fire sifre.'; }],
     ['toCity', function (v) { return v ? '' : 'Skriv poststedet.'; }],
+    ['buyerName', function (v) { return !v ? 'Skriv navnet ditt. Bare vi får se det.' : /\s/.test(v) ? '' : 'Det er bare halve navnet. Skriv etternavnet også.'; }],
     ['email', emailErr]
   ];
   // Si hva som er galt, ikke bare at noe er det.
@@ -682,7 +683,7 @@
     $('toAddress').value = a.address; $('toZip').value = a.zip; $('toCity').value = a.city;
     ['toAddress', 'toZip', 'toCity'].forEach(function (id) { clearErr(id); });
     $('toZipNote').textContent = '';
-    save(); $('email').focus();
+    save(); $('buyerName').focus();
   });
 
   function validate3() {
@@ -713,6 +714,7 @@
   function renderStep3() {
     fields3.forEach(function (f) { $(f[0]).value = state[f[0]]; });
     $('toPhone').value = state.toPhone; $('toZipNote').textContent = '';
+    $('buyerNameHelp').firstElementChild.textContent = 'Fornavn og etternavn. Bare vi får se det. ' + (state.reveal ? 'Mottakeren får se «' + state.senderName + '».' : 'Mottakeren må fortsatt gjette.');
     syncAddrMode(); renderSummary(); say('');
     if (cfg.paymentEnabled) $('payNote').textContent = cfg.paymentTest ? 'Dette er en prøvebestilling i testmiljøet til Vipps. Ingen ekte penger trekkes, og ingen hamster sendes. Du trenger testappen til Vipps for å betale.'
       : 'Du betaler med Vipps. Pengene reserveres nå, og trekkes først når hamsteren er sendt.';
@@ -737,7 +739,7 @@
       '</dl>' +
       (cfg.allInclusive ? '<p class="pen summary-pen">Prisen jobbet alene. Ingen tillegg.</p>' : '') +
       '<p class="fineprint">Hver hamster hekles for hånd, så din blir ikke helt lik den på bildet. ' +
-        (HH.ownWords(state.embroidery) ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene eller avbestille helt til de er brodert.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke for barn.</p>';
+        (HH.ownWords(state.embroidery) ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene til vi begynner å lage den, og avbestille helt til den er ferdig.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke for barn.</p>';
   }
   function row(label, value, goto) {
     return '<div><dt>' + label + '</dt><dd>' + value + ' <button type="button" class="link" data-edit="' + goto + '">Endre</button></dd></div>';
@@ -789,7 +791,7 @@
   }
 
   // Feltnavnene serveren bruker → feltet i skjemaet, hvilket steg det står i, og hvor feilen skrives om det ikke er <felt>Err.
-  var FIELDS = { navn: ['toName', 3], adresse: ['toAddress', 3], postnr: ['toZip', 3], sted: ['toCity', 3], mobil: ['toPhone', 3], epost: ['email', 3],
+  var FIELDS = { navn: ['toName', 3], adresse: ['toAddress', 3], postnr: ['toZip', 3], sted: ['toCity', 3], mobil: ['toPhone', 3], kjoper: ['buyerName', 3], epost: ['email', 3],
                  avsender: ['senderName', 2, 'senderErr'], brodering: ['emb', 2], hilsen: ['media', 2], hamster: ['pick', 1] };
   function orderFailed(e) {
     go(3, { keepFocus: true });

@@ -2,10 +2,11 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import loypa from './loypa.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const wav = () => { const n = 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
-const KLADD = { step: 3, reached: 3, product: 'skjev', embroidery: 'Glad i deg', greetType: 'tekst', greetText: 'Hei du.', reveal: false, senderName: '', toName: 'Ola Nordmann', addrMode: 'har', toPhone: '', toAddress: 'Storgata 1', toZip: '0155', toCity: 'Oslo', email: 'kari@eksempel.no' };
+const KLADD = { step: 3, reached: 3, product: 'skjev', embroidery: 'Glad i deg', greetType: 'tekst', greetText: 'Hei du.', reveal: false, senderName: '', toName: 'Ola Nordmann', addrMode: 'har', toPhone: '', toAddress: 'Storgata 1', toZip: '0155', toCity: 'Oslo', buyerName: 'Kari Nordmann', email: 'kari@eksempel.no' };
 const STORRELSER = { mobil: devices['iPhone 13'], desktop: { viewport: { width: 1360, height: 860 } } };
 
 export default async function nett({ start, folk, er, lik, til, PORT, MAPPE, BARE, refAv, EIER }) {
@@ -126,7 +127,7 @@ async function verkstedet({ start, folk, PORT, t, eier, kunde, refAv, er, lik, t
   const nye = []; for (let i = 0; i < 3; i++) { const r = (await kunde.bestill()).j; nye.push(r.nr); await t.kunde(refAv(r.betal), 'godkjenn'); }
   const hent = () => db`select id, no, payment_ref from hh.orders where payment = 'betalt' and no in ${db(nye)} order by created_at`; await til(async () => (await hent()).length === 3);
   const [a, b, c] = await hent(); await eier.v('betaling_av');
-  const send = async (o) => { for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await eier.v('steg', { ids: [o.id], steg: s }); };
+  const send = (o) => loypa((h, p) => eier.v(h, p)).sendAlt(o.id);
   for (const st of ['mobil', 'desktop']) {
     const n = 'verksted-' + st + ' ', N = n.trim(), p = await vindu(st), boks = p.locator('dialog.boks');
     await p.goto(V); if (await p.locator('#dInn').isVisible()) await p.click('#dInn'); await p.locator('#dEpost').fill(EIER.epost); await p.locator('#dPass').fill(EIER.passord); await p.locator('#dorInnhold [type=submit]').click(); await p.locator('.idag').waitFor();
