@@ -54,7 +54,7 @@
       timer = setTimeout(function () {
         var mine = ++seq;   // «*» i søket gir treff mens man skriver (kan ikke kombineres med fuzzy)
         search({ sok: q + '*', treffPerSide: 8, side: 0, asciiKompatibel: 'false' }).then(function (res) {
-          if (mine !== seq) return;   // et nyere søk er på vei
+          if (mine !== seq || document.activeElement !== input) return;   // et nyere søk er på vei, eller kunden har gått videre
           var seen = {};
           items = res.map(function (r) { return { address: r.adressetekst, zip: r.postnummer, city: title(r.poststed) }; })
             .filter(function (a) { var k = a.address + a.zip; if (!a.address || seen[k]) return false; seen[k] = 1; return true; });

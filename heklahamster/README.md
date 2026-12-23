@@ -2,7 +2,14 @@
 
 Nettbutikk for heklede hamstere med egne ord på magen og en personlig QR-hilsen. Målet er en bedrift som gir arbeid til folk som har stått utenfor arbeidslivet.
 
-Den tidligere, frekke utgaven (gul, rosa og blå) ligger i git-historikken som commit `b1368de`.
+To nettsider fra samme selskap, med de samme hamsterne:
+
+- **Varm** (roten): et lappeteppe der én rød tråd syr sammen hamsteren, ordene og pakken.
+- **Frekk** (`frekk/`): noen har sendt en hamster anonymt, og siden er etterforskningen. Det spøkes aldri med dem som lager hamsterne.
+
+Hamsterne ligger i `js/hamstere.js`, og kommentaren øverst sier hvordan en ny legges inn. Tekstene ligger i hver sides `config.js`.
+`vilkar.html` og `personvern.html` er utkast med markerte felt, og må kvalitetssikres før salg.
+
 Ren HTML, CSS og JavaScript. Ingen byggesteg, ingen avhengigheter.
 
 **Status: fungerende demo.** Hele bestillingsflyten virker, men ingenting sendes til en server.
@@ -45,6 +52,7 @@ python3 -m http.server 4173
 npm i -D playwright
 python3 -m http.server 4173 &
 node tests/smoke.js
+node tests/smoke-frekk.js
 ```
 
 Testen sjekker blant annet at alle bilder lastes, at brodering stopper på 20 tegn, at ingenting

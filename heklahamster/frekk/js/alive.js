@@ -11,15 +11,15 @@
   function rnd(a, b) { return a + Math.random() * (b - a); }
 
   /* ---------- Skjevehamsterens øyne ----------
-     Piksler i originalbildet (800 × 1000). x, y, r = den påsydde pupillen; cx, cy = midten av
+     Piksler i utklippet (594 × 866). x, y, r = den påsydde pupillen; cx, cy = midten av
      øyehviten; reach = hvor langt pupillen kan flytte seg fra midten; sx, sy, pr = hvor vi henter
      hvitt garn til å dekke den gamle pupillen; lift = hvor mye lappen lysnes (garnet er hentet
      fra skyggesiden); lag = hvor fort øyet henger med. Øynene er med vilje ikke i takt. */
   var EYES = [
-    { x: 247, y: 299, r: 18, cx: 276, cy: 300, reach: 27, sx: 292, sy: 304, pr: 25, lift: 0.06, lag: '.16s' },
-    { x: 511, y: 188, r: 24, cx: 481, cy: 201, reach: 33, sx: 454, sy: 214, pr: 34, lift: 0.24, lag: '.42s' }
+    { x: 156, y: 239, r: 18, cx: 185, cy: 240, reach: 27, sx: 201, sy: 244, pr: 25, lift: 0.06, lag: '.16s' },
+    { x: 420, y: 128, r: 24, cx: 390, cy: 141, reach: 33, sx: 363, sy: 154, pr: 34, lift: 0.24, lag: '.42s' }
   ];
-  var skjevSrc = HH.config.img('skjev');
+  var skjevSrc = HH.config.img('kutt-skjev');
   var skjevFigs = [];          // { fig, pupils: [el, el] }
   var patchStyleDone = false;
 
@@ -71,7 +71,7 @@
       visibleSkjev().forEach(function (s) {
         var b = s.fig.getBoundingClientRect();
         if (!b.width) return;
-        var k = 800 / b.width;
+        var k = 594 / b.width;
         s.pupils.forEach(function (p, i) { aim(p, EYES[i], (ptr.x - b.left) * k, (ptr.y - b.top) * k); });
       });
     });
@@ -95,7 +95,6 @@
     fig.appendChild(body);
     fig.style.setProperty('--al-dur', rnd(7, 10.5).toFixed(1) + 's');
     fig.style.setProperty('--al-delay', (-rnd(0, 9)).toFixed(1) + 's');
-    if (img.getAttribute('src') === skjevSrc) addEyes(fig, body);
     if (io) io.observe(fig); else fig.classList.add('al-on');
   }
 
@@ -125,7 +124,7 @@
      Én tidtaker som bare går mens minst én hamster er synlig og fanen er framme. */
   var timer = 0;
   function schedule() {
-    var any = !still() && !document.hidden && document.querySelector('.hamster.al-on');
+    var any = !still() && !document.hidden && document.querySelector('.al-on');
     if (!any) { clearTimeout(timer); timer = 0; return; }
     if (!timer) timer = setTimeout(tick, rnd(2600, 5200));
   }
@@ -148,46 +147,25 @@
   }
   document.addEventListener('visibilitychange', schedule);
 
-  /* ---------- Brodering: rykk per tastetrykk, og nye bokstaver sys på ---------- */
-  var prevEmb = null, flip = false;
+  /* ---------- Brodering: hamsteren rykker til for hvert sting ---------- */
+  var flip = false;
   function sew() {
-    var stitch = document.querySelector('#preview [data-stitch]');
-    if (!stitch) return;
-    var text = stitch.textContent, old = prevEmb == null ? text : prevEmb;
-    prevEmb = text;
-    if (still() || text === old) return;
+    if (still()) return;
     flip = !flip;
-    fx(stitch.closest('.hamster'), flip ? 'twitch-a' : 'twitch-b');
-    var chars = HH.chars(text), oldChars = HH.chars(old), from = 0;
-    while (from < chars.length && from < oldChars.length && chars[from] === oldChars[from]) from++;
-    if (from >= chars.length) return;                 // bare sletting: ingenting nytt å sy
-    // Vanlige (inline) span-er endrer ikke linjebrytingen, og textContent er uendret.
-    stitch.textContent = chars.slice(0, from).join('');
-    chars.slice(from).forEach(function (c, i) {
-      var s = document.createElement('span');
-      s.className = 'al-sy';
-      s.style.setProperty('--i', i);
-      s.textContent = c;
-      stitch.appendChild(s);
-    });
+    fx(document.querySelector('#preview .hamster'), flip ? 'twitch-a' : 'twitch-b');
   }
-  document.addEventListener('focusin', function (e) {
-    if (e.target.id === 'emb') prevEmb = e.target.value;
-  });
   document.addEventListener('input', function (e) { if (e.target.id === 'emb') sew(); });
 
-  /* ---------- Klikk: valg av hamster, forslag, åpne hilsen ---------- */
-  var STAMPS = ['Modig valg.', 'Notert. Dessverre.', 'Den, ja.', 'Godkjent. Motvillig.', 'Ditt ansvar.'];
+  /* ---------- Klikk: forslag, og valg av hamster ---------- */
+  var STAMPS = ['Den tilstår.', 'Notert.', 'Den, ja.', 'Følger frivillig med.', 'Ditt ansvar nå.'];
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t.closest) return;
     if (t.closest('[data-chip]')) { sew(); return; }
-    if (t.closest('#grOpen')) { yarn(9); return; }
   });
 
   // app.js sier fra når steg 2 er tegnet, også når bildet flyr inn med View Transitions.
   document.addEventListener('hh:picked', function () {
-    prevEmb = null;
     requestAnimationFrame(function () {
       var fig = document.querySelector('#preview .hamster');
       if (!fig || still() || !fig.offsetWidth) return;
@@ -201,82 +179,18 @@
     });
   });
 
-  /* ---------- Garnnøster (lerret) ----------
-     Nøster i merkefargene kastes opp fra bunnen med en trådstump etter seg, og faller ned igjen.
-     Løkka stopper og lerretet fjernes når det siste nøstet er ute av bildet. */
-  var COLORS = ['#f7e83d', '#ff8db7', '#314ee8', '#ffffff'];
-  var yarnOn = false;
-  function yarn(count) {
-    if (still() || yarnOn) return;
-    var c = document.createElement('canvas');
-    var ctx = c.getContext && c.getContext('2d');
-    if (!ctx) return;
-    yarnOn = true;
-    var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.className = 'al-canvas';
-    c.setAttribute('aria-hidden', 'true');
-    c.width = W * dpr; c.height = H * dpr;
-    document.body.appendChild(c);
-    ctx.scale(dpr, dpr);
-    var G = 1700, balls = [];
-    for (var i = 0; i < count; i++) {
-      var r = rnd(11, 21), top = rnd(0.35, 0.9) * H;
-      balls.push({ x: rnd(0.08, 0.92) * W, y: H + r + 4, r: r, vx: rnd(-110, 110), vy: -Math.sqrt(2 * G * top),
-                   a: rnd(0, 6), va: rnd(-5, 5), wait: rnd(0, 0.35), col: COLORS[i % COLORS.length], trail: [] });
-    }
-    var last = 0, age = 0;
-    function frame(now) {
-      var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016;
-      last = now; age += dt;
-      ctx.clearRect(0, 0, W, H);
-      var alive = false;
-      balls.forEach(function (b) {
-        if (age < b.wait) { alive = true; return; }
-        b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
-        b.trail.push(b.x, b.y);
-        if (b.trail.length > 28) b.trail.splice(0, 2);
-        if (b.y < H + b.r + 60 || b.vy < 0) alive = true;
-        // Tråden
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath();
-        for (var k = 0; k < b.trail.length; k += 2) {
-          var wob = Math.sin(k * 0.9 + b.a) * 3;
-          if (k) ctx.lineTo(b.trail[k] + wob, b.trail[k + 1]); else ctx.moveTo(b.trail[k] + wob, b.trail[k + 1]);
-        }
-        ctx.strokeStyle = '#171717'; ctx.lineWidth = 4.5; ctx.stroke();
-        ctx.strokeStyle = b.col; ctx.lineWidth = 2.5; ctx.stroke();
-        // Hard skygge, nøste og garnviklinger
-        ctx.fillStyle = '#171717';
-        ctx.beginPath(); ctx.arc(b.x + 3, b.y + 3, b.r, 0, 6.2832); ctx.fill();
-        ctx.fillStyle = b.col; ctx.strokeStyle = '#171717'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.2832); ctx.fill(); ctx.stroke();
-        ctx.save();
-        ctx.translate(b.x, b.y); ctx.rotate(b.a);
-        ctx.beginPath(); ctx.arc(0, 0, b.r - 1, 0, 6.2832); ctx.clip();
-        ctx.lineWidth = 1.5;
-        for (var j = -1; j <= 1; j++) {
-          ctx.beginPath(); ctx.ellipse(j * b.r * 0.42, 0, b.r * 0.9, b.r * 1.5, 0.5, 0, 6.2832); ctx.stroke();
-        }
-        ctx.restore();
-      });
-      if (alive && age < 5 && !still()) requestAnimationFrame(frame);
-      else { c.remove(); yarnOn = false; }
-    }
-    requestAnimationFrame(frame);
-  }
-
-  /* ---------- Følg med på nye figurer og på bekreftelsen ---------- */
+  /* ---------- Følg med på nye figurer ---------- */
   var scanQueued = false;
   function scan() {
     scanQueued = false;
     var figs = document.querySelectorAll('figure.hamster:not([data-al])');
     for (var i = 0; i < figs.length; i++) enhance(figs[i]);
-    var tag = document.querySelector('#done .tag:not([data-al])');
-    if (tag) {
-      tag.setAttribute('data-al', '');
-      var step = tag.closest('.fstep');
-      if (step && !step.hidden) yarn(window.innerWidth < 700 ? 13 : 20);
-    }
+    document.querySelectorAll('.cut[data-h="skjev"]:not([data-al])').forEach(function (cut) {
+      cut.setAttribute('data-al', '');
+      if (still()) return;
+      addEyes(cut, cut);
+      if (io) io.observe(cut); else cut.classList.add('al-on');
+    });
     schedule();
   }
   function queueScan() {

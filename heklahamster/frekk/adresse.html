@@ -9,12 +9,12 @@
 <title>Hvor skal pakken?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,800&family=Gochi+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@400;600;700&family=Gochi+Hand&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="ask-page">
 <main class="ask" id="askRoot">
-  <p class="eyebrow">Heklahamster.no</p>
+  <p class="logo">heklahamster<span>.</span>no</p>
   <div id="askBody"></div>
 </main>
 <script src="js/config.js"></script>
@@ -34,15 +34,15 @@
   var $ = function (id) { return document.getElementById(id); };
 
   if (!req) {
-    body.innerHTML = '<h1 class="gr-title">DENNE LENKEN VIRKER IKKE.</h1><p>Den er feil eller utløpt. Sjekk SMS-en en gang til.</p>' +
+    body.innerHTML = '<h1 class="gr-title">Denne lenken virker ikke.</h1><p>Den er feil eller utløpt. Sjekk SMS-en en gang til.</p>' +
       (HH.config.demo ? '<p class="note">Demo: lenken virker bare i nettleseren bestillingen ble laget i.</p>' : '');
     return;
   }
   if (req.done) { thanks(); return; }
 
   body.innerHTML =
-    '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName).toUpperCase() + ', ' : '') + 'NOEN VIL SENDE DEG NOE.</h1>' +
-    '<p class="gr-lead">Vi sier ikke hva. Vi sier ikke hvem. Vi trenger bare å vite hvor.</p>' +
+    '<h1 class="gr-title">' + (req.firstName ? '<span class="ask-name' + (HH.chars(req.firstName).length > 9 ? ' is-long' : '') + '">' + esc(req.firstName) + ',</span> noen' : 'Noen') + ' vil sende deg noe.</h1>' +
+    '<p class="gr-lead">Vi kan ikke si hva det er eller hvem det er fra, men vi trenger adressen din.</p>' +
     '<form class="form ask-form" id="askForm" novalidate>' +
       '<div class="field"><label for="aAddress">Gateadresse</label>' +
         '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
@@ -53,8 +53,8 @@
       '<div class="field"><label for="aCity">Sted</label>' +
         '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
         '<p class="err" id="aCityErr" role="alert" hidden></p></div></div>' +
-      '<button class="btn btn-blaa btn-big" type="submit">Send hit</button>' +
-      '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken.</p>' +
+      '<button class="btn btn-big" type="submit">Send hit</button>' +
+      '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken. <a href="../personvern.html">Personvern</a></p>' +
     '</form>';
 
   HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; });
@@ -76,8 +76,7 @@
   });
 
   function thanks() {
-    body.innerHTML = '<h1 class="gr-title">TAKK. DEN ER PÅ VEI.</h1><p class="gr-lead">Vi beklager på forhånd.</p>' +
-      '<p class="pen gr-note" aria-hidden="true">Lykke til.<br>– Ledelsen</p>';
+    body.innerHTML = '<h1 class="gr-title">Takk. Da finner den fram.</h1><p class="gr-lead">Prøv å se overrasket ut når den kommer.</p>';
   }
 })();
 </script>

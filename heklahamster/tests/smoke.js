@@ -69,7 +69,8 @@ async function run(label, contextOpts) {
   const klipp = () => page.evaluate(() => getComputedStyle(document.querySelectorAll('.traad')[1]).clipPath);
   const for_ = await klipp();
   await page.evaluate(() => document.querySelectorAll('.traad')[1].scrollIntoView({ block: 'start', behavior: 'instant' }));
-  await page.waitForTimeout(150);
+  // Nettleseren oppdaterer rullestyrte animasjoner i neste bilde, så vent på endringen i stedet for en fast tid.
+  await page.waitForFunction(f => getComputedStyle(document.querySelectorAll('.traad')[1]).clipPath !== f, for_, { timeout: 3000 }).catch(() => {});
   check(for_ !== await klipp(), 'den røde tråden syr seg frem når man ruller');
   check(/arbeidslivet/.test(await page.locator('#folkene').innerText()), 'forsiden forteller om menneskene bak');
 
@@ -133,6 +134,9 @@ async function run(label, contextOpts) {
   } else { console.log('  (3D ikke testet: WebGL er ikke tilgjengelig i denne nettleseren)'); }
 
   // Hilsentyper
+  // På mobil står bildet fast mens ordene skrives, og slipper når man ruller videre. Det skjer i neste bilde.
+  await page.locator('#gtLyd').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const r = document.getElementById('gtLyd').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#greetSeg'); }, null, { timeout: 1500 });
   await page.locator('#gtLyd').check({ force: true });
   check(await page.locator('#panelLyd').isVisible() && !(await page.locator('#panelTekst').isVisible()), 'lydhilsen viser opplasting');
   await page.locator('#flowNext').click();
@@ -178,7 +182,7 @@ async function run(label, contextOpts) {
   check((await page.locator('#emb').inputValue()) === 'Glad i deg' && (await page.locator('#senderName').inputValue()) === 'Tante Bjørg'
     && (await page.locator('#greetText').inputValue()).startsWith('Jeg så'), 'tilbake til steg 2 beholder alt');
   await page.locator('#flowBack').click();
-  check((await page.locator('#pick [data-pick="skjev"]').getAttribute('aria-checked')) === 'true', 'tilbake til steg 1 husker valgt hamster');
+  check((await page.locator('#pick [data-pick="skjev"]').getAttribute('aria-pressed')) === 'true', 'tilbake til steg 1 husker valgt hamster');
   await page.locator('#flowNext').click();
   await page.locator('#flowNext').click();
   check((await page.locator('#toAddress').inputValue()) === 'Storgata 1' && (await page.locator('#email').inputValue()) === 'kari@example.com', 'steg 3 beholder adresse og e-post');

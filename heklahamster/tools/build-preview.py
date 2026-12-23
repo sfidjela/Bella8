@@ -42,7 +42,7 @@ def inline_page(name):
     return re.sub(r'<script src="(js/[^"]+)"></script>', script, page)
 
 outdir = pathlib.Path(sys.argv[1]).parent
-for name in ('hilsen.html', 'adresse.html', 'admin.html'):
+for name in ('hilsen.html', 'adresse.html', 'admin.html', 'vilkar.html', 'personvern.html'):
     (outdir / name).write_text(inline_page(name), encoding='utf-8')
 
 print('Skrev %s (%.0f kB)' % (sys.argv[1], len(out.encode()) / 1024))

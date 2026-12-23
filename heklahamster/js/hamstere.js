@@ -2,7 +2,8 @@
    Hver hamster hekles for seg, så listen viser eksempler. Slik legger du inn en ny som er laget:
    1. Legg bildet i assets/<id>.webp (800 × 1000, hamsteren midt i) og et utklipp uten bakgrunn i frekk/assets/kutt-<id>.webp.
    2. Legg til en linje her, og en tekst i js/config.js og frekk/js/config.js.
-   belly: hvor teksten ligger på bildet (prosent). cut: det samme på utklippet.
+   belly: hvor teksten ligger på bildet (prosent). cut: det samme på utklippet (frekk/js/config.js har egne mål).
+   I js/config.js kan «bred» settes: lappens bredde delt på høyden i teppet. Uten verdi brukes 0.8.
    model: hvor teksten festes på 3D-modellen. Uten model vises bare bildet. */
 'use strict';
 window.HH = window.HH || {};

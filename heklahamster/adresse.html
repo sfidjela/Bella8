@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#e7ece1">
+<meta name="theme-color" content="#e2e8da">
 <title>Hvor skal pakken?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="ask-page">
@@ -43,7 +43,7 @@
     '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg</h1>' +
     '<p class="gr-lead">De vil gjerne sende deg en liten pakke. Hvor skal den?</p>' +
     '<form class="form ask-form" id="askForm" novalidate>' +
-      '<div class="field"><label for="aAddress">Gateadresse</label>' +
+      '<div class="pakkelapp"><div class="field"><label for="aAddress">Gateadresse</label>' +
         '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
         '<p class="err" id="aAddressErr" role="alert" hidden></p></div>' +
       '<div class="field-row"><div class="field"><label for="aZip">Postnr.</label>' +
@@ -51,7 +51,7 @@
         '<p class="err" id="aZipErr" role="alert" hidden></p></div>' +
       '<div class="field"><label for="aCity">Sted</label>' +
         '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
-        '<p class="err" id="aCityErr" role="alert" hidden></p></div></div>' +
+        '<p class="err" id="aCityErr" role="alert" hidden></p></div></div></div>' +
       '<button class="btn btn-blaa btn-big" type="submit">Send den hit</button>' +
       '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken.</p>' +
     '</form>';
@@ -75,7 +75,8 @@
   });
 
   function thanks() {
-    body.innerHTML = '<h1 class="gr-title">Takk, da er den snart på vei</h1><p class="gr-lead">Vi pakker den så fint vi kan.</p>';
+    body.innerHTML = '<h1 class="gr-title" tabindex="-1">Takk, da er den snart på vei</h1><p class="gr-lead">Vi pakker den så fint vi kan.</p>';
+    body.querySelector('h1').focus();
   }
 })();
 </script>
