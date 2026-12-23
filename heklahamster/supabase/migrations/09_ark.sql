@@ -857,7 +857,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -886,7 +886,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 37. omg: (2 fm, fell) x 6 (18)
 38. omg: (1 fm, fell) x 6 (12)
 39. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekles med brunt.
@@ -915,10 +915,10 @@ Ikke klipp. Lag 3 lm til og gjør det samme. Sy tennene under nesen, så de heng
 
 Sett den sammen
 - Mage: hekle 1-8. omg som på kroppen, med kremhvitt. Klipp med 1,5 m igjen.
-- Sy magen på foran, rett under hodet, bare langs kanten. La resten være fri.
+- Sy magen fast foran, rett under hodet, bare langs kanten. La resten være fri.
 - Skjevt hode: bøy det til den ene siden er 2 cm lavere. Sy fast i halsen med 8 sting.
 - Ører: øverst, 4 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
-- Armer: på sidene, rett under hodet, med den åpne enden inn. De skal ikke dekke magen.
+- Armer: på sidene, rett under hodet, med den åpne enden inn. Ikke dekk magen.
 - Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'skjev' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
@@ -930,7 +930,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
 Hekles med grått nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
@@ -953,7 +953,7 @@ Fyll nå resten, godt og fast. Fyll på mer før siste omg.
 33. omg: (2 fm, fell) x 6 (18)
 34. omg: (1 fm, fell) x 6 (12)
 35. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Ører og armer hekles med grått.
@@ -973,9 +973,9 @@ Hekles som armene, men med rosa. Fyll armer og føtter litt.
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Velg den peneste siden. Sett midten av øynene 10,5 cm over bordet, med 2 cm mellom.
-- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
-- Munn: ett lite rosa sting under nesen.
+- Øyne: sy 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
+- Munn: sy ett lite rosa sting under nesen.
 
 Sett den sammen
 - La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
@@ -994,7 +994,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1024,7 +1024,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekle ett stort og ett lite med grønt. Det lille er ferdig etter 2. omg.
@@ -1041,15 +1041,15 @@ Hekle 1-3. omg med rosa og resten med grønt.
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa hele veien. Fyll armer og føtter litt.
+Hekles som armene, men bare med rosa. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Øyne, med hvitt: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
 - Velg den peneste siden. Sett midten av øynene 9 cm over bordet, med 1,5 cm mellom.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
-- Munn: et svart smil, 3 cm bredt. Ett sting ned fra nesen, og en bue opp til hver side.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
+- Munn: sy et svart smil, 3 cm bredt. Små sting ned fra nesen, og så opp mot hver side.
 
 Sett den sammen
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
@@ -1066,7 +1066,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1095,7 +1095,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekle 1-2. omg med rosa og 3. omg med kremhvitt. Knyt fargeendene bak på øret.
@@ -1115,11 +1115,11 @@ Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Velg siden der fargebyttene synes minst. Der skal ansiktet være.
+- Velg siden der du ser fargebyttene minst. Der skal ansiktet være.
 - Sett øynene midt på den øverste kremhvite stripen, med 2,5 cm mellom.
-- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
-- Munn: ett lite rosa sting under nesen.
+- Øyne: sy 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
+- Munn: sy ett lite rosa sting under nesen.
 
 Sett den sammen
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
@@ -1138,7 +1138,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
 Hekles med kremhvitt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 14 cm.
@@ -1161,7 +1161,7 @@ Fyll nå resten, godt og fast. Dytt fyllet ned med blyanten. Fyll på mer før s
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekles med rosa.
@@ -1181,7 +1181,7 @@ Hekles som armene, og så 1 omg til (12). Fyll hender og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-Nese, med rosa:
+Hekle nesen med rosa:
 1. omg: 6 fm i magisk ring (6)
 2. omg: (1 fm, øk) x 3 (9)
 3. omg: 1 fm i hver maske (9)
@@ -1204,7 +1204,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
 Hekles med gult nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
@@ -1233,7 +1233,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Ører og armer hekles med gult.
@@ -1257,9 +1257,9 @@ Hekle to hvite øyne:
 2. omg: øk x 6 (12)
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 1,5 cm mellom.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
-- Munn: en skrå, svart strek av små sting under nesen, ca. 2,5 cm lang.
-- Tann: 4 hvite sting tett i tett under streken, litt skrå og knapt 1 cm lange.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
+- Munn: sy en skrå, svart strek av små sting under nesen, ca. 2,5 cm lang.
+- Tann: sy 4 hvite, litt skrå sting tett i tett under streken, litt under 1 cm lange.
 
 Sett den sammen
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
@@ -1277,7 +1277,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1304,7 +1304,7 @@ Fyll nå resten, godt og fast. Fyll på mer før siste omg.
 34. omg: (2 fm, fell) x 6 (18)
 35. omg: (1 fm, fell) x 6 (12)
 36. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Ører og armer hekles med blått.
@@ -1328,8 +1328,8 @@ Hvite øyne: hekle ett stort og ett lite. Det lille er ferdig etter 1. omg.
 2. omg: øk x 6 (12)
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
 - Velg den peneste siden. Sett midten av øynene 10,5 cm over bordet, med 1 cm mellom.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
-- Munn: ett lite rosa sting under nesen.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
+- Munn: sy ett lite rosa sting under nesen.
 
 Sett den sammen
 - La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
@@ -1349,7 +1349,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
 Hekles med beige nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
@@ -1378,7 +1378,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 34. omg: (2 fm, fell) x 6 (18)
 35. omg: (1 fm, fell) x 6 (12)
 36. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Armer (hekle 2)
 Armene er bare runde hender. Hekles med rosa.
@@ -1418,7 +1418,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
 Hekles med rosa nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
@@ -1450,7 +1450,7 @@ Legg fyllet jevnt bak magen. Trykk bunnen flat. Fyll på mer før siste omg.
 36. omg: (2 fm, fell) x 6 (18)
 37. omg: (1 fm, fell) x 6 (12)
 38. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Ører, armer og føtter hekles med rosa.
@@ -1470,7 +1470,7 @@ Hekles som armene. Fyll armer og føtter litt.
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 3 cm mellom.
-- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Øyne: sy 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
 - Nese: hekle den som et øre, men med rødt. Fyll den godt, så den blir rund.
 - Sy nesen mellom øynene, litt lavere. Sy ett lite, rødt sting rett under den.
 
@@ -1490,7 +1490,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1518,7 +1518,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 34. omg: (2 fm, fell) x 6 (18)
 35. omg: (1 fm, fell) x 6 (12)
 36. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekles med brunt.
@@ -1534,16 +1534,17 @@ Hekle den ene med rosa og den andre med brunt.
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Som armene, men den ene med rosa og den andre med kremhvitt. Fyll alle fire litt.
+Hekles som armene, men den ene med rosa og den andre med kremhvitt.
+Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2,5 cm mellom.
-- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
-- Øyenbryn: ett skrått, svart sting over hvert øye, høyest inn mot midten.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
-- Munn: ett svart sting rett ned fra nesen, og ett på 1 cm til hver side.
-- Tann: 3 hvite, loddrette sting tett i tett under munnen, litt under 1 cm lange.
+- Øyne: sy 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Øyenbryn: sy ett skrått, svart sting over hvert øye, høyest inn mot midten.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
+- Munn: sy ett svart sting rett ned fra nesen, og ett på 1 cm til hver side.
+- Tann: sy 3 hvite, loddrette sting tett i tett under munnen, litt under 1 cm lange.
 
 Sett den sammen
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
@@ -1560,7 +1561,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1592,7 +1593,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekle 1-2. omg med rosa og 3. omg med brunt. Knyt fargeendene bak på øret.
@@ -1613,15 +1614,15 @@ Hekles som armene. Fyll hender og føtter litt.
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Nese: hekle 1-3. omg som på armene. Fyll den, og sy den mellom øynene, litt lavere.
-- To kinn, med kremhvitt: 1-4. omg som på kroppen og 1 omg til (24). Klipp med 1 m igjen.
+- Hekle 2 kremhvite kinn: 1-4. omg som på kroppen og 1 omg til (24). Klipp med 1 m igjen.
 
 Sett den sammen
 - Mage: hekle 1-9. omg som på kroppen, med kremhvitt. Klipp med 2 m igjen.
-- Sy magen på foran, rett under nesen, bare langs kanten. La 5 x 5 cm være helt fritt.
+- Sy magen fast foran, rett under nesen, bare langs kanten. La 5 x 5 cm være helt fritt.
 - Kinn: fyll dem litt, og sy dem under øynene med 1,5 cm mellom, så nesen synes.
 - Tenner: sy to hvite tenner tett sammen rett under nesen, 4 sting hver, 1 cm lange.
 - Ører: øverst, 3 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
-- Armer: på sidene, rett under kinnene, med den åpne enden inn. De skal ikke dekke magen.
+- Armer: på sidene, rett under kinnene, med den åpne enden inn. Ikke dekk magen.
 - Føtter: foran, helt nederst, med 5 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'feit' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
@@ -1632,7 +1633,7 @@ Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
 fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Magisk ring: dra hullet sammen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
@@ -1662,7 +1663,7 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra hullet sammen. Fest med 3 små sting.
 
 Ører (hekle 2)
 Hekles med brunt.
@@ -1683,9 +1684,9 @@ Hekle 1-6. omg som på armene, men bare med rosa. Fyll føttene litt, ikke armen
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2 cm mellom.
-- Lukkede øyne: 3 svarte sting oppå hverandre for hvert øye, 1 cm lange, lavest ytterst.
-- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
-- Munn: ett rosa sting rett ned fra nesen, og ett kort og skrått til hver side.
+- Lukkede øyne: sy hvert med 3 svarte sting oppå hverandre, 1 cm lange, lavest ytterst.
+- Nese: sy rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
+- Munn: sy ett rosa sting rett ned fra nesen, og ett kort og skrått til hver side.
 
 Sett den sammen
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
