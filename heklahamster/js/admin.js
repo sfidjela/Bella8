@@ -75,7 +75,7 @@
     var p = HH.product(o.productId) || { name: o.productId }, r = o.recipient;
     return '<section class="lbl">' +
       '<div class="lbl-tag"><img src="' + qrDataUrl(HH.store.greetingUrl(o.greetingToken)) + '" alt="">' +
-        '<p class="lbl-say">Skann meg.<br>Jeg kan forklare.</p><p class="lbl-id">' + esc(o.id) + '</p></div>' +
+        '<p class="lbl-say">Skann meg, det er<br>en hilsen til deg</p><p class="lbl-id">' + esc(o.id) + '</p></div>' +
       '<div class="lbl-slip"><p class="lbl-id">' + esc(o.id) + '</p>' +
         '<p><b>' + esc(p.name) + '</b></p>' +
         '<p>Brodering: <b>' + (o.embroidery ? '«' + esc(o.embroidery) + '»' : 'ingen') + '</b></p>' +

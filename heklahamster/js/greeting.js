@@ -8,7 +8,7 @@
     root.innerHTML =
       '<div class="gr gr-missing">' +
         '<p class="eyebrow">Heklahamster.no</p>' +
-        '<h1 class="gr-title">HER VAR DET INGEN HILSEN.</h1>' +
+        '<h1 class="gr-title">Vi fant ingen hilsen her</h1>' +
         '<p>Lenken er feil, eller hilsenen er slettet. Skann QR-koden på hamsteren en gang til.</p>' +
         (HH.config.demo ? '<p class="note">Demo: hilsener lagres foreløpig bare i nettleseren de ble laget i, så de kan ikke åpnes fra en annen enhet ennå.</p>' : '') +
         '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>' +
@@ -34,28 +34,27 @@
         ? '<p class="gr-kind">Videohilsen</p><video id="grVideo" controls playsinline preload="metadata" src="' + mediaUrl + '"></video>'
         : '<p class="gr-text">Videohilsenen ble dessverre borte på veien.</p>';
     } else {
-      body = '<p class="gr-text">' + esc(g.text || 'Noen syntes du trengte en hamster. Mer vet vi ikke.').replace(/\n/g, '<br>') + '</p>';
+      body = '<p class="gr-text">' + esc(g.text || 'Noen tenker på deg.').replace(/\n/g, '<br>') + '</p>';
     }
 
     var who = g.revealSender && g.senderName
-      ? '<p class="gr-who-label">Skyldig:</p><p class="gr-who-name">' + esc(g.senderName) + '</p>'
-      : '<p class="gr-who-label">Avsenderen vil være hemmelig.</p><p class="gr-who-name">Mistenk alle.</p>';
+      ? '<p class="gr-who-label">Med varm hilsen fra</p><p class="gr-who-name">' + esc(g.senderName) + '</p>'
+      : '<p class="gr-who-label">Avsenderen vil være hemmelig.</p><p class="gr-who-name">Men noen er glad i deg.</p>';
 
     root.innerHTML =
       '<div class="gr">' +
         '<p class="eyebrow gr-brand">Heklahamster.no</p>' +
         '<section class="gr-closed" id="grClosed">' +
-          '<h1 class="gr-title">NOEN HAR SENDT DEG EN HAMSTER.</h1>' +
-          '<p class="gr-lead">Det var med vilje. Det følger en hilsen med.</p>' +
+          '<h1 class="gr-title">Noen tenker på deg</h1>' +
+          '<p class="gr-lead">Derfor fikk du en hamster. Det følger en hilsen med.</p>' +
           '<button class="btn btn-blaa btn-big" type="button" id="grOpen">Åpne hilsenen</button>' +
-          '<p class="pen gr-note" aria-hidden="true">Vi beklager.<br>– Ledelsen</p>' +
         '</section>' +
         '<section class="gr-open" id="grOpened" hidden>' +
           HH.hamsterFigure(product, g.embroidery, { cls: 'gr-hamster' }) +
           '<div class="gr-card">' + body + '</div>' +
-          '<button class="btn btn-big" type="button" id="grWhoBtn">Hvem sendte den?</button>' +
+          '<button class="btn btn-big" type="button" id="grWhoBtn">Hvem er den fra?</button>' +
           '<div class="gr-who" id="grWho" hidden aria-live="polite">' + who + '</div>' +
-          '<a class="btn btn-ink" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Ta hevn. Send en tilbake.</a>' +
+          '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
           '<details class="gr-report">' +
             '<summary>Meld fra om denne hilsenen</summary>' +
             '<p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så ser et menneske på saken.</p>' +

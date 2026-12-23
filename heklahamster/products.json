@@ -10,9 +10,9 @@
   "broderingMaksTegn": 20,
   "hilsentyper": ["tekst", "lyd", "video"],
   "produkter": [
-    { "id": "lang", "navn": "Langhamsteren", "beskrivelse": "Litt for lang. Litt for stolt.", "pris": 249, "bilde": "assets/lang.webp" },
-    { "id": "skjev", "navn": "Skjevehamsteren", "beskrivelse": "Noe gikk galt. Vi vet ikke hva.", "pris": 249, "bilde": "assets/skjev.webp" },
-    { "id": "bust", "navn": "Bustehamsteren", "beskrivelse": "Har hatt en vanskelig uke.", "pris": 249, "bilde": "assets/bust.webp" },
-    { "id": "feit", "navn": "Tjukkhamsteren", "beskrivelse": "Liten kropp. Store problemer.", "pris": 249, "bilde": "assets/feit.webp" }
+    { "id": "lang", "navn": "Langhamsteren", "beskrivelse": "Strekker seg litt lenger for andre.", "pris": 249, "bilde": "assets/lang.webp" },
+    { "id": "skjev", "navn": "Skjevehamsteren", "beskrivelse": "Går sine egne veier, og finner alltid hjem.", "pris": 249, "bilde": "assets/skjev.webp" },
+    { "id": "bust", "navn": "Bustehamsteren", "beskrivelse": "Bustete på utsiden, myk hele veien inn.", "pris": 249, "bilde": "assets/bust.webp" },
+    { "id": "feit", "navn": "Tjukkhamsteren", "beskrivelse": "Rund i formen og varm i hjertet.", "pris": 249, "bilde": "assets/feit.webp" }
   ]
 }

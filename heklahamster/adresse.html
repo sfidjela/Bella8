@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f7e83d">
+<meta name="theme-color" content="#e7ece1">
 <title>Hvor skal pakken?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,800&family=Gochi+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="ask-page">
@@ -31,15 +31,15 @@
   var $ = function (id) { return document.getElementById(id); };
 
   if (!req) {
-    body.innerHTML = '<h1 class="gr-title">DENNE LENKEN VIRKER IKKE.</h1><p>Den er feil eller utløpt. Sjekk SMS-en en gang til.</p>' +
+    body.innerHTML = '<h1 class="gr-title">Denne lenken virker ikke</h1><p>Den er feil eller utløpt. Sjekk SMS-en en gang til.</p>' +
       (HH.config.demo ? '<p class="note">Demo: lenken virker bare i nettleseren bestillingen ble laget i.</p>' : '');
     return;
   }
   if (req.done) { thanks(); return; }
 
   body.innerHTML =
-    '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName).toUpperCase() + ', ' : '') + 'NOEN VIL SENDE DEG NOE.</h1>' +
-    '<p class="gr-lead">Vi sier ikke hva. Vi sier ikke hvem. Vi trenger bare å vite hvor.</p>' +
+    '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg</h1>' +
+    '<p class="gr-lead">De vil gjerne sende deg en liten pakke. Hvor skal den?</p>' +
     '<form class="form ask-form" id="askForm" novalidate>' +
       '<div class="field"><label for="aAddress">Gateadresse</label>' +
         '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
@@ -50,7 +50,7 @@
       '<div class="field"><label for="aCity">Sted</label>' +
         '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
         '<p class="err" id="aCityErr" role="alert" hidden></p></div></div>' +
-      '<button class="btn btn-blaa btn-big" type="submit">Send hit</button>' +
+      '<button class="btn btn-blaa btn-big" type="submit">Send den hit</button>' +
       '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken.</p>' +
     '</form>';
 
@@ -73,8 +73,7 @@
   });
 
   function thanks() {
-    body.innerHTML = '<h1 class="gr-title">TAKK. DEN ER PÅ VEI.</h1><p class="gr-lead">Vi beklager på forhånd.</p>' +
-      '<p class="pen gr-note" aria-hidden="true">Lykke til.<br>– Ledelsen</p>';
+    body.innerHTML = '<h1 class="gr-title">Takk, da er den snart på vei</h1><p class="gr-lead">Vi pakker den så fint vi kan.</p>';
   }
 })();
 </script>

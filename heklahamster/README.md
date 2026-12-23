@@ -1,6 +1,8 @@
 # Heklahamster.no
 
-Nettbutikk for stygge, heklede hamstere med brodert tekst og hemmelig QR-hilsen.
+Nettbutikk for heklede hamstere med egne ord på magen og en personlig QR-hilsen. Målet er en bedrift som gir arbeid til folk som har stått utenfor arbeidslivet.
+
+Den tidligere, frekke utgaven (gul, rosa og blå) ligger i git-historikken som commit `b1368de`.
 Ren HTML, CSS og JavaScript. Ingen byggesteg, ingen avhengigheter.
 
 **Status: fungerende demo.** Hele bestillingsflyten virker, men ingenting sendes til en server.
@@ -29,9 +31,7 @@ python3 -m http.server 4173
 | `js/config.js` | Produkter, pris, grenser og flagg. **Start her for å endre tekst, pris eller hamstere** |
 | `js/store.js` | Datalaget. Lagrer lokalt i dag, byttes mot Supabase senere |
 | `js/app.js` | Forside og bestillingsflyt |
-| `css/scene.css` | Toppen med skrivefelt og den scrollstyrte eskeåpningen (CSS scroll-driven animations, View Transitions) |
 | `js/view3d.js` | 3D-visning av hamsteren i steg 2 (modeller i `assets/3d/`, laget med Meshy) |
-| `js/alive.js`, `css/alive.css` | Animasjonene: pust, glaneøyne, sying, stempel, dinglende QR-lapp |
 | `js/greeting.js` | Hilsenvisningen (brukes både av `hilsen.html` og «se som mottaker») |
 | `products.json` | Produktfeed for søk og AI-assistenter |
 | `docs/supabase-schema.sql` | Forslag til tabeller og tilgangsregler |

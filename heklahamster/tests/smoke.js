@@ -40,7 +40,7 @@ async function run(label, contextOpts) {
 
   // Bilder: bla gjennom hele siden slik at også lazy-bilder lastes.
   await page.evaluate(async () => {
-    for (let y = 0; y < document.body.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 40)); }
+    for (let y = 0; y < document.body.scrollHeight; y += 400) { window.scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 40)); }
     window.scrollTo(0, 0);
     await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
   });
@@ -57,24 +57,22 @@ async function run(label, contextOpts) {
   // Toppen: skriv rett på hamsteren
   await page.locator('#heroText').fill('Dette er altfor lang tekst til en hamster');
   const ht = await page.locator('#heroText').inputValue();
-  check(ht.length === 20 && (await page.locator('#heroCut .cut-lapp').textContent()) === ht, 'teksten i toppen havner på hamsteren og stopper på 20 tegn');
-  check((await page.locator('#sceneHam .cut-lapp').textContent()) === ht, 'samme tekst følger med inn i eskeåpningen');
+  check(ht.length === 20 && (await page.locator('#heroCut [data-stitch]').textContent()) === ht, 'teksten i toppen havner på hamsteren og stopper på 20 tegn');
   await page.locator('[data-hero="bust"]').click();
-  await page.waitForFunction(() => /kutt-bust/.test(document.querySelector('#heroCut img').src), null, { timeout: 1500 });
+  await page.waitForFunction(() => /bust/.test(document.querySelector('#heroCut img').src), null, { timeout: 1500 });
   await page.waitForTimeout(600);
   await page.locator('#heroGo').click();
   check((await page.locator('#emb').inputValue()) === ht && /Buste/.test(await page.locator('#preview').innerText()), 'knappen i toppen går rett til steg 2 med tekst og hamster på plass');
   await page.locator('#flowClose').click();
 
-  // Eskeåpningen: spill gjennom med rulling
-  const sc = await page.evaluate(() => { const r = document.querySelector('.scene').getBoundingClientRect(); return { top: r.top + scrollY, span: r.height - innerHeight }; });
-  const seen = [];
-  for (const f of [0.08, 0.3, 0.5, 0.7, 0.98]) {
-    await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), sc.top + sc.span * f);
-    await page.waitForTimeout(120);
-    seen.push(await page.evaluate(() => [...document.querySelectorAll('.scene-caps li')].map((l, i) => getComputedStyle(l).visibility === 'visible' && +getComputedStyle(l).opacity > 0.9 ? i + 1 : 0).filter(Boolean).join('')));
-  }
-  check(seen.join(',') === '1,2,3,4,5', 'eskeåpningen viser én tekst om gangen, i rekkefølge', seen.join(','));
+  // Den røde tråden syr seg frem når man ruller
+  const klipp = () => page.evaluate(() => getComputedStyle(document.querySelectorAll('.traad')[1]).clipPath);
+  const for_ = await klipp();
+  await page.evaluate(() => document.querySelectorAll('.traad')[1].scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.waitForTimeout(150);
+  check(for_ !== await klipp(), 'den røde tråden syr seg frem når man ruller');
+  check(/arbeidslivet/.test(await page.locator('#folkene').innerText()), 'forsiden forteller om menneskene bak');
+
   await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); localStorage.clear(); });
   await page.reload(); await page.waitForLoadState('load');
 
@@ -114,7 +112,7 @@ async function run(label, contextOpts) {
   await page.locator('#emb').fill('🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹');
   check((await page.locator('#embCount').textContent()) === '20/20', 'emoji telles som ett tegn hver');
   await page.locator('#embChips .chip').first().click();
-  check((await page.locator('#emb').inputValue()) === 'Din lille idiot', 'forslag fyller inn brodering');
+  check((await page.locator('#emb').inputValue()) === 'Glad i deg', 'forslag fyller inn brodering');
   const stitchBox = await page.locator('#preview [data-stitch]').boundingBox();
   const figBox = await page.locator('#preview .hamster').boundingBox();
   check(stitchBox && stitchBox.x >= figBox.x && stitchBox.x + stitchBox.width <= figBox.x + figBox.width, 'broderingen holder seg innenfor bildet');
@@ -127,8 +125,8 @@ async function run(label, contextOpts) {
     check(loaded, '3D-modellen lastes');
     if (loaded) {
       await page.locator('#preview [data-pv="3d"]').click();
-      check(await page.locator('#preview .pv3d').isVisible() && !(await page.locator('#preview .hamster').isVisible()), '«Snurr i 3D» bytter til 3D-visning');
-      check((await page.locator('#preview .stitch3d').textContent()) === 'Din lille idiot', 'broderingen følger med over på 3D-modellen');
+      check(await page.locator('#preview .pv3d').isVisible() && !(await page.locator('#preview .hamster').isVisible()), '«Se rundt» bytter til 3D-visning');
+      check((await page.locator('#preview .stitch3d').textContent()) === 'Glad i deg', 'broderingen følger med over på 3D-modellen');
       await shot('steg2-3d');
     }
     await page.locator('#preview [data-pv="foto"]').click();
@@ -171,13 +169,13 @@ async function run(label, contextOpts) {
   check((await page.locator('#toZip').inputValue()) === '0155', 'postnummer tar bare sifre');
   await page.locator('#email').fill('kari@example.com');
   const sum = (await page.locator('#summary').innerText()).replace(/\u00ad/g, '');
-  check(/Skjevehamsteren/.test(sum) && /Din lille idiot/.test(sum) && /Tante Bjørg/.test(sum) && /249 kr/.test(sum), 'oppsummeringen viser valgene');
+  check(/Skjevehamsteren/.test(sum) && /Glad i deg/.test(sum) && /Tante Bjørg/.test(sum) && /249 kr/.test(sum), 'oppsummeringen viser valgene');
   check(/Brodering\s*79 kr/.test(sum) && /Frakt i Norge\s*59 kr/.test(sum) && /Å betale\s*387 kr/.test(sum), 'hamster 249 + brodering 79 + frakt 59 = 387 kr');
   await shot('steg3');
 
   // Tilbake: ingenting forsvinner
   await page.locator('#flowBack').click();
-  check((await page.locator('#emb').inputValue()) === 'Din lille idiot' && (await page.locator('#senderName').inputValue()) === 'Tante Bjørg'
+  check((await page.locator('#emb').inputValue()) === 'Glad i deg' && (await page.locator('#senderName').inputValue()) === 'Tante Bjørg'
     && (await page.locator('#greetText').inputValue()).startsWith('Jeg så'), 'tilbake til steg 2 beholder alt');
   await page.locator('#flowBack').click();
   check((await page.locator('#pick [data-pick="skjev"]').getAttribute('aria-checked')) === 'true', 'tilbake til steg 1 husker valgt hamster');
@@ -220,7 +218,7 @@ async function run(label, contextOpts) {
   await g.goto(href);
   await g.locator('#grOpen').click();
   check(await g.locator('.gr-hamster img').evaluate(i => i.complete && i.naturalWidth > 0), 'hilsen.html viser hamsterbildet');
-  check((await g.locator('.gr-hamster [data-stitch]').textContent()) === 'Din lille idiot', 'hilsen.html viser broderingen');
+  check((await g.locator('.gr-hamster [data-stitch]').textContent()) === 'Glad i deg', 'hilsen.html viser broderingen');
   const html = await g.content();
   check(!/Storgata|kari@example\.com|Ola Nordmann/.test(html), 'hilsen.html inneholder ikke adresse eller kjøpers e-post');
   check(await g.locator('meta[name="robots"]').getAttribute('content') === 'noindex,nofollow,noarchive', 'hilsen.html er merket noindex');
@@ -230,7 +228,7 @@ async function run(label, contextOpts) {
   check((await g.locator('#grReportStatus').innerText()).length > 0, '«Meld fra» gir tilbakemelding');
   await g.goto(BASE + 'hilsen.html#' + 'a'.repeat(32));
   await g.reload();
-  check(/INGEN HILSEN/.test(await g.locator('#greetingRoot').innerText()), 'ukjent nøkkel gir «finnes ikke», ikke innhold');
+  check(/ingen hilsen/i.test(await g.locator('#greetingRoot').innerText()), 'ukjent nøkkel gir «finnes ikke», ikke innhold');
   await g.close();
 
   // Ny bestilling: anonym + standardtekst, kladden er tømt
@@ -241,7 +239,7 @@ async function run(label, contextOpts) {
   check((await page.locator('#emb').inputValue()) === '' && await page.locator('#revealNo').isChecked(), 'ny bestilling starter blank og anonym');
   await page.locator('#flowNext').click();   // uten brodering
   check((await page.locator('#toName').inputValue()) === '', 'forrige mottaker er ikke lagret videre');
-  check(/Naken mage/.test(await page.locator('#summary').innerText()) && /Betal 308 kr/.test(await page.locator('#flowNext').textContent()), 'uten brodering: 249 + frakt 59 = 308 kr');
+  check(/Brodering\s*Ingen/.test(await page.locator('#summary').innerText()) && /Betal 308 kr/.test(await page.locator('#flowNext').textContent()), 'uten brodering: 249 + frakt 59 = 308 kr');
   check(/14 dagers angrerett/.test(await page.locator('#summary').innerText()), 'uten brodering opplyses det om angrerett');
   await page.locator('#toName').fill('Per Hansen');
   await page.locator('#toZip').pressSequentially('5003');
@@ -262,12 +260,12 @@ async function run(label, contextOpts) {
   const a = await ctx.newPage();
   await a.goto(addrHref);
   const askText = await a.locator('#askRoot').innerText();
-  check(/PER/.test(askText) && !/Langhamsteren|a@b\.no|hilsen/i.test(askText), 'adressesiden røper verken hamster, hilsen eller avsender');
+  check(/Per, noen tenker/.test(askText) && !/Langhamsteren|a@b\.no|hilsen/i.test(askText), 'adressesiden røper verken hamster, hilsen eller avsender');
   await a.locator('#askForm button[type=submit]').click();
   check(await a.locator('#aAddressErr').isVisible(), 'adressesiden krever adresse');
   await a.locator('#aAddress').fill('Veien 2'); await a.locator('#aZip').fill('5003'); await a.locator('#aCity').fill('Bergen');
   await a.locator('#askForm button[type=submit]').click();
-  check(/TAKK/.test(await a.locator('#askRoot').innerText()), 'mottakeren kan lagre adressen sin');
+  check(/Takk/.test(await a.locator('#askRoot').innerText()), 'mottakeren kan lagre adressen sin');
 
   // Ordreoversikten
   await a.goto(BASE + 'admin.html');

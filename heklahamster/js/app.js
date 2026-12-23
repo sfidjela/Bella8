@@ -32,7 +32,7 @@
     }
   });
 
-  $('facts').textContent = 'Ca. ' + cfg.sizeCm + ' cm høy. Heklet med vekslende hell. Pynt for voksne, ikke en leke. Sendes innen ' + cfg.shipWithinDays + ' virkedager. Frakt ' + cfg.shippingNok + ' kr i hele Norge. Brodering + ' + cfg.embroideryPriceNok + ' kr.';
+  $('facts').textContent = 'Ca. ' + cfg.sizeCm + ' cm høy. Pynt for voksne, ikke en leke. Sendes innen ' + cfg.shipWithinDays + ' virkedager. Frakt ' + cfg.shippingNok + ' kr i hele Norge. Brodering + ' + cfg.embroideryPriceNok + ' kr.';
 
   // ---------- Forside: produktene ----------
   $('products').innerHTML = cfg.products.map(function (p, i) {
@@ -41,10 +41,8 @@
       '<span class="product-info">' +
         '<span class="product-name">' + p.nameHtml + '</span>' +
         '<span class="product-line">' + esc(p.line) + '</span>' +
-        '<span class="product-remark pen">' + esc(p.remark) + '</span>' +
-        '<span class="product-foot"><span class="product-price">' + price + '</span><span class="product-go">Velg denne →</span></span>' +
+        '<span class="product-foot"><span class="product-price">' + price + '</span><span class="product-go">Velg</span></span>' +
       '</span>' +
-      '<span class="grade" aria-hidden="true">' + p.grade + '</span>' +
     '</button>';
   }).join('');
 
@@ -86,23 +84,19 @@
   }
 
   // ---------- Toppen: skriv rett på hamsteren ----------
-  // Teksten er den samme som broderingen i steg 2, og følger med gjennom eskeåpningen.
+  // Teksten er den samme som broderingen i steg 2.
   var heroId = state.product || 'skjev', heroIdle = 0, heroTimer = null;
   $('heroThumbs').innerHTML = cfg.products.map(function (p) {
-    return '<button type="button" data-hero="' + p.id + '" aria-label="' + esc(p.name) + '"><img src="' + cfg.img('kutt-' + p.id) + '" alt=""></button>';
+    return '<button type="button" data-hero="' + p.id + '" aria-label="' + esc(p.name) + '"><img src="' + cfg.img(p.id) + '" alt=""></button>';
   }).join('');
-  $('heroFine').textContent = cfg.priceNok + ' kr for hamsteren. ' + cfg.embroideryPriceNok + ' kr for å få sagt det. ' + cfg.shippingNok + ' kr i frakt.';
+  $('heroFine').textContent = cfg.priceNok + ' kr, pluss ' + cfg.embroideryPriceNok + ' kr for ordene og ' + cfg.shippingNok + ' kr i frakt.';
   function renderHero() {
     var p = HH.product(heroId), text = state.embroidery || cfg.embroiderySuggestions[heroIdle % cfg.embroiderySuggestions.length];
-    $('heroCut').innerHTML = HH.cutout(p, text);
-    $('sceneHam').innerHTML = HH.cutout(p, text);
+    $('heroCut').innerHTML = HH.hamsterFigure(p, text);
     if (document.activeElement !== $('heroText')) $('heroText').value = state.embroidery;
     $('heroCount').textContent = HH.chars(state.embroidery).length + '/' + cfg.embroideryMax;
     document.querySelectorAll('[data-hero]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.hero === heroId)); });
   }
-  // Lappen i eskeåpningen er pynt: koden går til butikken, aldri til en ekte hilsen.
-  $('sceneHam').insertAdjacentHTML('afterend', '<span class="eske-qr"><canvas id="sceneQr"></canvas></span>');
-  drawQr($('sceneQr'), cfg.shopUrl);
   function setHero(id) {
     heroId = id;
     if (document.startViewTransition && !flowOpen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -126,7 +120,7 @@
   heroTimer = setInterval(function () {
     if (state.embroidery || flowOpen || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     heroIdle++; renderHero();
-  }, 2800);
+  }, 5000);
 
   // ---------- «Fortsett bestillingen» ----------
   function updateResume() {
@@ -274,8 +268,8 @@
     $('panelVideo').hidden = state.greetType !== 'video';
     $('panelSender').hidden = !state.reveal;
     $('revealHelp').firstElementChild.textContent = state.reveal
-      ? 'Navnet vises først når mottakeren trykker «Hvem sendte den?».'
-      : 'Mottakeren får bare vite at noen står bak. Vi lagrer ikke navnet ditt på hilsenen.';
+      ? 'Navnet vises først når mottakeren trykker «Hvem er den fra?».'
+      : 'Mottakeren får vite at noen tenker på dem, men ikke hvem. Vi lagrer ikke navnet ditt på hilsenen.';
     document.querySelectorAll('#embChips .chip').forEach(function (c) {
       c.classList.toggle('is-on', c.dataset.chip === state.embroidery);
     });
@@ -323,7 +317,7 @@
     if (!file) return;
     var max = kind === 'lyd' ? cfg.audioMaxBytes : cfg.videoMaxBytes;
     var okType = file.type.indexOf(kind === 'lyd' ? 'audio/' : 'video/') === 0;
-    if (!okType) return showErr(null, 'mediaErr', kind === 'lyd' ? 'Det der er ikke en lydfil. Prøv en annen.' : 'Det der er ikke en video. Prøv en annen.');
+    if (!okType) return showErr(null, 'mediaErr', kind === 'lyd' ? 'Dette er ikke en lydfil. Prøv en annen.' : 'Dette er ikke en video. Prøv en annen.');
     if (file.size > max) return showErr(null, 'mediaErr', 'Filen er for stor (' + mb(file.size) + '). Maks er ' + mb(max) + '.');
     clearErr(null, 'mediaErr');
     media[kind] = file;
@@ -421,10 +415,10 @@
     state.senderName = state.senderName.trim();
     if (state.greetType !== 'tekst' && !media[state.greetType]) {
       ok = showErr(null, 'mediaErr', state.greetType === 'lyd'
-        ? 'Lydhilsen uten lyd. Ta opp noe, eller bytt til tekst.'
-        : 'Videohilsen uten video. Legg ved en, eller bytt til tekst.');
+        ? 'Vi mangler lyden. Ta opp noe, eller bytt til tekst.'
+        : 'Vi mangler videoen. Legg ved en, eller bytt til tekst.');
     }
-    if (state.reveal && !state.senderName) ok = showErr('senderName', 'senderErr', 'Skriv navnet mottakeren skal få se, eller velg å være hemmelig.');
+    if (state.reveal && !state.senderName) ok = showErr('senderName', 'senderErr', 'Skriv navnet mottakeren skal få se, eller velg å holde det hemmelig.');
     save();
     if (!ok) focusFirstInvalid($('form2'));
     return ok;
@@ -493,7 +487,7 @@
   function greetLabel() {
     if (state.greetType === 'lyd') return 'Lydhilsen';
     if (state.greetType === 'video') return 'Videohilsen';
-    return state.greetText.trim() ? 'Teksthilsen' : 'Teksthilsen (vi skriver noe vagt)';
+    return state.greetText.trim() ? 'Teksthilsen' : '«Noen tenker på deg.»';
   }
   function renderStep3() {
     var p = HH.product(state.product);
@@ -506,9 +500,9 @@
       '<div class="summary-top">' + HH.hamsterFigure(p, state.embroidery, { cls: 'summary-fig' }) +
         '<div><p class="summary-name">' + p.nameHtml + '</p><p class="summary-line">' + esc(p.line) + '</p></div></div>' +
       '<dl class="summary-list">' +
-        row('Brodering', state.embroidery ? '«' + esc(state.embroidery) + '»' : 'Ingen. Naken mage.', 2) +
+        row('Brodering', state.embroidery ? '«' + esc(state.embroidery) + '»' : 'Ingen', 2) +
         row('QR-hilsen', esc(greetLabel()), 2) +
-        row('Avsender', state.reveal ? 'Avsløres: ' + esc(state.senderName) : 'Hemmelig', 2) +
+        row('Avsender', state.reveal ? 'Fra ' + esc(state.senderName) : 'Hemmelig', 2) +
       '</dl>' +
       '<dl class="summary-list summary-sum">' +
         '<div><dt>Hamster med QR-hilsen</dt><dd>' + pr.base + ' kr</dd></div>' +
@@ -574,13 +568,13 @@
     var url = HH.store.greetingUrl(g.token);
     $('done').innerHTML =
       '<p class="eyebrow">' + (cfg.demo ? 'Demo-bestilling ' : 'Bestilling ') + esc(o.id) + '</p>' +
-      '<h2 class="done-title" tabindex="-1">' + (cfg.demo ? 'SLIK BLIR DET.' : 'DEN ER PÅ VEI.') + '</h2>' +
+      '<h2 class="done-title" tabindex="-1">' + (cfg.demo ? 'Slik blir det' : 'Den er snart på vei') + '</h2>' +
       '<p class="done-lead">' + (cfg.demo
-        ? 'Ingen penger er trukket, og ingen hamster er sendt. Når butikken åpner, går ' + esc(p.name) + ' til ' + esc(o.recipient.name) + ' med denne QR-koden rundt halsen.'
+        ? 'Dette er en demo. Ingen penger er trukket, og ingen hamster er sendt. Når butikken åpner, går ' + esc(p.name) + ' til ' + esc(o.recipient.name) + ' med denne QR-koden rundt halsen.'
         : esc(p.name) + ' sendes til ' + esc(o.recipient.name) + '. Kvittering kommer på e-post.') + '</p>' +
       (o.addressToken
         ? '<div class="note ask-note"><p><b>Vi mangler adressen.</b> Når butikken er åpen, får ' + esc(o.recipient.name) + ' denne SMS-en på ' + esc(o.recipient.phone) + ':</p>' +
-          '<p class="sms">Hei! Noen vil sende deg en pakke fra Heklahamster.no. Vi sier ikke hva. Hvor skal den? ' +
+          '<p class="sms">Hei! Noen tenker på deg og vil sende en liten pakke fra Heklahamster.no. Hvor skal den? ' +
           '<a href="' + esc(HH.store.addressUrl(o.addressToken)) + '" target="_blank" rel="noopener" id="addrLink">Skriv adressen din</a></p>' +
           (cfg.demo ? '<p class="fineprint">Demo: ingen SMS er sendt. Lenken virker i denne nettleseren.</p>' : '') + '</div>'
         : '') +
@@ -588,12 +582,12 @@
         '<div class="tag">' +
           '<span class="tag-hole" aria-hidden="true"></span>' +
           '<canvas id="qrCanvas" role="img" aria-label="QR-kode til den private hilsenen"></canvas>' +
-          '<p class="tag-text">Skann meg.<br>Jeg kan forklare.</p>' +
+          '<p class="tag-text">Skann meg, det er<br>en hilsen til deg</p>' +
         '</div>' +
         '<div class="done-side">' +
           HH.hamsterFigure(p, o.embroidery, { cls: 'done-fig' }) +
           '<a class="btn btn-blaa btn-big" id="openGreeting" href="' + esc(url) + '" target="_blank" rel="noopener">Se hilsenen som mottakeren</a>' +
-          '<button class="btn" type="button" id="shareBtn">Vis noen hva du har gjort</button>' +
+          '<button class="btn" type="button" id="shareBtn">Fortell andre om hamsterne</button>' +
           '<p class="fineprint" id="shareStatus" role="status" hidden></p>' +
           '<button class="btn btn-ghost" type="button" id="oneMore">Send en hamster til</button>' +
         '</div>' +
@@ -613,7 +607,7 @@
       var copied = function () { status.hidden = false; status.textContent = 'Lenken er kopiert: ' + shopUrl; };
       var manual = function () { status.hidden = false; status.textContent = 'Del denne: ' + shopUrl; };
       if (navigator.share) {
-        navigator.share({ title: 'Ingen ba om dette.', text: 'Jeg har sendt noen en stygg, heklet hamster.', url: shopUrl }).catch(function (err) {
+        navigator.share({ title: 'Noen fortjener å bli tenkt på', text: 'Jeg har sendt en heklet hamster til en jeg er glad i.', url: shopUrl }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
           if (navigator.clipboard) navigator.clipboard.writeText(shopUrl).then(copied, manual); else manual();
         });

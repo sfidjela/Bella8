@@ -51,35 +51,27 @@ HH.config = {
   products: [
     {
       id: 'lang', name: 'Langhamsteren', nameHtml: 'Lang&shy;hamsteren',
-      line: 'Litt for lang. Litt for stolt.',
-      grade: '3−', remark: 'Fulgte ikke oppskriften.',
-      tint: 'rosa', belly: { x: 50, y: 60, w: 30 }, model: { pos: '0 -0.17 0.19', normal: '0 0 1' },
-      cut: { ar: '348 / 943', x: 50, y: 57, w: 66 }
+      line: 'Strekker seg litt lenger for andre.',
+      tint: 'rosa', belly: { x: 50, y: 60, w: 30 }, model: { pos: '0 -0.17 0.19', normal: '0 0 1' }
     },
     {
       id: 'skjev', name: 'Skjevehamsteren', nameHtml: 'Skjeve&shy;hamsteren',
-      line: 'Noe gikk galt. Vi vet ikke hva.',
-      grade: '2+', remark: 'Ser i to retninger. Finner ingen av dem.',
-      tint: 'blaa', belly: { x: 53, y: 68, w: 36 }, model: { pos: '0 -0.26 0.59', normal: '0 0 1' },
-      cut: { ar: '590 / 885', x: 49, y: 71, w: 50 }
+      line: 'Går sine egne veier, og finner alltid hjem.',
+      tint: 'blaa', belly: { x: 53, y: 68, w: 36 }, model: { pos: '0 -0.26 0.59', normal: '0 0 1' }
     },
     {
       id: 'bust', name: 'Bustehamsteren', nameHtml: 'Buste&shy;hamsteren',
-      line: 'Har hatt en vanskelig uke.',
-      grade: '2', remark: 'Garnet tok slutt. Tålmodigheten også.',
-      tint: 'gul', belly: { x: 50, y: 66, w: 42 }, model: { pos: '0 -0.32 0.48', normal: '0 0 1' },
-      cut: { ar: '670 / 913', x: 50, y: 64, w: 52 }
+      line: 'Bustete på utsiden, myk hele veien inn.',
+      tint: 'gul', belly: { x: 50, y: 66, w: 42 }, model: { pos: '0 -0.32 0.48', normal: '0 0 1' }
     },
     {
       id: 'feit', name: 'Tjukkhamsteren', nameHtml: 'Tjukk&shy;hamsteren',
-      line: 'Liten kropp. Store problemer.',
-      grade: '4−', remark: 'Overraskende rund. Mistenkelig fornøyd.',
-      tint: 'fersken', belly: { x: 50, y: 69, w: 32 }, model: { pos: '0 -0.27 0.88', normal: '0 0 1' },
-      cut: { ar: '671 / 673', x: 50, y: 68, w: 48 }
+      line: 'Rund i formen og varm i hjertet.',
+      tint: 'fersken', belly: { x: 50, y: 69, w: 32 }, model: { pos: '0 -0.27 0.88', normal: '0 0 1' }
     }
   ],
 
-  embroiderySuggestions: ['Din lille idiot', 'Hvorfor?', 'Unnskyld', 'Gratulerer, antar vi', 'Dette er din feil', 'Jeg prøvde']
+  embroiderySuggestions: ['Glad i deg', 'Du er savnet', 'Takk for deg', 'God bedring', 'Heia deg', 'Tenker på deg']
 };
 
 /* Prisen for en bestilling. Samme regnestykke må gjøres på serveren. */
@@ -111,12 +103,13 @@ HH.esc = function (s) {
   });
 };
 
-/* Skriftstørrelse for broderingen: kort tekst broderes stort, lang tekst smått.
-   Enhet: prosent av bildebredden. */
+/* Skriftstørrelse for broderingen, i prosent av bildebredden. Regnes ut slik at det lengste ordet
+   alltid får plass på lappen, og kort tekst helst deles på to linjer. */
 HH.stitchSize = function (product, text) {
-  var w = product.belly.w;
-  var longest = String(text || '').split(/\s+/).reduce(function (m, word) { return Math.max(m, HH.chars(word).length); }, 3);
-  return Math.max(6.5, Math.min(13, (2.3 * w) / longest)).toFixed(2);
+  var t = String(text || '').trim();
+  var longest = t.split(/\s+/).reduce(function (m, word) { return Math.max(m, HH.chars(word).length); }, 3);
+  var perLine = Math.max(longest, Math.ceil(HH.chars(t).length / 2) + 1);
+  return Math.max(2.6, Math.min(10, product.belly.w / (0.5 * perLine + 1.9))).toFixed(2);
 };
 
 /* Hamsterbilde med brodert tekst. Brukes i forhåndsvisning, oppsummering og på hilsensiden. */
@@ -125,15 +118,8 @@ HH.hamsterFigure = function (product, embroidery, opts) {
   var b = product.belly;
   var text = embroidery || '';
   return '<figure class="hamster tint-' + product.tint + (opts.cls ? ' ' + opts.cls : '') + '">' +
-    '<img src="' + HH.config.img(product.id) + '" alt="' + HH.esc(product.name) + ', en rar heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
+    '<img src="' + HH.config.img(product.id) + '" alt="' + HH.esc(product.name) + ', heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
     '<span class="stitch" data-stitch style="left:' + b.x + '%;top:' + b.y + '%;max-width:' + b.w + '%;width:max-content;--fs:' + HH.stitchSize(product, text) + '"' + (text ? '' : ' hidden') + '>' + HH.esc(text) + '</span>' +
     '</figure>';
 };
 
-/* Frittstående hamster (uten bakgrunn) med tekst på magelappen. Brukes i toppen og i eskeåpningen. */
-HH.cutout = function (product, text) {
-  var c = product.cut;
-  var longest = String(text || '').split(/\s+/).reduce(function (m, w) { return Math.max(m, HH.chars(w).length); }, 4);
-  return '<span class="cut" style="--ar:' + c.ar + '"><img src="' + HH.config.img('kutt-' + product.id) + '" alt="' + HH.esc(product.name) + '">' +
-    '<span class="cut-lapp"' + (text ? '' : ' hidden') + ' style="--x:' + c.x + '%;--y:' + c.y + '%;--w:' + c.w + '%;--fs:' + Math.min(13, 1.35 * c.w / longest).toFixed(2) + '">' + HH.esc(text) + '</span></span>';
-};

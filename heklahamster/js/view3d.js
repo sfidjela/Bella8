@@ -1,6 +1,6 @@
 /* Heklahamster – 3D-visning av hamsteren i steg 2.
    Modellene (assets/3d/*.glb) er laget med Meshy fra konseptbildene. Visningen bruker
-   <model-viewer> og lastes først når kunden kommer til steg 2. Uten WebGL vises bare bildet. */
+   <model-viewer> og lastes først når kunden trykker «Se rundt». Uten WebGL vises bare bildet. */
 'use strict';
 (function () {
   var cfg = HH.config;
@@ -52,6 +52,7 @@
   }
 
   function setText(text) {
+    if (current) current.text = text;   // huskes til modellen er lastet
     if (!current || !current.spot) return;
     current.spot.textContent = text || '';
     current.spot.style.setProperty('--fs', HH.stitchSize(current.product, text));
@@ -77,17 +78,21 @@
     toggle.setAttribute('aria-label', 'Visning');
     toggle.innerHTML =
       '<button type="button" data-pv="foto" aria-pressed="true">Bilde</button>' +
-      '<button type="button" data-pv="3d" aria-pressed="false">Snurr i 3D</button>';
+      '<button type="button" data-pv="3d" aria-pressed="false">Se rundt</button>';
     root.appendChild(toggle);
 
-    var me = current = { root: root, product: product, box: box, ready: false, viewer: null, spot: null, timer: null };
+    var me = current = { root: root, product: product, box: box, ready: false, viewer: null, spot: null, timer: null, text: text };
     toggle.addEventListener('click', function (e) {
       var b = e.target.closest('[data-pv]'); if (!b) return;
       userMode = b.dataset.pv;
-      if (userMode === '3d' && !me.ready) { b.textContent = 'Laster 3D …'; return; }
+      if (userMode === '3d' && !me.ready) { b.textContent = 'Laster …'; start(); return; }
       setMode(userMode);
     });
 
+    var started = false;
+    function start() {
+    if (started) return;
+    started = true;
     loadLib().then(function () {
       if (current !== me) return;
       var v = document.createElement('model-viewer');
@@ -114,19 +119,21 @@
       spot.dataset.visibilityAttribute = 'visible';   // biblioteket setter da data-visible når magen vender mot oss
       v.appendChild(spot);
       me.viewer = v; me.spot = spot;
-      setText(text);
+      setText(me.text);
       v.addEventListener('camera-change', function (e) {
         if (e.detail && e.detail.source === 'user-interaction') me.holdUntil = Date.now() + 8000;
       });
       v.addEventListener('load', function () {
         if (current !== me) return;
         me.ready = true;
-        var b3 = toggle.querySelector('[data-pv="3d"]'); b3.textContent = 'Snurr i 3D';
-        setMode(userMode || '3d');
+        var b3 = toggle.querySelector('[data-pv="3d"]'); b3.textContent = 'Se rundt';
+        setMode(userMode || 'foto');
       });
       v.addEventListener('error', function () { toggle.hidden = true; });
       box.appendChild(v);
     }).catch(function () { toggle.hidden = true; });
+    }
+    if (userMode === '3d') start();
   }
 
   HH.view3d = { mount: mount, setText: setText };
