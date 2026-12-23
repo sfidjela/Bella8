@@ -1,0 +1,17 @@
+{
+  "name": "Verkstedet, Heklahamster",
+  "short_name": "Verkstedet",
+  "description": "Ordrene, fra ny til sendt.",
+  "lang": "nb",
+  "start_url": "/verksted/#idag",
+  "scope": "/verksted/",
+  "display": "standalone",
+  "background_color": "#173a2e",
+  "theme_color": "#173a2e",
+  "icons": [
+    { "src": "ikon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "ikon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "ikon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "ikon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

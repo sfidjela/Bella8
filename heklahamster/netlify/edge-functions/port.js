@@ -25,11 +25,12 @@ const DORER = {
 .dor-bilde img{height:88%;width:auto;max-width:86%;object-fit:contain;object-position:50% 100%}.dor h1{font-size:clamp(2.6rem,11vw,4.4rem)}
 @media(max-width:799px){.dor-bilde{height:46svh;min-height:270px}}@media(min-width:800px){.dor-bilde{--rad:150px;border-bottom:0;border-right:var(--strek)}.dor-bilde img{height:78%}}` }
 };
-const side = (feil, til = '/', skrev = '') => {
+const side = (url, feil, til = '/', skrev = '') => {
   const d = /^\/frekk(\/|$)/.test(til) ? DORER.frekk : DORER.varm;
   return `<!doctype html><html lang="nb"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${d.farge}">
 <title>${d.tittel} | Heklahamster.no</title>
+<meta property="og:title" content="${d.tittel}"><meta property="og:description" content="${d.tekst}"><meta property="og:image" content="${url.origin}${d.rot}assets/del.jpg">
 <link rel="icon" href="${d.rot}assets/ikon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${d.rot}assets/ikon-180.png">
 <link rel="stylesheet" href="${d.rot}css/skrifter.css"><link rel="stylesheet" href="${d.rot}css/style.css">
 <style>
@@ -97,7 +98,7 @@ export default async (request, context) => {
 
   if (!APENT.some((m) => m.test(url.pathname))) {
     const kode = Netlify.env.get('HH_KODE');
-    if (!kode) return html(side(false, url.pathname), 503);
+    if (!kode) return html(side(url, false, url.pathname), 503);
     const nokkel = await hash('heklahamster:' + kode);
     if (url.pathname === '/__kode') {
       if (request.method !== 'POST') return Response.redirect(url.origin + '/', 303);
@@ -106,13 +107,13 @@ export default async (request, context) => {
       let til = '/';
       try { const u = new URL(String(skjema.get('til') || '/'), url.origin); if (u.origin === url.origin && !u.pathname.startsWith('//')) til = u.pathname + u.search + u.hash; } catch { /* til forsiden */ }
       const skrev = String(skjema.get('kode') || '').trim();
-      if (skrev !== kode) return html(side(true, til, skrev), 401);
+      if (skrev !== kode) return html(side(url, true, til, skrev), 401);
       return new Response(null, { status: 303, headers: {
         location: til, 'cache-control': 'no-store',
         'set-cookie': `hh_kode=${nokkel}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`
       } });
     }
-    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(false, url.pathname + url.search), 401);
+    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(url, false, url.pathname + url.search), 401);
   }
   return erApi ? api(request, context, url) : context.next();
 };
