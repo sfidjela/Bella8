@@ -1,5 +1,5 @@
 // Vipps: klienten mot ePayment og sjekken av beskjedene de sender oss.
-// Skrevet etter typene i Vipps sin egen pakke (@vippsmobilepay/sdk 2.4.2). Reglene for hva som er betalt ligger i databasen (07_betaling.sql).
+// Skrevet etter typene i Vipps sin egen pakke (@vippsmobilepay/sdk 2.4.2). Reglene for hva som er betalt ligger i databasen (08_betaling.sql).
 
 export const NOKLER = ['VIPPS_CLIENT_ID', 'VIPPS_CLIENT_SECRET', 'VIPPS_SUBSCRIPTION_KEY', 'VIPPS_MSN'];
 const BASE = { test: 'https://apitest.vipps.no', drift: 'https://api.vipps.no' };

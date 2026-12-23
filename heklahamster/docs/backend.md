@@ -80,7 +80,7 @@ Stegene: `sjekk` (er ordene greie?) → `hekle` → `brodere` (bare med ord) →
 
 ## Legge ut
 
-**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 06 er inne hos Supabase. Endringer etterpå legges i en ny fil (`07_…sql`), aldri i de gamle. Etterpå:
+**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 07 er inne hos Supabase. Endringer etterpå legges i en ny fil, aldri i de gamle. Etterpå:
 
 ```sql
 -- kontrollsummen (SHA-256) av HH_DOR hos Netlify, og adressen lenkene i meldingene skal ha
@@ -98,12 +98,12 @@ insert into hh.invites (code_hash, name, role, expires_at) values ('<kontrollsum
 
 ## Betaling
 
-Alt er i `07_betaling.sql`, `supabase/functions/api/vipps.js` og avsnittet «Betaling» i `app.js`. Er betaling av, brukes ingenting av det.
+Alt er i `08_betaling.sql`, `supabase/functions/api/vipps.js` og avsnittet «Betaling» i `app.js`. Er betaling av, brukes ingenting av det.
 
 * `hh.payments` er ett forsøk per rad. `hh.payment_jobs` er utboksen med `trekk` og `slipp`; en utløser på `hh.orders` fyller den når noe sendes eller avbestilles.
 * Rutene er `POST bestilling` (svarer med `betal` når kunden skal til Vipps), `POST betaling/retur {kode}`, `POST betaling/ny {nokkel}`, `POST vipps` (beskjeder, med signatur) og `POST betaling/sjekk` (jobben, med samme nøkkel som `rydd`).
 * I Verkstedet går handlingene som begynner på `betaling`, til `hh.payment_admin`: `betaling`, `betaling_koble`, `betaling_paa`, `betaling_av` og `betaling_tilbake` er for eiere, `betaling_ordre` og `betaling_igjen` også for verksted.
-* `08_betalingsjobb.sql` kjøres bare hos Supabase. Jobben går hvert tiende minutt, og vekker serveren bare når noe venter. Er vi koblet til Vipps, melder den seg minst én gang i timen (`betaling_jobb` i `hh.settings`). Gjør den ikke det, sier «I dag» fra, og ekte betaling kan ikke slås på.
+* `09_betalingsjobb.sql` kjøres bare hos Supabase. Jobben går hvert tiende minutt, og vekker serveren bare når noe venter. Er vi koblet til Vipps, melder den seg minst én gang i timen (`betaling_jobb` i `hh.settings`). Gjør den ikke det, sier «I dag» fra, og ekte betaling kan ikke slås på.
 * `POST min` spør Vipps når kunden har et åpent forsøk. Svarer ikke Vipps, er `betaling.status` `uavklart`, og siden lover ingenting. De andre verdiene står i `hh.payment_buyer`.
 
 ```sh

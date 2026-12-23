@@ -235,7 +235,7 @@ create function hh.payments_waiting(p_miljo text, p_antall int default 20) retur
     and created_at < now() - interval '1 minute' order by checked_at nulls first, created_at limit p_antall) x
 $$;
 
--- Er det noe å gjøre? Det spør den faste jobben om før den vekker serveren (08_betalingsjobb.sql).
+-- Er det noe å gjøre? Det spør den faste jobben om før den vekker serveren (09_betalingsjobb.sql).
 -- Er vi koblet til Vipps, melder den seg minst én gang i timen, så vi vet at den går.
 create function hh.job_seen() returns timestamptz language sql stable as $$ select (hh.setting('betaling_jobb') #>> '{}')::timestamptz $$;
 create function hh.payment_work() returns boolean language sql stable as $$

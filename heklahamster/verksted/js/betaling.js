@@ -30,7 +30,7 @@
         steg.push(kjop('Kjøp en hamster med testappen, merk den som sendt, vent til pengene er trukket, og trykk «Betal tilbake» på bestillingen.'));
         steg.push([false, 'Slå på for alvor', '<p>Bytt til de ekte nøklene, koble til på nytt, og kom tilbake hit.</p>']);
       } else {
-        steg.push([ekte, 'Slå på', '<p>' + (ekte ? 'Kunden betaler når de bestiller.' : mangler.length ? 'Før dere kan slå på, mangler ' + esc(og(mangler)) + '.' + (venterJobb ? ' Har den ikke meldt seg etter et kvarter, ber dere den som drifter nettsiden kjøre <code>08_betalingsjobb.sql</code>.' : '') : 'Alt er på plass. Fra dere slår på, trekkes det ekte penger.') + '</p>' + (!ekte && !mangler.length ? knapp('paa', 'Slå på betaling', true) : '')]);
+        steg.push([ekte, 'Slå på', '<p>' + (ekte ? 'Kunden betaler når de bestiller.' : mangler.length ? 'Før dere kan slå på, mangler ' + esc(og(mangler)) + '.' + (venterJobb ? ' Har den ikke meldt seg etter et kvarter, ber dere den som drifter nettsiden kjøre <code>09_betalingsjobb.sql</code>.' : '') : 'Alt er på plass. Fra dere slår på, trekkes det ekte penger.') + '</p>' + (!ekte && !mangler.length ? knapp('paa', 'Slå på betaling', true) : '')]);
         steg.push(kjop('Kjøp én hamster selv så snart dere har slått på. Merk den som sendt, vent til pengene er trukket, og trykk «Betal tilbake» på bestillingen.'));
       }
       rot.innerHTML = '<div>' + tilbake + '<h1 tabindex="-1">Betaling</h1><p class="nt-om">' + kort() + '</p>' +
