@@ -711,7 +711,7 @@
       }
       if (res.betal) { tilVipps = true; $('fremdrift').hidden = true; $('flowNext').textContent = 'Åpner Vipps …'; location.assign(res.betal); return; }
       settSender(false);
-      lastOrder = res; huskKvittering(res);
+      lastOrder = res; HH.store.saveReceipt(res);
       renderDone();
       go(4, { keepFocus: true });
       HH.store.clearDraft();
@@ -757,7 +757,7 @@
       if (status === 'betalt') {
         venter = false; HH.store.forgetReturn();
         if (HH.store.pendingOrder() === svar.order.orderToken) HH.store.clearDraft();      // kladden kan være en annen hamster
-        lastOrder = svar; huskKvittering(svar); renderDone();
+        lastOrder = svar; HH.store.saveReceipt(svar); renderDone();
         if (!flowOpen) openFlow(4); else { $('flowBody').scrollTop = 0; renderBar(); }
         var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
       } else if (!venter) { /* kunden har lukket. Kvitteringen kommer på e-post. */
@@ -788,15 +788,12 @@
     sender = tilVipps = false; settSender(false); renderBar();
     if (!nokkel) return;
     HH.store.getOrder(nokkel).then(function (o) {
-      if (o && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') { HH.store.clearDraft(); location.replace(HH.store.orderUrl(nokkel)); }
+      if (o && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') { location.replace(HH.store.orderUrl(nokkel)); return; }
+      if (flowOpen && state.step === 3) showErr(null, 'barErr', o && o.betaling && o.betaling.status === 'uavklart' ? 'Vi har ikke fått svar fra Vipps ennå. Godkjente du betalingen, er alt i orden, og kvitteringen kommer på e-post.'
+        : 'Du har ikke betalt ennå, og ingen penger er trukket. Du kan endre på alt før du betaler.');
     }, function () {});
-    if (flowOpen && state.step === 3) showErr(null, 'barErr', 'Du har ikke betalt ennå, og ingen penger er trukket. Du kan endre på alt før du betaler.');
   }
   window.addEventListener('pageshow', function (e) { if (e.persisted && tilVipps) tilbakeUbetalt(); });
-
-  /* Laster telefonen siden på nytt mens kvitteringen er oppe, skal den fortsatt være der. Den glemmes når fanen lukkes. */
-  function huskKvittering(k) { try { if (k) sessionStorage.setItem('hh_kvittering', JSON.stringify(k)); else sessionStorage.removeItem('hh_kvittering'); } catch (e) { /* privat modus */ } }
-  function hentKvittering() { try { return JSON.parse(sessionStorage.getItem('hh_kvittering')); } catch (e) { return null; } }
 
   function drawQr(canvas, text) {
     var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
@@ -882,7 +879,7 @@
   }
 
   function resetAfterOrder() {
-    lastOrder = null; huskKvittering(null);
+    lastOrder = null; HH.store.saveReceipt(null);
     state = blank();
     media = { lyd: null, video: null };
     ['lyd', 'video'].forEach(renderMedia);
@@ -944,7 +941,7 @@
   visStengt();
   HH.applyTexts();
   var returKode = HH.store.returnCode();
-  lastOrder = returKode ? null : hentKvittering();
+  lastOrder = returKode ? null : HH.store.loadReceipt();
   if (returKode) sjekkBetaling(returKode);
   else if (lastOrder) { renderDone(); openFlow(4); }
   else if (HH.store.pendingOrder() && state.product && (location.hash === '#fortsett' || (history.state && history.state.hhStep === 3))) mediaLastet.then(function () { fortsett(); tilbakeUbetalt(); });

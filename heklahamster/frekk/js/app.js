@@ -752,9 +752,9 @@
     var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
     HH.store.followPayment(code, function (status, res) {
       if (status === 'betalt') {
-        waiting = false;
+        waiting = false; HH.store.forgetReturn();
         if (HH.store.pendingOrder() === res.order.orderToken) HH.store.clearDraft();      // kladden kan være en annen hamster
-        lastOrder = res; renderDone();
+        lastOrder = res; HH.store.saveReceipt(res); renderDone();
         if (!flowOpen) openFlow(4); else { $('flowBody').scrollTop = 0; renderBar(); }
         var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
       } else if (!waiting) { /* kunden har lukket. Kvitteringen kommer på e-post. */
@@ -783,9 +783,10 @@
     busy = leaving = false; progress(null); sending(false); renderBar();
     if (!token) return;
     HH.store.getOrder(token).then(function (o) {
-      if (o && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') { HH.store.clearDraft(); location.replace(HH.store.orderUrl(token)); }
+      if (o && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') { location.replace(HH.store.orderUrl(token)); return; }
+      if (flowOpen && state.step === 3) say(o && o.betaling && o.betaling.status === 'uavklart' ? 'Vi har ikke fått svar fra Vipps ennå. Godkjente du betalingen, er alt i orden, og kvitteringen kommer på e-post.'
+        : 'Du har ikke betalt ennå, og ingen penger er trukket. Du kan endre på alt før du betaler.');
     }, function () {});
-    if (flowOpen && state.step === 3) say('Du har ikke betalt ennå, og ingen penger er trukket. Du kan endre på alt før du betaler.');
   }
   window.addEventListener('pageshow', function (e) { if (e.persisted && leaving) backUnpaid(); });
 
@@ -859,7 +860,7 @@
   }
 
   function resetAfterOrder() {
-    lastOrder = null; HH.store.forgetReturn();
+    lastOrder = null; HH.store.saveReceipt(null);
     state = blank();
     media = { lyd: null, video: null };
     ['lyd', 'video'].forEach(renderMedia);
@@ -887,6 +888,8 @@
   HH.cutsReady(cfg.products).then(function (nye) { if (nye) drawFront(); });
   updateResume();
   var code = HH.store.returnCode();
+  lastOrder = code ? null : HH.store.loadReceipt();      // bare kvitteringer fra Vipps huskes
   if (code) checkPayment(code);
+  else if (lastOrder) { renderDone(); openFlow(4); }
   else if (HH.store.pendingOrder() && state.product && (location.hash === '#fortsett' || (history.state && (history.state.hhSteps || []).indexOf(3) >= 0))) mediaReady.then(function () { steps = []; openFlow(3); backUnpaid(); });
 })();

@@ -68,6 +68,9 @@ create function hh.order_money() returns trigger language plpgsql as $$
 declare b hh.payments;
 begin
   if new.shipped_at is not distinct from old.shipped_at and new.cancelled_at is not distinct from old.cancelled_at then return new; end if;
+  -- Den som aldri ble betalt, er bare et utkast. Blir den godkjent i Vipps likevel, slippes pengene, så den må ikke våkne igjen.
+  if new.payment = 'venter' and old.cancelled_at is not null and new.cancelled_at is null then
+    perform hh.fail('rekkefolge', 'Den ble aldri betalt, så den kan ikke tas opp igjen. Be kunden bestille på nytt.'); end if;
   if new.payment not in ('betalt', 'refundert') then return new; end if;
   select * into b from hh.payments where ref = new.payment_ref and order_id = new.id;
   if not found then return new; end if;
@@ -101,6 +104,14 @@ begin
     tatt as (update hh.payment_jobs j set taken_at = now(), tries = tries + 1 from neste where j.id = neste.id returning j.id, j.kind, j.payment_id)
   select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'type', t.kind, 'ref', b.ref, 'ore', b.amount)), '[]') into r from tatt t join hh.payments b on b.id = t.payment_id;
   return r;
+end $$;
+-- Spørres rett før pengene trekkes: er den fortsatt sendt? «Sendt» kan være angret, og bestillingen avbestilt, etter at jobben ble tatt.
+create function hh.job_ok(p_id uuid) returns boolean language plpgsql as $$
+begin
+  if exists (select 1 from hh.payment_jobs j join hh.payments b on b.id = j.payment_id join hh.orders o on o.id = b.order_id
+      where j.id = p_id and j.done_at is null and o.shipped_at is not null and o.cancelled_at is null and o.payment = 'betalt') then return true; end if;
+  delete from hh.payment_jobs where id = p_id and done_at is null;
+  return false;
 end $$;
 create function hh.job_done(p_id uuid, p_feil text) returns void language plpgsql as $$
 declare j hh.payment_jobs; b hh.payments;
@@ -157,7 +168,8 @@ begin
     if b.authorized - b.cancelled - b.refunded <= 0 then      -- alt er gitt tilbake
       if o.payment_ref = b.ref and o.payment = 'betalt' then update hh.orders set payment = 'refundert' where id = o.id returning * into o; end if;
     elsif o.payment_ref is not distinct from b.ref then null;       -- vet det fra før
-    elsif o.payment = 'venter' and o.cancelled_at is null and p ->> 'valuta' = 'NOK' and b.amount = o.price_total * 100 and b.authorized - b.cancelled >= b.amount and b.is_test = o.is_test then
+    elsif o.payment = 'venter' and o.cancelled_at is null and p ->> 'valuta' = 'NOK' and b.amount = o.price_total * 100 and b.authorized - b.cancelled >= b.amount and b.is_test = o.is_test
+        and not exists (select 1 from hh.payment_jobs where payment_id = b.id and kind = 'slipp') then
       update hh.orders set payment = 'betalt', paid_at = now(), payment_ref = b.ref,
         due_date = case when address is not null then hh.add_workdays(hh.today(), ship_days) end where id = o.id returning * into o;      -- fristen regnes fra betalingen
       perform hh.log(o.id, null, 'betalt', 'Betalt med Vipps. ' || o.price_total || ' kr er reservert til pakken sendes');
@@ -170,7 +182,7 @@ begin
       end if;
     end if;
   end if;
-  return case when o.payment in ('betalt', 'refundert') then 'betalt' when o.cancelled_at is not null then 'avbrutt'
+  return case when o.cancelled_at is not null or o.payment = 'refundert' then 'avbrutt' when o.payment = 'betalt' then 'betalt'
     when b.state in ('NY', 'CREATED') then 'venter' else 'avbrutt' end;
 end $$;
 
@@ -181,9 +193,9 @@ begin
   select * into o from hh.orders where buyer_token = p_nokkel;
   if not found then perform hh.fail('lenke', 'Vi fant ikke bestillingen.'); end if;
   if o.payment in ('betalt', 'refundert') then return jsonb_build_object('betalt', true); end if;
-  if o.payment <> 'venter' or o.cancelled_at is not null then perform hh.fail('for_sent', 'Denne bestillingen gjelder ikke lenger. Ingen penger er trukket. Du kan bestille på nytt.'); end if;
+  if o.payment <> 'venter' or o.cancelled_at is not null then perform hh.fail('for_sent', 'Denne bestillingen gjelder ikke lenger, og du blir ikke trukket for den. Du kan bestille på nytt.'); end if;
   perform hh.pay_check(p_miljo);
-  if o.is_test <> (p_miljo = 'test') then perform hh.fail('for_sent', 'Denne bestillingen gjelder ikke lenger. Ingen penger er trukket. Du kan bestille på nytt.'); end if;
+  if o.is_test <> (p_miljo = 'test') then perform hh.fail('for_sent', 'Denne bestillingen gjelder ikke lenger, og du blir ikke trukket for den. Du kan bestille på nytt.'); end if;
   return jsonb_build_object('betalt', false, 'apne', coalesce((select jsonb_agg(jsonb_build_object('ref', ref, 'url', redirect_url, 'fersk', created_at > now() - interval '7 minutes') order by created_at desc)
     from hh.payments where order_id = o.id and state = 'CREATED'), '[]'));
 end $$;
@@ -208,9 +220,11 @@ create function hh.payment_unknown(p_ref text) returns void language sql as $$
 $$;
 
 -- Kunden er tilbake fra Vipps. Koden står i adressen og byttes i det kunden skal se.
+-- slutt: den var betalt, men er avbestilt eller betalt tilbake. Da gjelder ikke kvitteringen lenger.
 create function hh.payment_return(p_kode text) returns jsonb language sql stable as $$
-  select jsonb_build_object('ref', b.ref, 'nokkel', o.buyer_token, 'side', o.brand, 'betalt', o.payment in ('betalt', 'refundert'),
-    'kvittering', case when o.payment in ('betalt', 'refundert') then hh.receipt(o) || jsonb_build_object('epost', o.buyer_email) end)
+  select jsonb_build_object('ref', b.ref, 'nokkel', o.buyer_token, 'side', o.brand, 'betalt', o.payment = 'betalt' and o.cancelled_at is null,
+    'slutt', o.payment = 'refundert' or (o.payment = 'betalt' and o.cancelled_at is not null),
+    'kvittering', case when o.payment = 'betalt' and o.cancelled_at is null then hh.receipt(o) || jsonb_build_object('epost', o.buyer_email) end)
   from hh.payments b join hh.orders o on o.id = b.order_id
   where p_kode ~ '^[0-9a-f]{32}$' and b.return_hash = hh.sha(p_kode) and b.created_at > now() - interval '2 hours'
 $$;
@@ -222,8 +236,11 @@ create function hh.payments_waiting(p_miljo text, p_antall int default 20) retur
 $$;
 
 -- Er det noe å gjøre? Det spør den faste jobben om før den vekker serveren (08_betalingsjobb.sql).
+-- Er vi koblet til Vipps, melder den seg minst én gang i timen, så vi vet at den går.
+create function hh.job_seen() returns timestamptz language sql stable as $$ select (hh.setting('betaling_jobb') #>> '{}')::timestamptz $$;
 create function hh.payment_work() returns boolean language sql stable as $$
-  select exists (select 1 from hh.payments where state in ('NY', 'CREATED') and created_at < now() - interval '1 minute')
+  select (exists (select 1 from hh.payment_hook) and coalesce(hh.job_seen(), '-infinity') < now() - interval '1 hour')
+    or exists (select 1 from hh.payments where state in ('NY', 'CREATED') and created_at < now() - interval '1 minute')
     or exists (select 1 from hh.payment_jobs where done_at is null and next_at <= now())
 $$;
 
@@ -321,15 +338,13 @@ begin
   if ref is null then perform hh.fail('ugyldig', 'Bestillingen mangler noe. Last siden på nytt og prøv igjen.'); end if;
   perform pg_advisory_xact_lock(hashtextextended(ref::text, 0));
   select s1.aktiv, not s1.aktiv or s1.prove into aktiv, v_prove from hh.pay_setting() s1;
-  if aktiv then
-    perform hh.pay_check(p ->> 'betalingsmiljo');
-    v_hash := hh.sha(((p - 'klientRef' - 'betalingsmiljo') || jsonb_build_object('_prove', v_prove))::text);
-  end if;
+  if aktiv then perform hh.pay_check(p ->> 'betalingsmiljo'); end if;
+  v_hash := hh.sha((p - 'klientRef' - 'betalingsmiljo')::text);      -- regnes ut også når betaling er av: den forrige kan være betalt før det
   select * into o from hh.orders where client_ref = ref for update;
   if found then
-    if o.payment <> 'venter' and (o.content_hash is null or o.content_hash is not distinct from v_hash) then return hh.receipt(o); end if;
+    if o.payment <> 'venter' and (o.content_hash is null or o.content_hash = v_hash) then return hh.receipt(o); end if;
     if o.payment <> 'venter' then perform hh.fail('alt_betalt', 'Den forrige bestillingen din er betalt, og kvitteringen er sendt på e-post. Er dette en ny hamster, trykker du en gang til.'); end if;
-    if aktiv and o.cancelled_at is null and o.content_hash = v_hash then return hh.receipt(o) || '{"ubetalt": true}'; end if;
+    if aktiv and o.cancelled_at is null and o.content_hash = v_hash and o.is_test = v_prove then return hh.receipt(o) || '{"ubetalt": true}'; end if;
     perform hh.draft_drop(o.id);      -- ubetalt og endret: bare et utkast. Den nye tar plassen.
   end if;
 
@@ -377,7 +392,7 @@ begin
       v_epost, hh.new_token(), v_navn, case when v_spor then v_mobil end,
       case when not v_spor then v_adr end, case when not v_spor then v_zip end, case when not v_spor then v_city end,
       case when v_spor then hh.new_token() end, case when not v_spor then now() end,
-      dager, case when not v_spor then hh.add_workdays(hh.today(), dager) end, v_hash)
+      dager, case when not v_spor then hh.add_workdays(hh.today(), dager) end, case when aktiv then v_hash end)
     returning * into o;
   insert into hh.greetings (order_id, token, kind, body, media_path, media_type, reveal_sender, sender_name)
     values (o.id, hh.new_token(), v_type, case when v_type = 'tekst' then v_tekst else '' end, u.path, v_mime, v_vis, case when v_vis then v_avs else '' end);
@@ -391,11 +406,140 @@ begin
   return hh.receipt(o) || case when aktiv then '{"ubetalt": true}'::jsonb else '{}' end;
 end $$;
 
--- Det med penger som har stoppet og må ses på.
+-- «Pakket» og «Sendt» stopper når pengene er gitt tilbake, eller er på vei tilbake.
+create or replace function hh.a_steg(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
+declare v_id text; o hh.orders; s text := p ->> 'steg'; angre boolean := coalesce((p ->> 'angre')::boolean, false); t timestamptz; ut jsonb := '[]'; navn text; v_spor text;
+begin
+  if s is null or s not in ('sjekk', 'hekle', 'brodere', 'pakke', 'sende') then perform hh.fail('ugyldig', 'Ukjent steg.'); end if;
+  if p_rolle = 'hekler' and s not in ('hekle', 'brodere') then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
+  navn := (jsonb_build_object('sjekk', 'Ordene er sjekket', 'hekle', 'Ferdig heklet', 'brodere', 'Ferdig brodert', 'pakke', 'Pakket', 'sende', 'Sendt')) ->> s;
+  t := case when angre then null else now() end;
+  for v_id in select jsonb_array_elements_text(p -> 'ids') loop
+    select * into o from hh.orders where id::text = v_id for update;
+    if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+    if o.cancelled_at is not null then perform hh.fail('avbestilt', o.no || ' er avbestilt.'); end if;
+    if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
+    if not angre and s in ('pakke', 'sende') and (o.payment = 'refundert' or exists (select 1 from hh.payment_jobs j join hh.payments b on b.id = j.payment_id where b.ref = o.payment_ref and j.kind = 'slipp' and j.done_at is null)) then
+      perform hh.fail('refundert', o.no || ' er betalt tilbake til kunden og skal ikke sendes. Avbestill den, så er den borte herfra.'); end if;
+    if o.shipped_at is not null and s <> 'sende' then perform hh.fail('sendt', o.no || ' er allerede sendt.'); end if;
+    if not angre and s in ('pakke', 'sende') and o.hold is not null then perform hh.fail('vent', o.no || ' står på vent: ' || o.hold); end if;
+    if not angre and s = 'pakke' and (o.made_at is null or (o.embroidery <> '' and o.stitched_at is null)) then
+      perform hh.fail('rekkefolge', o.no || ' er ikke ferdig ' || case when o.made_at is null then 'heklet' else 'brodert' end || ' ennå.'); end if;
+    if not angre and s = 'sende' then
+      if o.address is null then perform hh.fail('mangler_adresse', o.no || ' mangler adresse.'); end if;
+      if o.packed_at is null then perform hh.fail('rekkefolge', o.no || ' er ikke pakket ennå.'); end if;
+      if (select reported_at is not null and hidden_at is null from hh.greetings where order_id = o.id) then perform hh.fail('meldt', o.no || ' har en hilsen som er meldt. Se på den først.'); end if;
+    end if;
+    v_spor := nullif(upper(regexp_replace(coalesce(p ->> 'sporing', ''), '[^A-Za-z0-9]', '', 'g')), '');
+    update hh.orders set
+      checked_at = case when s = 'sjekk' then t else checked_at end,
+      made_at = case when s = 'hekle' then t else made_at end,
+      stitched_at = case when s = 'brodere' then t else stitched_at end,
+      packed_at = case when s = 'pakke' then t else packed_at end,
+      shipped_at = case when s = 'sende' then t else shipped_at end,
+      tracking = case when s = 'sende' and not angre then coalesce(v_spor, tracking) else tracking end
+      where id = o.id returning * into o;
+    perform hh.log(o.id, p_staff, 'steg', case when angre then 'Angret: ' || lower(navn) else navn || case when s = 'sende' and o.tracking is not null then ' (' || o.tracking || ')' else '' end end);
+    if s = 'sende' then
+      if angre then delete from hh.messages where order_id = o.id and kind = 'sendt' and status = 'klar';
+      elsif not exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt') then perform hh.queue_message(o, 'sendt'); end if;
+    end if;
+    ut := ut || jsonb_build_array(hh.order_brief(o, p_rolle = 'hekler'));
+  end loop;
+  return jsonb_build_object('ordrer', ut);
+end $$;
+
+-- Kroner som er betalt tilbake, er ikke omsetning.
+create or replace function hh.a_tall(p jsonb) returns jsonb language sql stable as $$
+  with inn as (select coalesce((p ->> 'prove')::boolean, false) prove, date_trunc('week', now() at time zone 'Europe/Oslo') uke),
+    o as (select x.*, (x.created_at at time zone 'Europe/Oslo') lokal from hh.orders x, inn where x.is_test = inn.prove and x.payment <> 'venter'),
+    ok as (select * from o where cancelled_at is null)
+  select jsonb_build_object(
+    'bestillinger', (select count(*) from ok), 'sum', (select coalesce(sum(price_total) filter (where payment <> 'refundert'), 0) from ok), 'avbestilt', (select count(*) from o where cancelled_at is not null),
+    'sendt', (select count(*) from ok where shipped_at is not null),
+    'snittDager', (select round(avg(extract(epoch from shipped_at - coalesce(address_at, created_at)) / 86400)::numeric, 1) from ok where shipped_at is not null),
+    'forSent', (select count(*) from ok where shipped_at is not null and (shipped_at at time zone 'Europe/Oslo')::date > due_date),
+    'medOrd', (select count(*) from ok where embroidery <> ''),
+    'sider', (select jsonb_build_object('varm', count(*) filter (where brand = 'varm'), 'frekk', count(*) filter (where brand = 'frekk')) from ok),
+    'hilsener', (select jsonb_build_object('tekst', count(*) filter (where g.kind = 'tekst'), 'lyd', count(*) filter (where g.kind = 'lyd'), 'video', count(*) filter (where g.kind = 'video'), 'apnet', count(*) filter (where g.opened_at is not null)) from ok join hh.greetings g on g.order_id = ok.id),
+    'hamstere', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'navn', h.name, 'antall', q.n) order by q.n desc) from (select hamster_id, count(*) n from ok group by 1) q join hh.hamsters h on h.id = q.hamster_id), '[]'),
+    'uker', (select jsonb_agg(jsonb_build_object('uke', extract(week from u)::int, 'fra', u::date, 'bestillinger', (select count(*) from ok where date_trunc('week', lokal) = u), 'sum', (select coalesce(sum(price_total) filter (where payment <> 'refundert'), 0) from ok where date_trunc('week', lokal) = u)) order by u)
+      from inn, generate_series(inn.uke - interval '11 weeks', inn.uke, interval '1 week') u),
+    'harEkte', exists (select 1 from hh.orders where not is_test))
+$$;
+
+-- Det kjøperen får vite om pengene sine. Serveren gjør «ubetalt» om til «uavklart» når Vipps ikke svarer på et åpent forsøk.
+create function hh.payment_buyer(o hh.orders) returns jsonb language sql stable as $$
+  select jsonb_build_object('status', case
+      when o.payment = 'venter' and o.cancelled_at is null then 'ubetalt'
+      when o.payment = 'venter' then coalesce((select case when sum(authorized - cancelled - refunded) > 0 then 'slippes' else 'sluppet' end from hh.payments where order_id = o.id having sum(authorized) > 0), 'aldri')
+      when o.payment = 'refundert' then case when b.refunded > 0 then 'tilbake' else 'sluppet' end
+      when o.cancelled_at is not null or exists (select 1 from hh.payment_jobs j where j.payment_id = b.id and j.kind = 'slipp' and j.done_at is null) then case when b.captured > 0 then 'paa_vei' else 'slippes' end
+      when b.captured > 0 then 'trukket' else 'reservert' end,
+    'dato', (coalesce(b.returned_at, b.captured_at) at time zone 'Europe/Oslo')::date)
+  from (select 1) en left join hh.payments b on b.ref = o.payment_ref
+$$;
+create or replace function hh.buyer_view(p_token text) returns jsonb language plpgsql stable as $$
+declare o hh.orders; h hh.hamsters; m hh.made; st text; laast boolean; egen boolean;
+begin
+  select * into o from hh.orders where buyer_token = p_token;
+  if not found then return null; end if;
+  select * into h from hh.hamsters where id = o.hamster_id;
+  select * into m from hh.made where order_id = o.id;
+  st := hh.stage(o);
+  laast := o.cancelled_at is not null or o.shipped_at is not null or o.packed_at is not null;
+  egen := o.address_token is null;      -- kjøperen skrev adressen selv da den ble bestilt
+  return jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
+    'steg', st, 'gjort', jsonb_build_object('sjekk', o.checked_at, 'hekle', o.made_at, 'brodere', o.stitched_at, 'pakke', o.packed_at, 'sende', o.shipped_at),
+    'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'dittBilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
+    'brodering', o.embroidery, 'mottaker', o.recipient_name,
+    'adresse', case when egen then o.address end, 'postnr', case when egen then o.zip end, 'sted', case when egen then o.city end, 'venterAdresse', o.address is null,
+    'adresseNokkel', case when o.address is null then o.address_token end,
+    'frist', o.due_date, 'sum', o.price_total, 'sporing', o.tracking,
+    'kanEndreOrd', not laast and o.embroidery <> '' and o.stitched_at is null,
+    'kanEndreAdresse', not laast,
+    'kanAvbestille', not laast and o.stitched_at is null)
+    || case when o.payment = 'test' then '{}' else jsonb_build_object('betaling', hh.payment_buyer(o)) end;
+end $$;
+create function hh.payment_refs(p_nokkel text) returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(b.ref), '[]') from hh.payments b join hh.orders o on o.id = b.order_id where o.buyer_token = p_nokkel and o.payment = 'venter' and b.state = 'CREATED'
+$$;
+
+-- {{betaling}} i kvitteringen. Tom når det ikke er betalt noe, så prøvebestillingene får samme e-post som før.
+create or replace function hh.fill(p_text text, o hh.orders) returns text language plpgsql stable as $$
+declare t text := p_text; h text := (select name from hh.hamsters where id = o.hamster_id);
+  -- Det kunden har skrevet skal aldri kunne bli til et felt.
+  navn text := replace(o.recipient_name, '{{', ''); ord text := replace(o.embroidery, '{{', '');
+  spor text := case when o.tracking is not null then 'Følg pakken her: https://sporing.posten.no/sporing/' || o.tracking else '' end;
+begin
+  t := replace(t, '{{mottaker}}', navn);
+  t := replace(t, '{{fornavn}}', split_part(navn, ' ', 1));
+  t := replace(t, '{{ordre}}', o.no);
+  t := replace(t, '{{hamster}}', h);
+  t := replace(t, '{{ord}}', case when ord <> '' then 'På magen står det «' || ord || '».' else 'Magen er uten ord.' end);
+  t := replace(t, '{{sum}}', o.price_total || ' kr');
+  t := replace(t, '{{betaling}}', case when o.payment <> 'betalt' then '' when exists (select 1 from hh.payments where ref = o.payment_ref and captured > 0) then 'Betalt med Vipps.' else 'Beløpet er reservert i Vipps, og trekkes når hamsteren er sendt.' end);
+  t := replace(t, '{{sendes}}', case when o.due_date is not null then 'Den sendes senest ' || hh.norsk_dato(o.due_date) || '.'
+    else 'Vi spør ' || split_part(navn, ' ', 1) || ' om adressen. Pakken sendes innen ' || o.ship_days || ' virkedager etter at vi har fått den.' end);
+  t := replace(t, '{{sporing}}', spor);
+  if position('{{adresselenke}}' in t) > 0 then t := replace(t, '{{adresselenke}}', hh.page_url(o.brand, 'adresse', coalesce(o.address_token, ''))); end if;
+  if position('{{bestillingslenke}}' in t) > 0 then t := replace(t, '{{bestillingslenke}}', hh.page_url(o.brand, 'bestilling', o.buyer_token)); end if;
+  return btrim(regexp_replace(t, E'\n{3,}', E'\n\n', 'g'));
+end $$;
+update hh.templates set body = replace(body, 'Pris: {{sum}}, alt inkludert.', E'Pris: {{sum}}, alt inkludert.\n{{betaling}}'), orig_body = replace(orig_body, 'Pris: {{sum}}, alt inkludert.', E'Pris: {{sum}}, alt inkludert.\n{{betaling}}')
+  where kind = 'bekreftelse';
+
+-- En jobb som skulle vært gjort for over en time siden. Den faste jobben går hvert tiende minutt, så da er det noe galt med den eller med nøklene.
+create function hh.job_late(j hh.payment_jobs) returns boolean language sql stable as $$
+  select j.done_at is null and j.next_at < now() - interval '1 hour' and (j.taken_at is null or j.taken_at < now() - interval '1 hour')
+$$;
+-- Det med penger som har stoppet og må ses på. stille: ingen har engang prøvd.
 create function hh.payment_stop() returns jsonb language sql stable as $$
   select coalesce(jsonb_agg(x.r order by x.nr), '[]') from (
-    select o.no nr, jsonb_build_object('id', o.id, 'nr', o.no, 'type', j.kind, 'feil', j.error) r
-      from hh.payment_jobs j join hh.payments b on b.id = j.payment_id join hh.orders o on o.id = b.order_id where j.done_at is null and j.error is not null
+    select o.no nr, jsonb_build_object('id', o.id, 'nr', o.no, 'type', j.kind, 'feil', j.error, 'stille', hh.job_late(j)) r
+      from hh.payment_jobs j join hh.payments b on b.id = j.payment_id join hh.orders o on o.id = b.order_id where j.done_at is null and (j.error is not null or hh.job_late(j))
+    union all select '', jsonb_build_object('id', null, 'nr', '', 'type', 'jobb', 'feil', null) from hh.payment_hook k, hh.pay_setting() s
+      where s.aktiv and greatest(hh.job_seen(), k.created_at) < now() - interval '2 hours'
     union all select o.no, jsonb_build_object('id', o.id, 'nr', o.no, 'type', 'borte', 'feil', null)
       from hh.orders o where o.payment = 'refundert' and o.cancelled_at is null and o.shipped_at is null
     union all select o.no, jsonb_build_object('id', o.id, 'nr', o.no, 'type', 'gammel', 'feil', null)
@@ -441,6 +585,7 @@ begin
   if p_miljo = 'drift' then
     m := m || hh.company_missing();
     if not coalesce((p_server ->> 'epost')::boolean, false) then m := m || 'e-post som går av seg selv'::text; end if;
+    if k.one and coalesce(hh.job_seen(), '-infinity') < now() - interval '2 hours' then m := m || 'at den faste jobben har meldt seg'::text; end if;
   end if;
   return to_jsonb(m);
 end $$;
@@ -452,8 +597,9 @@ begin
   return jsonb_build_object('aktiv', s.aktiv, 'prove', s.prove, 'miljo', m, 'nokler', p_server -> 'nokler', 'miljoGyldig', p_server -> 'miljoGyldig', 'klar', p_server -> 'klar', 'epost', p_server -> 'epost',
     'passer', not s.aktiv or (coalesce((p_server ->> 'klar')::boolean, false) and s.prove = (m = 'test')),
     'koblet', case when k.miljo = m and k.msn_hash = hh.sha(p_server ->> 'msn') then k.created_at end,
-    'provekjop', (select jsonb_build_object('nr', o.no, 'betalt', o.paid_at, 'trukket', b.captured_at, 'tilbake', b.returned_at) from hh.payments b join hh.orders o on o.payment_ref = b.ref
-      where b.is_test = (m = 'test') order by o.paid_at desc limit 1),
+    'jobb', hh.job_seen(),
+    -- gjort når én betaling i samme miljø er både trukket og betalt tilbake. Hvilken bestilling det var, er ikke eierens oppskrift.
+    'provekjop', (select min(b.returned_at) from hh.payments b where b.is_test = (m = 'test') and b.captured > 0 and b.refunded >= b.captured),
     'mangler', mangler, 'firmaMangler', to_jsonb(hh.company_missing()), 'stopp', hh.payment_stop());
 end $$;
 
@@ -465,7 +611,7 @@ begin
   select * into b from hh.payments where ref = o.payment_ref;
   return jsonb_build_object('id', o.id, 'betaling', o.payment, 'prove', o.is_test, 'sum', o.price_total, 'ref', o.payment_ref, 'psp', b.psp_ref,
     'reservert', b.authorized_at, 'dager', floor(extract(epoch from now() - b.authorized_at) / 86400)::int, 'trukket', b.captured_at, 'tilbake', b.returned_at, 'bleTrukket', b.captured > 0,
-    'jobber', coalesce((select jsonb_agg(jsonb_build_object('type', j.kind, 'feil', j.error, 'neste', j.next_at, 'ekstra', x.ref is distinct from o.payment_ref) order by j.created_at)
+    'jobber', coalesce((select jsonb_agg(jsonb_build_object('type', j.kind, 'feil', j.error, 'stille', hh.job_late(j), 'neste', j.next_at, 'ekstra', x.ref is distinct from o.payment_ref) order by j.created_at)
       from hh.payment_jobs j join hh.payments x on x.id = j.payment_id where x.order_id = o.id and j.done_at is null), '[]'),
     'kanTilbake', o.payment = 'betalt' and o.shipped_at is not null and not exists (select 1 from hh.payment_jobs j where j.payment_id = b.id and j.kind = 'slipp' and j.done_at is null));
 end $$;
@@ -488,6 +634,7 @@ begin
       mangler := hh.payment_missing(m, p_server);
       if jsonb_array_length(mangler) > 0 then perform hh.fail('mangler', 'Dette mangler før betaling kan slås på: ' || (select string_agg(x, ', ') from jsonb_array_elements_text(mangler) x) || '.'); end if;
       if m = 'drift' and coalesce(p ->> 'bekreft', '') <> 'ekte penger' then perform hh.fail('bekreft', 'Bekreft at det skal trekkes ekte penger fra nå av.'); end if;
+      if m = 'drift' and not coalesce((p ->> 'vilkar')::boolean, false) then perform hh.fail('bekreft', 'Vilkårene og personvernsiden må være ferdige først.', 'vilkar'); end if;
       if m = 'drift' then      -- det som står igjen fra prøvingen, kan ikke gjøres ferdig med driftsnøklene
         delete from hh.payment_jobs j using hh.payments x where x.id = j.payment_id and x.is_test and j.done_at is null;
         update hh.payments set state = 'EXPIRED' where is_test and state in ('NY', 'CREATED');
@@ -511,7 +658,7 @@ begin
       perform hh.log(o.id, u, 'betaling', 'Ba om at pengene betales tilbake');
       return hh.payment_order(o.id::text);
     when 'betaling_igjen' then
-      update hh.payment_jobs j set next_at = now() from hh.payments x where x.id = j.payment_id and x.order_id::text = p ->> 'id' and j.done_at is null and (j.taken_at is null or j.taken_at < now() - interval '2 minutes');
+      update hh.payment_jobs j set next_at = least(next_at, now()) from hh.payments x where x.id = j.payment_id and x.order_id::text = p ->> 'id' and j.done_at is null and (j.taken_at is null or j.taken_at < now() - interval '2 minutes');
       return hh.payment_order(p ->> 'id');
     else perform hh.fail('ugyldig', 'Ukjent handling.');
   end case;

@@ -78,6 +78,25 @@ HH.dateText = function (iso) {
   var d = iso && new Date(String(iso).slice(0, 10) + 'T12:00:00');
   return d && !isNaN(d) ? d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
 };
+/* Det kjøperen får vite om pengene sine. Likt på begge nettsidene. Tom når det ikke er noe å si. */
+HH.paymentText = function (o) {
+  var b = o.betaling || {}, kr = Number(o.sum) + ' kr', dag = b.dato ? ' ' + HH.dateText(b.dato) : '';
+  var t = {
+    reservert: kr + ' er reservert i Vipps, og trekkes når hamsteren er sendt.',
+    trukket: 'Betalt med Vipps. ' + kr + ' ble trukket' + dag + '.',
+    slippes: kr + ' var bare reservert i Vipps. Reservasjonen slippes av seg selv, og du blir ikke trukket.',
+    sluppet: 'Reservasjonen i Vipps er sluppet. Du er ikke trukket for noe.',
+    paa_vei: 'Du får ' + kr + ' tilbake i Vipps.',
+    tilbake: kr + ' er betalt tilbake i Vipps' + dag + '.',
+    aldri: 'Den ble ikke betalt i tide, og ingen penger er trukket. Du kan bestille på nytt.'
+  }[b.status];
+  return t ? (o.prove && b.status !== 'aldri' ? 'I testmiljøet: ' : '') + t : '';
+};
+/* Hva som skjer med pengene hvis kjøperen avbestiller nå. */
+HH.cancelText = function (o) {
+  var s = (o.betaling || {}).status;
+  return s === 'reservert' ? ' Pengene er bare reservert, og slippes av seg selv.' : s === 'trukket' ? ' Du får pengene tilbake i Vipps.' : '';
+};
 /* Hamsteren til en hilsen eller bestilling, også når den er tatt ut av butikken etterpå. */
 HH.productOf = function (id, name, image) {
   var p = HH.known[id];

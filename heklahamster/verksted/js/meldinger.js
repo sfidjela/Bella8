@@ -125,7 +125,7 @@
   // Mottakeren skal ikke få vite hva som kommer, så meldingene om adressen har bare de fire første.
   var KJOPER = ['bekreftelse', 'sendt', 'avbestilt'], FELT = [
     ['fornavn', 'Fornavnet til mottakeren', 'Ingrid'], ['mottaker', 'Hele navnet til mottakeren', 'Ingrid Prøve'], ['ordre', 'Ordrenummeret', 'HH-1042'], ['adresselenke', 'Lenken der mottakeren skriver adressen', '/adresse.html#…', ['spor_adresse', 'purring_adresse']],
-    ['hamster', 'Navnet på hamsteren', 'Stripehamsteren', KJOPER], ['ord', 'Setningen om ordene på magen', 'På magen står det «Du er savnet».', KJOPER], ['sum', 'Prisen', '449 kr', KJOPER], ['sendes', 'Når den sendes', 'Den sendes senest tirsdag 5. januar.', ['bekreftelse']],
+    ['hamster', 'Navnet på hamsteren', 'Stripehamsteren', KJOPER], ['ord', 'Setningen om ordene på magen', 'På magen står det «Du er savnet».', KJOPER], ['sum', 'Prisen', '449 kr', KJOPER], ['betaling', 'At beløpet er reservert. Tom når kunden ikke har betalt', 'Beløpet er reservert i Vipps, og trekkes når hamsteren er sendt.', ['bekreftelse']], ['sendes', 'Når den sendes', 'Den sendes senest tirsdag 5. januar.', ['bekreftelse']],
     ['sporing', 'Lenke for å følge pakken, hvis den har det', 'Følg pakken her: https://sporing.posten.no/sporing/CS123456789NO', ['sendt']], ['bestillingslenke', 'Lenken der kjøperen følger med', '/bestilling.html#…', KJOPER]
   ];
   function felt(type) { return FELT.filter(function (f) { return !f[3] || f[3].indexOf(type) >= 0; }); }

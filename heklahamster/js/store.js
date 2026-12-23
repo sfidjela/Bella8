@@ -4,7 +4,7 @@
 (function () {
   var BRAND = HH.config.brand || 'varm';
   var NAVN = BRAND === 'varm' ? '' : '-' + BRAND;      // hver nettside har sin egen kladd
-  var DRAFT_KEY = 'hh_kladd' + NAVN, REF_KEY = 'hh_ref' + NAVN, MEDIA_KEY = 'fil' + NAVN, OPP_KEY = 'hh_opp' + NAVN, RETUR_KEY = 'hh_retur' + NAVN;
+  var DRAFT_KEY = 'hh_kladd' + NAVN, REF_KEY = 'hh_ref' + NAVN, MEDIA_KEY = 'fil' + NAVN, OPP_KEY = 'hh_opp' + NAVN, RETUR_KEY = 'hh_retur' + NAVN, KVITT_KEY = 'hh_kvittering' + NAVN;
   var ROT = BRAND === 'varm' ? '' : '../';
   var mem = {}, dbPromise = null;                        // mem: reserve når nettleseren blokkerer lagring
 
@@ -165,6 +165,16 @@
       function vent() { var lenge = Date.now() - start > 57000; paa(lenge ? 'lenge' : 'venter', nokkel); if (!lenge) setTimeout(spor, 3000); }
       spor();
     },
+    /* Laster telefonen siden på nytt mens kvitteringen er oppe, skal den fortsatt være der. Den glemmes når fanen lukkes, og når bestillingen endres. */
+    saveReceipt: function (k) { try { if (k) sessionStorage.setItem(KVITT_KEY, JSON.stringify(k)); else sessionStorage.removeItem(KVITT_KEY); } catch (e) { /* privat modus */ } },
+    /* Avbestilt på en annen telefon i mellomtiden? Da viser vi bestillingen i stedet for kvitteringen. */
+    loadReceipt: function () {
+      var k = null; try { k = JSON.parse(sessionStorage.getItem(KVITT_KEY)); } catch (e) { /* privat modus */ }
+      if (k) HH.store.getOrder(k.order.orderToken).then(function (o) {
+        if (o && (o.steg === 'avbestilt' || (o.betaling || {}).status === 'tilbake')) { HH.store.saveReceipt(null); location.replace(HH.store.orderUrl(k.order.orderToken)); }
+      }, function () {});
+      return k;
+    },
     payAgain: function (token) { return api('betaling/ny', { nokkel: token }); },
     /* Nøkkelen til bestillingen kladden hører til, når den er sendt til Vipps men ikke betalt så vidt vi vet. */
     pendingOrder: function () { return (lsGet(REF_KEY) || {}).nokkel || ''; },
@@ -186,8 +196,13 @@
     saveAddress: function (token, addr) { return api('adresse/lagre', { nokkel: token, adresse: addr.address, postnr: addr.zip, sted: addr.city }); },
 
     // ----- Kjøperen følger med på bestillingen sin (bestilling.html#<nøkkel>) -----
-    getOrder: function (token) { return erNokkel(token) ? api('min', { nokkel: token }).catch(ellerNull) : Promise.resolve(null); },
-    changeOrder: function (token, endring) { return api('min/endre', Object.assign({ nokkel: token }, endring)); },
+    getOrder: function (token) {
+      return !erNokkel(token) ? Promise.resolve(null) : api('min', { nokkel: token }).then(function (o) {
+        if (HH.store.pendingOrder() === token && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') HH.store.clearDraft();      // betalt: kladden er brukt opp
+        return o;
+      }, ellerNull);
+    },
+    changeOrder: function (token, endring) { return api('min/endre', Object.assign({ nokkel: token }, endring)).then(function (r) { HH.store.saveReceipt(null); return r; }); },
 
     greetingUrl: function (token) { return new URL('hilsen.html', location.href).href.split('#')[0] + '#' + token; },
     addressUrl: function (token) { return new URL('adresse.html', location.href).href.split('#')[0] + '#' + token; },

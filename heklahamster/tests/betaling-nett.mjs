@@ -83,8 +83,25 @@ export default async function nett({ start, folk, er, lik, til, PORT, MAPPE, BAR
     lik(navn + 'reservert én gang', (await t.vipps()).betalinger.find((b) => b.reference === ref).aggregate.authorizedAmount.value, 44900);
     await p.locator('#flowClose').click();
 
+    // Godkjent, men Vipps svarer ikke: bestillingssiden sier det samme som ventesiden, og lar ingen betale to ganger
+    const nokkelen = async (ref) => (await t.db`select o.buyer_token t, o.id from hh.orders o join hh.payments b on b.order_id = o.id where b.ref = ${ref}`)[0], hoved = () => p.locator('main').innerText(), betal = p.locator('#betal, #bBetal');
+    await medKladd(p, side); const r3 = await tilVipps(), o3 = await nokkelen(r3); await t.styr({ nede: true, stille: true }); await t.kunde(r3, 'godkjenn'); await p.goto(t.base + side + 'bestilling.html#' + o3.t);
+    er(navn + 'uavklart: venter på Vipps', await til(async () => /Godkjente du betalingen, er alt i orden/.test(await hoved())) && !/ingen penger er trukket|ikke betalt/i.test(await hoved()) && !await betal.count(), await hoved()); await bilde(p, N + '-7-uavklart'); er(navn + 'ikke for bred', await bredde(p) <= 0);
+    await t.styr({ nede: false }); await p.getByRole('button', { name: 'Sjekk igjen' }).click(); er(navn + 'og så er den reservert', await til(async () => /449 kr er reservert i Vipps, og trekkes når/.test(await hoved()))); await bilde(p, N + '-8-reservert', true);
+
+    // Avbestilt i samme fane: kvitteringen er glemt, og kunden får vite hva som skjer med pengene
+    lik(navn + 'og kladden er brukt opp', await p.evaluate((n) => localStorage.getItem(n), varm ? 'hh_kladd' : 'hh_kladd-frekk'), null); await p.goto(t.base + side); await medKladd(p, side); const r4 = await tilVipps(); await p.getByRole('button', { name: 'Godkjenn' }).click(); await p.locator('#followOrder').click(); await p.waitForURL(/bestilling\.html#/);
+    await p.getByRole('button', { name: 'Avbestill', exact: true }).click(); er(navn + 'før avbestilling: hva som skjer med pengene', /bare reservert, og slippes av seg selv/.test(await hoved())); await p.getByRole('button', { name: 'Ja, avbestill' }).click();
+    er(navn + 'avbestilt: reservasjonen slippes', await til(async () => /Reservasjonen slippes av seg selv/.test(await hoved())) && !/Var den betalt/.test(await hoved()), await hoved()); await bilde(p, N + '-9-avbestilt'); await p.goto(t.base + side); await p.waitForTimeout(400); er(navn + 'kvitteringen kommer ikke opp igjen', !await p.locator('#flow').isVisible());
+    // Avbestilt på en annen telefon, og en fane som har stått åpen lenge
+    await medKladd(p, side); const r5 = await tilVipps(); await p.getByRole('button', { name: 'Godkjenn' }).click(); await p.locator('#followOrder').waitFor(); await t.db`update hh.payments set created_at = now() - interval '3 hours' where ref = ${r5}`; await p.reload();
+    er(navn + 'kvitteringen er der etter tre timer', await til(async () => await p.locator('#followOrder').isVisible())); await kunde.api('min/endre', { nokkel: (await nokkelen(r5)).t, avbestill: true }); await p.reload(); er(navn + 'avbestilt et annet sted: viser bestillingen', await p.waitForURL(/bestilling\.html#/, { timeout: 6000 }).then(() => true, () => false));
+    // Aldri betalt
+    await p.goto(t.base + side); await medKladd(p, side); const r6 = await tilVipps(), o6 = await nokkelen(r6); await t.kunde(r6, 'avbryt'); await t.db`update hh.orders set created_at = now() - interval '25 hours' where id = ${o6.id}`; await t.db`update hh.payments set created_at = now() - interval '25 hours' where ref = ${r6}`; await t.db`select hh.payment_tidy()`; await p.goto(t.base + side + 'bestilling.html#' + o6.t);
+    er(navn + 'aldri betalt: sier det som det er', await til(async () => /ikke betalt i tide, og ingen penger er trukket/.test(await hoved())) && !/avbestilt|pengene tilbake/i.test(await hoved()), await hoved()); await bilde(p, N + '-10-aldri');
+
     // Lyd overlever turen, og returen virker i en annen nettleser
-    await t.styr({ nullstill: true }); await medKladd(p, side, { step: 2, greetType: 'lyd' });
+    await p.goto(t.base + side); await p.evaluate(() => localStorage.clear()); await t.styr({ nullstill: true }); await medKladd(p, side, { step: 2, greetType: 'lyd' });
     await p.locator('#audioFile').setInputFiles({ name: 'hilsen.wav', mimeType: 'audio/wav', buffer: wav() }); await knapp.click();
     er(navn + 'lyd: til siste steg', await til(async () => await knapp.textContent() === 'Betal 449 kr')); await tilVipps();
     await p.goto(t.base + side); await p.locator('#resume').click();
@@ -97,11 +114,11 @@ export default async function nett({ start, folk, er, lik, til, PORT, MAPPE, BAR
     er(navn + 'ingen feil i konsollen', !p.feil.length && !q.feil.length, [...p.feil, ...q.feil]);
     await q.context().close(); await p.context().close();
   }
-  await verkstedet({ t, eier, kunde, refAv, er, lik, til, bilde, bredde, vindu, EIER });
+  await verkstedet({ start, folk, t, eier, kunde, refAv, er, lik, til, bilde, bredde, vindu, EIER, PORT });
   await browser.close(); await t.stopp();
 }
 
-async function verkstedet({ t, eier, kunde, refAv, er, lik, til, bilde, bredde, vindu, EIER }) {
+async function verkstedet({ start, folk, PORT, t, eier, kunde, refAv, er, lik, til, bilde, bredde, vindu, EIER }) {
   const { db } = t, naa = () => db`update hh.payment_jobs set next_at = now() where done_at is null`, V = t.base + '/verksted/';
   await t.styr({ nullstill: true });
   const nye = []; for (let i = 0; i < 3; i++) { const r = (await kunde.bestill()).j; nye.push(r.nr); await t.kunde(refAv(r.betal), 'godkjenn'); }
@@ -135,4 +152,19 @@ async function verkstedet({ t, eier, kunde, refAv, er, lik, til, bilde, bredde, 
   await p.goto(V); await p.locator('#dEpost').fill(EIER.epost); await p.locator('#dPass').fill(EIER.passord); await p.locator('#dorInnhold [type=submit]').click(); await p.locator('.idag').waitFor();
   await p.goto(V + '#ordre/' + c.no); er('verksted avbestilt: sluppet', await til(async () => /Reservasjonen ble sluppet/.test(await p.locator('#betalingen').innerText())));
   await p.getByRole('button', { name: 'Ta den opp igjen' }).click(); er('verksted og kan ikke tas opp igjen', await til(async () => /alt gitt tilbake/.test(await p.locator('#beskjed').innerText()))); await p.context().close();
+
+  // ---------- Prøvekjøpet, og veien til ekte penger ----------
+  const logg = async (p, base) => { await p.goto(base + '/verksted/'); if (await p.locator('#dInn').isVisible()) await p.click('#dInn'); await p.locator('#dEpost').fill(EIER.epost); await p.locator('#dPass').fill(EIER.passord); await p.locator('#dorInnhold [type=submit]').click(); await p.locator('.idag').waitFor(); };
+  const steg = (p, navn) => p.locator('.bet-steg li', { has: p.locator('h3', { hasText: navn }) }).innerText();
+  const q = await vindu('mobil'); await logg(q, t.base); await q.goto(V + '#nettsiden/betaling'); await q.locator('.bet-steg').waitFor(); const alt = await q.evaluate(() => document.body.innerText);
+  er('verksted prøvekjøpet er gjort, uten å peke på en kunde', /I orden/.test(await steg(q, 'Prøvekjøp')) && !/Siste kjøp/.test(alt)); er('verksted sier at en sendt ikke kan avbestilles', /En sendt bestilling kan ikke avbestilles/.test(alt) && !/Avbestilles den etterpå/.test(alt));
+  await db`update hh.payment_jobs set done_at = null, error = null, next_at = now() - interval '2 days' where kind = 'trekk' and payment_id = (select id from hh.payments where ref = ${a.payment_ref})`; await q.goto(V + '#idag'); er('verksted et trekk ingen har prøvd, står på «I dag»', await til(async () => new RegExp('Pengene for ' + a.no + ' skulle vært trukket').test(await q.locator('.forst').innerText()))); await bilde(q, 'verksted-mobil-7-stille');
+  await q.goto(V + '#ordre/' + a.no); er('verksted og på bestillingen', await til(async () => /ingen har prøvd/.test(await q.locator('#betalingen').innerText()))); await bilde(q, 'verksted-mobil-8-stille', true); er('verksted ingen feil i konsollen', !q.feil.length, q.feil); await q.context().close();
+
+  const dr = await start(PORT + 1, '--vipps', 'drift', '--epost'), D = await folk(dr), d = await vindu('desktop'); await D.eier.v('betaling_koble'); await dr.sjekk();
+  await D.eier.v('innstilling_lagre', { nokkel: 'firma', verdi: { navn: 'Prøve AS', orgnr: '999999999', adresse: 'Gata 1', postnr: '0155', sted: 'Oslo', epost: 'hei@eksempel.no', telefon: '40000000', mva: false } });
+  await logg(d, dr.base); await d.goto(dr.base + '/verksted/#nettsiden/betaling'); await d.locator('.bet-steg').waitFor(); er('drift: låst nettside: sier hva eieren gjør', /skriv koden/.test(await steg(d, 'Vilkårene')) && !await d.getByRole('button', { name: 'Slå på betaling' }).count());
+  await d.goto(dr.base + '/vilkar.html'); await d.locator('#kode').fill('hamster'); await d.keyboard.press('Enter'); await d.locator('h1').waitFor(); await d.goto(dr.base + '/verksted/#nettsiden/betaling'); await d.locator('.bet-steg').waitFor(); er('drift: hullene i vilkårene stopper', /Hvordan du betaler/.test(await steg(d, 'Vilkårene')) && /ferdige vilkår/.test(await steg(d, 'Slå på')) && !await d.getByRole('button', { name: 'Slå på betaling' }).count(), await steg(d, 'Slå på')); await bilde(d, 'verksted-desktop-7-drift', true);
+  await d.route(/\/(vilkar|personvern)\.html$/, (r) => r.fulfill({ contentType: 'text/html', body: '<p>Ferdig. <span data-firma="navn"><mark>[Firmanavn]</mark></span></p>' })); await d.reload(); await d.getByRole('button', { name: 'Slå på betaling' }).click(); const db2 = d.locator('dialog.boks'); await db2.waitFor(); await db2.locator('[type=submit]').click();
+  er('drift: vilkårene må hakes av', await til(async () => /må være ferdige først/.test(await db2.innerText()))); await bilde(d, 'verksted-desktop-8-sporsmal'); await db2.locator('[name=vilkar]').check(); await db2.locator('[type=submit]').click(); er('drift: slått på', await til(async () => /Betaling er på/.test(await d.locator('.nt-om').textContent()))); er('drift: ingen feil i konsollen', !d.feil.length, d.feil); await d.context().close(); await dr.stopp();
 }

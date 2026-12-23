@@ -11,9 +11,12 @@
   var first = function () { return o.mottaker.trim().split(/\s+/)[0]; };
   var day = function (iso) { return new Date(iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }); };
 
+  var status = function () { return (o.betaling || {}).status; };
   /* Overskrift og én linje for der saken er nå. */
   function story() {
     var ord = !!o.brodering;
+    if (status() === 'uavklart') return ['Vipps har ikke svart.', 'Godkjente du betalingen, er alt i orden, og du skal ikke betale en gang til. Vi spør igjen hele tiden, og sender kvitteringen på e-post når svaret kommer.'];
+    if (status() === 'aldri') return ['Den ble ikke betalt.', HH.paymentText(o)];
     return ({
       venter_betaling: ['Den er ikke betalt.', 'Vi har ikke fått noen betaling, og ingen penger er trukket. Saken ligger her i et døgn, og vi begynner så snart den er betalt.'],
       sjekk: ['Saken er åpnet.', ord ? 'Vi leser ordene dine før vi hekler. ' + first() + ' vet ingenting.' : 'Vi leser gjennom bestillingen før vi hekler. ' + first() + ' vet ingenting.'],
@@ -27,7 +30,7 @@
   }
   function when() {
     if (o.steg === 'venter_betaling') return '';
-    if (o.steg === 'avbestilt') return cfg.paymentEnabled && !o.prove ? 'Var den betalt, får du pengene tilbake.' : '';
+    if (o.steg === 'avbestilt') return status() === 'aldri' ? '' : HH.paymentText(o);
     if (o.steg === 'sendt') return 'Sendt ' + HH.dateText(o.gjort.sende) + '.';
     if (!o.frist) return 'Vi sender den innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
     var late = new Date(o.frist + 'T23:59:59') < new Date();
@@ -78,12 +81,13 @@
       var mail = cfg.company && cfg.company.epost;
       return o.steg === 'avbestilt' || o.steg === 'sendt' ? '' : '<p class="fineprint">Den er kommet for langt til å avbestilles her.' + (mail ? ' Skriv til <a href="mailto:' + esc(encodeURI(mail)) + '">' + esc(mail) + '</a> hvis noe er galt.' : '') + '</p>';
     }
-    if (open === 'avbestill') return '<form class="form sak-skjema" id="fAvb" novalidate><h2 tabindex="-1" id="bAvbTittel">Vil du henlegge saken?</h2><p>Da blir det ingen hamster til ' + esc(first()) + '. Dette kan ikke angres.</p>' + foot('Ja, avbestill', 'Nei, la den gå');
+    if (open === 'avbestill') return '<form class="form sak-skjema" id="fAvb" novalidate><h2 tabindex="-1" id="bAvbTittel">Vil du henlegge saken?</h2><p>Da blir det ingen hamster til ' + esc(first()) + '. Dette kan ikke angres.' + HH.cancelText(o) + '</p>' + foot('Ja, avbestill', 'Nei, la den gå');
     return '<button class="link" type="button" data-apne="avbestill">Avbestill</button>';
   }
 
   function unpaid() {
     if (o.steg !== 'venter_betaling') return '';
+    if (status() === 'uavklart') return '<div class="sak-knapper"><button class="btn btn-big" type="button" id="bSjekk">Sjekk igjen</button></div>';
     return '<div class="sak-knapper"><button class="btn btn-big" type="button" id="bBetal">Betal ' + esc(o.sum) + ' kr</button>' + (HH.store.pendingOrder() === token ? '<a class="link" href="index.html#fortsett">Endre bestillingen</a>' : '') + '</div>' +
       '<p class="err" id="bBetalErr" role="alert" hidden></p>' + (o.prove ? '' : '<p class="fineprint">Du betaler med Vipps. Pengene reserveres nå, og trekkes først når hamsteren er sendt.</p>');
   }
@@ -97,12 +101,22 @@
         (o.sporing ? '<p><a class="btn" href="https://sporing.posten.no/sporing/' + esc(encodeURIComponent(o.sporing)) + '" target="_blank" rel="noopener">Følg pakken hos Posten</a></p>' : '') +
         '<p class="sak-si" id="sakSi" role="status" tabindex="-1">' + esc(message || '') + '</p>' + (wait ? unpaid() : missing()) + '</div>' +
       '<div class="summary sak-mappe"><h2 class="summary-title">Saksmappe</h2><dl>' + wordsRow() + addressRow() +
-        '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div></dl>' + (wait ? '' : cancelRow()) + '</div>' +
-      (o.prove ? '<p class="note prove">Dette er en prøvebestilling' + (wait ? ' i testmiljøet til Vipps. Ingen ekte penger trekkes' : '. Ingen penger er trukket') + ', og ingen hamster blir sendt.</p>' : '') +
+        '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div>' + (!wait && o.steg !== 'avbestilt' && HH.paymentText(o) ? '<div class="sak-rad"><dt>Betaling</dt><dd>' + esc(HH.paymentText(o)) + '</dd></div>' : '') + '</dl>' + (wait ? '' : cancelRow()) + '</div>' +
+      (o.prove ? '<p class="note prove">Dette er en prøvebestilling' + (o.betaling ? ' i testmiljøet til Vipps. Ingen ekte penger trekkes' : '. Ingen penger er trukket') + ', og ingen hamster blir sendt.</p>' : '') +
       (o.steg === 'avbestilt' || o.steg === 'sendt' ? '<a class="btn" href="index.html">' + (o.steg === 'sendt' ? 'Finn neste offer' : 'Send en annen') + '</a>' : '') +
       '</div></div>';
     if (message) $('sakSi').focus();
     if (open) openForm();
+    if (status() === 'uavklart') askAgain();
+  }
+  /* Vipps svarte ikke. Spør igjen hvert tiende sekund så lenge siden er fremme, og tegn på nytt først når noe er nytt. */
+  function askAgain() {
+    var mine = o;
+    setTimeout(function () {
+      if (o !== mine) return;
+      if (document.hidden) return askAgain();
+      HH.store.getOrder(token).then(function (r) { if (o !== mine) return; if (r && (r.betaling || {}).status !== 'uavklart') { o = r; draw(); } else askAgain(); }, askAgain);
+    }, 10000);
   }
 
   // ---------- Endringer ----------
@@ -157,6 +171,7 @@
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.apne) { open = b.dataset.apne; draw(); }
     if (b.hasAttribute('data-lukk')) shut();
+    if (b.id === 'bSjekk') load();
     if (b.id === 'bBetal') {
       var label = b.textContent, err = $('bBetalErr'); b.disabled = true; b.textContent = 'Åpner Vipps …'; err.hidden = true;
       HH.store.payAgain(token).then(function (r) { if (r.betal) location.assign(r.betal); else load(); }, function (x) { b.disabled = false; b.textContent = label; err.textContent = x.message.replace('Det du har skrevet er trygt. ', ''); err.hidden = false; });

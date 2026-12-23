@@ -91,7 +91,8 @@ Alt er i `07_betaling.sql`, `supabase/functions/api/vipps.js` og avsnittet «Bet
 * `hh.payments` er ett forsøk per rad. `hh.payment_jobs` er utboksen med `trekk` og `slipp`; en utløser på `hh.orders` fyller den når noe sendes eller avbestilles.
 * Rutene er `POST bestilling` (svarer med `betal` når kunden skal til Vipps), `POST betaling/retur {kode}`, `POST betaling/ny {nokkel}`, `POST vipps` (beskjeder, med signatur) og `POST betaling/sjekk` (jobben, med samme nøkkel som `rydd`).
 * I Verkstedet går handlingene som begynner på `betaling`, til `hh.payment_admin`: `betaling`, `betaling_koble`, `betaling_paa`, `betaling_av` og `betaling_tilbake` er for eiere, `betaling_ordre` og `betaling_igjen` også for verksted.
-* `08_betalingsjobb.sql` kjøres bare hos Supabase. Jobben går hvert tiende minutt, og vekker serveren bare når noe venter.
+* `08_betalingsjobb.sql` kjøres bare hos Supabase. Jobben går hvert tiende minutt, og vekker serveren bare når noe venter. Er vi koblet til Vipps, melder den seg minst én gang i timen (`betaling_jobb` i `hh.settings`). Gjør den ikke det, sier «I dag» fra, og ekte betaling kan ikke slås på.
+* `POST min` spør Vipps når kunden har et åpent forsøk. Svarer ikke Vipps, er `betaling.status` `uavklart`, og siden lover ingenting. De andre verdiene står i `hh.payment_buyer`.
 
 ```sh
 node tools/lokal.mjs --port 4173 --vipps     # med en etterligning av Vipps på port 6173 (tools/vipps-etterligning.mjs)

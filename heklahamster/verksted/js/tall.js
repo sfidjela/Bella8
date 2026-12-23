@@ -9,7 +9,7 @@
   /* Mange bestillinger: da er ett kryss fem eller ti, så rekka ikke blir uendelig lang. */
   function skala(tall) { var m = Math.max.apply(null, tall.concat(0)); return m > 400 ? 10 : m > 120 ? 5 : 1; }
   function delt(rader, pr) { var v = rader.filter(function (r) { return r.side === 'varm'; }).length; return kryss(v, 'varm', pr) + kryss(rader.length - v, 'frekk', pr); }
-  function sum(rader) { return rader.reduce(function (s, r) { return s + r.sum; }, 0); }
+  function sum(rader) { return rader.reduce(function (s, r) { return s + (r.betaling === 'refundert' ? 0 : r.sum); }, 0); }
   function rekke(navn, under, kryssene, antall, etter, cls) {
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + navn + (under ? '<span>' + under + '</span>' : '') + '</th><td class="kryss" aria-hidden="true">' + kryssene + '</td><td class="tall-n">' + antall + (etter ? '<span>' + etter + '</span>' : '') + '</td></tr>';
   }
@@ -61,7 +61,7 @@
     var uvalgt = hamstere.filter(function (h) { return h.aktiv && !t.hamstere.some(function (v) { return v.id === h.id; }); }), bilder = {};
     hamstere.forEach(function (h) { bilder[h.id] = h.bilde; });
 
-    rot.innerHTML = '<div class="side-hode"><div><h1>Tall</h1><p>' + (prove ? 'Ett kryss er én prøvebestilling. Kronene er ikke ekte, for ingen har betalt.' : 'Ett kryss er én bestilling. De som er avbestilt, er ikke med.') + '</p></div></div>' +
+    rot.innerHTML = '<div class="side-hode"><div><h1>Tall</h1><p>' + (prove ? 'Ett kryss er én prøvebestilling. Kronene er ikke ekte, for ingen har betalt.' : 'Ett kryss er én bestilling. De som er avbestilt, er ikke med, og heller ikke kroner som er betalt tilbake.') + '</p></div></div>' +
       '<div class="faner"><button type="button" data-vis="ekte" aria-pressed="' + !prove + '">Ekte bestillinger</button><button type="button" data-vis="prove" aria-pressed="' + prove + '">Prøvebestillinger</button></div>' +
       (!t.bestillinger ? '<div class="tomt"><h2>' + (prove ? 'Ingen prøvebestillinger' : 'Ingen ekte bestillinger ennå') + '</h2><p>' + (prove ? 'Bestill en hamster på nettsiden for å prøve, så kommer det første krysset her.' : 'Det første krysset kommer når noen har bestilt og betalt.') + '</p></div>' :
 

@@ -1,6 +1,6 @@
 // Prøver betalingen med Vipps, på serveren og i nettleseren, mot etterligningen i tools/vipps-etterligning.mjs. Ingenting går ut av maskinen.
 //   node tests/betaling.mjs [port] [skjermbildemappe]        (starter og stopper tools/lokal.mjs selv, på port og port + 1. Postgres må kjøre.)
-//   HH_BARE=server, nett eller verksted kjører bare den ene delen.
+//   HH_BARE=server, funn, nett eller verksted kjører bare den ene delen.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -217,11 +217,11 @@ async function server() {
   await dr.db`update hh.settings set value = '{"aktiv": true, "prove": true}' where key = 'betaling'`;
   const feilN = await D.k.bestill(); lik('testinnstilling med driftsnøkler: ingen bestilling', [feilN.s, feilN.j.feil?.kode, (await dr.db`select count(*)::int n from hh.orders`)[0].n], [503, 'betaling', 0]);
   await D.eier.v('betaling_av'); await D.eier.v('betaling_koble');
-  const m1 = (await D.eier.v('betaling')).j; lik('mangler firmaopplysninger', m1.mangler, ['firmanavnet', 'organisasjonsnummeret', 'adressen', 'postnummeret', 'stedet', 'telefonnummeret', 'e-postadressen']);
+  const m1 = (await D.eier.v('betaling')).j; lik('mangler firmaopplysninger', m1.mangler.slice(0, 7), ['firmanavnet', 'organisasjonsnummeret', 'adressen', 'postnummeret', 'stedet', 'telefonnummeret', 'e-postadressen']);
   lik('kan ikke slås på', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger' })).s, 400);
   await D.eier.v('innstilling_lagre', { nokkel: 'firma', verdi: { navn: 'Prøve AS', orgnr: '999999999', adresse: 'Gata 1', postnr: '0155', sted: 'Oslo', epost: 'hei@eksempel.no', telefon: '40000000', mva: false } });
-  lik('uten bekreftelse', (await D.eier.v('betaling_paa')).j.feil?.kode, 'bekreft');
-  lik('med bekreftelse', [(await D.eier.v('betaling_paa', { bekreft: 'ekte penger' })).j.prove, (await D.k.api('innhold?side=varm')).j.betaling], [false, { aktiv: true, prove: false }]);
+  await dr.sjekk(); lik('uten bekreftelse', (await D.eier.v('betaling_paa')).j.feil?.kode, 'bekreft');
+  lik('med bekreftelse', [(await D.eier.v('betaling_paa', { bekreft: 'ekte penger', vilkar: true })).j.prove, (await D.k.api('innhold?side=varm')).j.betaling], [false, { aktiv: true, prove: false }]);
   const ek = (await D.k.bestill()).j; lik('ekte bestilling', [ek.nr.slice(0, 3), ek.prove, /\/betal\/HH-/.test(ek.betal)], ['HH-', false, true]);
   await dr.db`update hh.settings set value = '{"apen": true, "melding": "", "maks": 1}' where key = 'butikk'`; er('ubetalte stenger ikke butikken', (await D.k.api('innhold?side=varm')).j.butikk.apen);
   await dr.kunde(refAv(ek.betal), 'godkjenn'); er('betalte teller', await til(async () => !(await D.k.api('innhold?side=varm')).j.butikk.apen));
@@ -229,6 +229,83 @@ async function server() {
   await dr.stopp();
 }
 
+/* Det de to som prøvde betalingen fant. Hver prøve her var rød før rettingen. */
+async function funn() {
+  let t = await start(PORT, '--vipps'), { k, eier } = await folk(t); const { db } = t;
+  await eier.v('betaling_koble'); await eier.v('betaling_paa'); await t.styr({ stille: true });
+  const ordren = async (nr) => (await db`select * from hh.orders where no = ${nr}`)[0];
+  const agg = async (r) => { const v = (await t.vipps()).betalinger.find((x) => x.reference === r).aggregate; return [v.authorizedAmount.value, v.capturedAmount.value, v.cancelledAmount.value, v.refundedAmount.value]; };
+  const kjop = async (inn = ordre()) => { k.ip = '10.7.2.' + (++ipNr % 250); const r = (await k.api('bestilling', inn)).j, ref = refAv(r.betal), kode = koden((await t.kunde(ref, 'godkjenn')).retur); await k.api('betaling/retur', { kode }); return { ...r, ref, kode, id: (await ordren(r.nr)).id }; };
+  const steg = (id, s, mer) => eier.v('steg', { ids: [id], steg: s, ...mer }), send = async (id) => { let r; for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) r = await steg(id, s); return r; };
+  const min = async (o) => (await k.api('min', { nokkel: o.bestillingNokkel })).j, retur = async (o) => (await k.api('betaling/retur', { kode: o.kode })).j.status;
+
+  // ---------- En ubetalt bestilling som er lagt bort, kan ikke tas opp igjen ----------
+  const a = (await k.bestill()).j, refA = refAv(a.betal), idA = (await ordren(a.nr)).id; await k.api('min/endre', { nokkel: a.bestillingNokkel, avbestill: true });
+  const kodeA = koden((await t.kunde(refA, 'godkjenn')).retur); lik('godkjent etter avbestilling: avbrutt', (await k.api('betaling/retur', { kode: kodeA })).j.status, 'avbrutt');
+  lik('kunden får vite at reservasjonen slippes', (await min(a)).betaling?.status, 'slippes');
+  const op = await eier.v('avbestill', { id: idA, angre: true }); lik('en ubetalt kan ikke tas opp igjen', [op.s, op.j.feil?.kode], [409, 'rekkefolge']);
+  await t.sjekk(); await t.sjekk(); lik('pengene slippes, og den blir aldri betalt', [await agg(refA), (await ordren(a.nr)).payment, (await db`select count(*)::int n from hh.messages where order_id = ${idA} and kind = 'bekreftelse'`)[0].n], [[44900, 0, 44900, 0], 'venter', 0]);
+  lik('og kunden får vite at den er sluppet', (await min(a)).betaling?.status, 'sluppet');
+  await db`alter table hh.orders disable trigger order_money`; await db`update hh.orders set cancelled_at = null where id = ${idA}`; await db`alter table hh.orders enable trigger order_money`;
+  await db`select hh.payment_seen(${refA}, '{"state":"AUTHORIZED","valuta":"NOK","reservert":44900,"sluppet":0,"trukket":0,"tilbake":0}'::jsonb)`; lik('en betaling som slippes, kan aldri gjøre noe betalt', (await ordren(a.nr)).payment, 'venter');
+
+  // ---------- Gitt tilbake: skal ikke sendes, ikke regnes med, og kunden får se det ----------
+  const tall = async () => { const x = (await eier.v('tall', { prove: true })).j; return [x.bestillinger, x.sum, x.uker.at(-1).sum]; };
+  const b = await kjop(); lik('kunden ser at den er reservert', (await min(b)).betaling?.status, 'reservert'); const mailB = (await db`select body from hh.messages where order_id = ${b.id} and kind = 'bekreftelse'`)[0].body;
+  er('kvitteringen sier det også', /reservert i Vipps/.test(mailB) && !/\{\{/.test(mailB), mailB);
+  await send(b.id); await naa(t); await t.sjekk(); lik('kunden ser at den er trukket', (await min(b)).betaling?.status, 'trukket'); const for1 = await tall();
+  await eier.v('betaling_tilbake', { id: b.id }); const etter1 = await tall(); lik('kroner som er betalt tilbake, er ikke omsetning', etter1, [for1[0], for1[1] - 449, for1[2] - 449]);
+  const mb = await min(b); lik('kunden ser at den er betalt tilbake', [mb.betaling?.status, /^\d{4}-\d\d-\d\d$/.test(mb.betaling?.dato)], ['tilbake', true]); lik('kvitteringen kommer ikke opp igjen', await retur(b), 'avbrutt');
+  await steg(b.id, 'sende', { angre: true }); const igjen = await steg(b.id, 'sende'); lik('en som er betalt tilbake, kan ikke sendes', [igjen.s, igjen.j.feil?.kode, (await ordren(b.nr)).shipped_at], [409, 'refundert', null]);
+  await steg(b.id, 'pakke', { angre: true }); lik('og ikke pakkes', (await steg(b.id, 'pakke')).j.feil?.kode, 'refundert'); lik('men den kan legges bort', (await eier.v('avbestill', { id: b.id })).s, 200);
+  const b2 = await kjop(); await send(b2.id); await t.styr({ nede: true }); await eier.v('betaling_tilbake', { id: b2.id }); await steg(b2.id, 'sende', { angre: true }); lik('heller ikke når pengene er på vei tilbake', (await steg(b2.id, 'sende')).j.feil?.kode, 'refundert'); await t.styr({ nede: false }); await eier.v('betaling_igjen', { id: b2.id }); await eier.v('avbestill', { id: b2.id });
+
+  // ---------- Avbestilt etter at den er betalt: kvitteringen gjelder ikke lenger ----------
+  const c = await kjop(); lik('betalt', await retur(c), 'betalt'); await k.api('min/endre', { nokkel: c.bestillingNokkel, avbestill: true });
+  lik('avbestilt: returen fører til bestillingen', [await retur(c), (await min(c)).betaling?.status], ['avbrutt', 'slippes']); await naa(t); await t.sjekk(); lik('også når pengene er sluppet', [await retur(c), (await min(c)).betaling?.status], ['avbrutt', 'sluppet']);
+  const d = (await k.bestill()).j; await db`update hh.orders set created_at = now() - interval '25 hours' where no = ${d.nr}`; await db`update hh.payments set created_at = now() - interval '25 hours' where ref = ${refAv(d.betal)}`; await db`select hh.payment_tidy()`;
+  lik('aldri betalt: det er det kunden får vite', (await min(d)).betaling?.status, 'aldri'); await t.kunde(refAv(d.betal), 'utlop'); await t.sjekk();
+
+  // ---------- Trekket ser etter om den fortsatt er sendt ----------
+  const e = await kjop(); await send(e.id); await naa(t); await db`select hh.jobs_take('test')`;      // en server som tok jobben og døde
+  await steg(e.id, 'sende', { angre: true }); await eier.v('avbestill', { id: e.id }); await db`update hh.payment_jobs set taken_at = now() - interval '3 minutes' where taken_at is not null and done_at is null`;
+  await naa(t); await t.sjekk(); await naa(t); await t.sjekk(); lik('avbestilt etter at jobben var tatt: aldri trukket', await agg(e.ref), [44900, 0, 44900, 0]);
+  const f1 = await kjop(), f2 = await kjop(); await send(f1.id); await send(f2.id); await naa(t); await t.styr({ treg: 700 }); const lang = t.sjekk(); await sov(900); await steg(f1.id, 'sende', { angre: true }); await steg(f2.id, 'sende', { angre: true }); await lang; await t.styr({ treg: 0 });
+  const trukket = [(await agg(f1.ref))[1], (await agg(f2.ref))[1]].filter(Boolean).length; er('angret mens jobben gikk: den neste i køen trekkes ikke', trukket <= 1, String(trukket));
+
+  // ---------- Slått av etter kjøpet ----------
+  const inn = ordre(), g = await kjop(inn); await eier.v('betaling_av'); const g2 = await k.api('bestilling', inn); lik('av etterpå: samme innhold gir samme kvittering', [g2.s, g2.j.nr, g2.j.betal], [201, g.nr, undefined]);
+  lik('av etterpå: annet innhold er en ny hamster', (await k.api('bestilling', { ...inn, brodering: 'Ny' })).j.feil?.kode, 'alt_betalt'); await eier.v('betaling_paa');
+
+  // ---------- Godkjent, men Vipps svarer ikke ----------
+  const hInn = ordre(), h = (await k.api('bestilling', hInn)).j; await t.styr({ nede: true }); await t.kunde(refAv(h.betal), 'godkjenn');
+  lik('uavklart: vi sier ikke at den er ubetalt', [(await min(h)).steg, (await min(h)).betaling?.status], ['venter_betaling', 'uavklart']); const hNy = await k.api('betaling/ny', { nokkel: h.bestillingNokkel });
+  er('uavklart: vi lover ikke at ingenting er trukket', hNy.s === 503 && !/ingen penger er trukket/.test(hNy.j.feil.melding) && /alt i orden/.test(hNy.j.feil.melding), hNy.j); await t.styr({ nede: false });
+  lik('bestillingssiden spør Vipps selv', [(await min(h)).steg, (await min(h)).betaling?.status], ['sjekk', 'reservert']);
+  const u = (await k.bestill()).j; lik('ikke godkjent er fortsatt ubetalt', (await min(u)).betaling?.status, 'ubetalt');
+
+  // ---------- Jobben som aldri går ----------
+  const i = await kjop(); await send(i.id); lik('nettopp sendt er ikke forsinket', (await eier.v('idag')).j.betalingStopp.filter((x) => x.nr === i.nr), []);
+  await db`update hh.payment_jobs set next_at = now() - interval '2 days' where done_at is null`; const stille = async (kl = eier) => (await kl.v('idag')).j.betalingStopp.filter((x) => x.nr === i.nr).map((x) => [x.type, x.stille]);
+  lik('et trekk som aldri er forsøkt, står på «I dag»', await stille(), [['trekk', true]]);
+  await db`update hh.settings set value = to_jsonb(now() - interval '3 hours') where key = 'betaling_jobb'`; await db`update hh.payment_hook set created_at = now() - interval '3 hours'`; er('og at jobben uteblir', (await eier.v('idag')).j.betalingStopp.some((x) => x.type === 'jobb')); er('da vekkes den', (await db`select hh.payment_work() r`)[0].r);
+  await t.stopp(); await sov(400); t = await start(PORT, '--behold'); const uten = new Klient(t.base); await uten.kall('/__kode', new URLSearchParams({ kode: 'hamster' })); await uten.api('inn', EIER);
+  await t.sjekk(); lik('uten nøkler: fortsatt på «I dag»', await stille(uten), [['trekk', true]]); const pi = await uten.v('betaling_igjen', { id: i.id }); lik('og «Prøv igjen» skjuler det ikke', [pi.j.jobber[0]?.stille, await stille(uten)], [true, [['trekk', true]]]);
+  await t.stopp();
+
+  // ---------- Før ekte penger ----------
+  const dr = await start(PORT + 1, '--vipps', 'drift', '--epost'), D = await folk(dr); await dr.styr({ stille: true }); await D.eier.v('betaling_koble');
+  await D.eier.v('innstilling_lagre', { nokkel: 'firma', verdi: { navn: 'Prøve AS', orgnr: '999999999', adresse: 'Gata 1', postnr: '0155', sted: 'Oslo', epost: 'hei@eksempel.no', telefon: '40000000', mva: false } });
+  lik('jobben må ha gått først', (await D.eier.v('betaling')).j.mangler, ['at den faste jobben har meldt seg']); await dr.sjekk(); lik('og da er alt på plass', (await D.eier.v('betaling')).j.mangler, []);
+  await dr.db`update hh.settings set value = to_jsonb(now() - interval '3 hours') where key = 'betaling_jobb'`; lik('en gammel kjøring teller ikke', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger', vilkar: true })).s, 400); await dr.sjekk();
+  lik('vilkårene må bekreftes', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger' })).j.feil?.felt, 'vilkar'); lik('så kan den slås på', (await D.eier.v('betaling_paa', { bekreft: 'ekte penger', vilkar: true })).j.aktiv, true);
+  const dKjop = async () => { const r = (await D.k.bestill()).j, ref = refAv(r.betal); await D.k.api('betaling/retur', { kode: koden((await dr.kunde(ref, 'godkjenn')).retur) }); return (await dr.db`select id, no from hh.orders where no = ${r.nr}`)[0]; }, pk = async () => (await D.eier.v('betaling')).j.provekjop;
+  const x1 = await dKjop(); lik('prøvekjøpet er ikke gjort ennå', await pk(), null); for (const s of ['sjekk', 'hekle', 'brodere', 'pakke', 'sende']) await D.eier.v('steg', { ids: [x1.id], steg: s }); await naa(dr); await dr.sjekk(); await D.eier.v('betaling_tilbake', { id: x1.id });
+  er('prøvekjøpet er gjort', !!(await pk())); await dKjop(); const p2 = await pk(); er('og blir stående når andre kjøper, uten å peke på bestillingen deres', !!p2 && !/HH-/.test(JSON.stringify(p2)), p2);
+  await dr.stopp();
+}
+
 if (!BARE || BARE === 'server') await server();
-if (BARE !== 'server') await (await import('./betaling-nett.mjs')).default({ start, folk, er, lik, til, PORT, MAPPE, BARE, refAv, EIER });
+if (!BARE || BARE === 'server' || BARE === 'funn') await funn();
+if (!['server', 'funn'].includes(BARE)) await (await import('./betaling-nett.mjs')).default({ start, folk, er, lik, til, PORT, MAPPE, BARE, refAv, EIER });
 console.log(`${ok} ok, ${feil} feil`); process.exit(feil ? 1 : 0);
