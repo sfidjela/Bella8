@@ -194,6 +194,7 @@ async function run(label, contextOpts) {
   await page.waitForFunction(() => { const r = document.getElementById('gtLyd').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#greetSeg'); }, null, { timeout: 1500 });
   await page.locator('#gtLyd').check({ force: true });
   check(await page.locator('#panelLyd').isVisible() && !(await page.locator('#panelTekst').isVisible()), 'lydhilsen viser opplasting');
+  check(/Den kan åpnes i ett år\./.test(await page.locator('.field-om').first().innerText()), 'den som lager hilsenen, får vite hvor lenge den ligger der');
   await page.locator('#flowNext').click();
   check(await page.locator('#mediaErr').isVisible(), 'lyd uten fil stoppes med feilmelding');
   await page.locator('#audioFile').setInputFiles({ name: 'notat.txt', mimeType: 'text/plain', buffer: Buffer.from('hei') });
@@ -310,6 +311,7 @@ async function run(label, contextOpts) {
   await g.locator('#grOpen').click();
   check(await g.locator('.gr-hamster img').evaluate(i => i.complete && i.naturalWidth > 0), 'hilsen.html viser hamsterbildet');
   check((await g.locator('.gr-hamster [data-stitch]').textContent()) === 'Glad i deg', 'hilsen.html viser broderingen');
+  check(/Hilsenen kan åpnes i ett år etter at hamsteren ble sendt\./.test(await g.locator('.gr-slutt').innerText()), 'mottakeren får vite hvor lenge hilsenen ligger der');
   const html = await g.content();
   check(!/Storgata|kari@example\.com|Ola Nordmann/.test(html), 'hilsen.html inneholder ikke adresse eller kjøpers e-post');
   check(await g.locator('meta[name="robots"]').getAttribute('content') === 'noindex,nofollow,noarchive', 'hilsen.html er merket noindex');
@@ -633,14 +635,27 @@ async function run(label, contextOpts) {
     check(/Prøvefirma AS/.test(tekst) && /999 888 777/.test(tekst) && await bredde(page) <= 0 && !/—|i denne nettleseren|\[|Telefon:|Firmaopplysningene kommer/.test(tekst), side + '.html viser firmaet, og bare det som er fylt ut');
     check(/Vi vet hvem du er|Men vi vet det/.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
     check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /Første gang hilsenen åpnes.*lagrer vi tidspunktet/.test(tekst) && /Vi lagrer ikke hvem/.test(tekst), side + '.html sier det som gjelder nå');
+    check(side === 'vilkar' ? /Vi betaler returen\./.test(tekst) && /Hilsenen kan åpnes i ett år etter/.test(tekst) : (tekst.match(/Slettes ett år etter at hamsteren er sendt/g) || []).length === 2 && /fem år etter at regnskapsåret/.test(tekst) && !/tar vare på adresser og hilsener, står her/.test(tekst), side + '.html sier hvem som betaler returen, og hvor lenge vi lagrer');
   }
-  verksted = i => { i.firma = {}; }; verksted = verksted.toString();
+  // Angreskjemaet: fylles ut på siden, og blir til en ferdig e-post eller et ark
+  await page.goto(BASE + 'vilkar.html'); await page.locator('main a[href="angreskjema.html"]').click(); await page.locator('#vare').waitFor();
+  for (const [id, t] of [['vare', 'Skjevehamsteren, 1042'], ['mottatt', '3. januar'], ['navn', 'Åse Øvrebø'], ['adresse', 'Vei 1, 0150 Oslo'], ['dato', '5. januar']]) await page.locator('#' + id).fill(t);
+  const brev = await page.evaluate(() => { document.addEventListener('click', e => e.preventDefault(), { once: true }); const a = document.getElementById('sendEpost'); a.click(); return a.hidden ? '' : decodeURIComponent(a.href); });
+  check(/^mailto:hei@eksempel\.no\?subject=Angreskjema&body=/.test(brev) && /gå fra min\/vår avtale/.test(brev) && /Skjevehamsteren, 1042/.test(brev) && /mottatt den \(dato\): 3\. januar/.test(brev) && /Forbrukerens navn: Åse Øvrebø/.test(brev), 'angreskjemaet blir til en ferdig e-post', brev);
+  check(/Prøvefirma AS\s+Garnveien 1, 0150 Oslo/.test(await page.locator('.jus-firma').innerText()) && await bredde(page) <= 0, 'angreskjemaet viser hvem det skal til'); await shot('angreskjema');
+  await page.emulateMedia({ media: 'print' });
+  check(!(await page.locator('#skrivUt').isVisible()) && !(await page.locator('.logo').isVisible()) && await page.locator('#navn').evaluate(e => getComputedStyle(e).borderBottomWidth) === '1px', 'på papir er det bare skjemaet, med linjer å skrive på');
+  await page.emulateMedia({ media: 'screen' });
+  verksted = i => { i.firma = {}; i.lagring = { adresseDager: null, hilsenDager: null }; }; verksted = verksted.toString();
   for (const side of ['vilkar', 'personvern']) {
     await page.goto(BASE + side + '.html?frekk');
     const tekst = await page.locator('body').innerText();
     check(!/\[|\]/.test(tekst) && /Firmaopplysningene kommer her før vi åpner/.test(tekst) && !/org\.nr\./.test(tekst), side + '.html: mangler firmaet, sier siden det med vanlige ord');
     check((await page.locator('.logo').getAttribute('href')) === 'frekk/' && await bredde(page) <= 0, side + '.html: kommer man fra den frekke siden, fører logoen tilbake dit');
+    check(side === 'vilkar' ? !/Hilsenen kan åpnes i/.test(tekst) : /Hvor lenge vi tar vare på adresser og hilsener, står her før vi åpner\./.test(tekst) && !/Slettes/.test(tekst), side + '.html: er ikke tiden bestemt, lover siden ingenting');
   }
+  await page.goto(BASE + 'vilkar.html?frekk'); await page.locator('[data-angreskjema]').click(); await page.locator('#vare').waitFor();
+  check(/angreskjema\.html\?frekk$/.test(page.url()) && (await page.locator('.logo').getAttribute('href')) === 'frekk/' && !(await page.locator('#sendEpost').isVisible()) && /e-posten vår kommer her før vi åpner/.test(await page.locator('main').innerText()) && await bredde(page) <= 0, 'angreskjemaet fra den frekke siden, før firmaet er fylt ut');
   verksted = null;
 
   // Forhåndsvisningen i verkstedet ber om ferskt innhold

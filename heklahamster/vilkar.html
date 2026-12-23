@@ -31,6 +31,7 @@ if (/[?&]frekk\b/.test(location.search)) {
 <p class="jus-firma" data-med-firma hidden><span><span data-firma="navn"></span><i>, org.nr. <span data-firma="orgnr"></span></i></span><span><span data-firma="adresse"></span></span><span>E-post: <span data-firma="epost"></span></span><span>Telefon: <span data-firma="telefon"></span></span></p>
 <h2>Hva du kjøper</h2>
 <p>En heklet hamster på omtrent <span id="vCm">12</span> cm, med en personlig hilsen bak en kode og, hvis du vil, dine egne ord på magen. Hver hamster hekles for hånd. Den blir derfor litt annerledes enn på bildet, i farge, form og uttrykk.</p>
+<p data-lagring-om>Hilsenen kan åpnes i <span data-lagring="hilsen">ett år</span> etter at hamsteren er sendt. Så slettes den.</p>
 <p>Hamsteren er pynt for voksne, ikke en leke.</p>
 <h2>Pris og betaling</h2>
 <p id="vPris"><b>449 kr, alt er med.</b> Det gjelder hamsteren, ordene på magen, hilsenen og frakten i Norge. Det kommer ingenting i tillegg.</p>
@@ -42,7 +43,8 @@ if (/[?&]frekk\b/.test(location.search)) {
 <p>På siden «Følg bestillingen» kan du selv endre ordene og avbestille, helt til ordene er brodert. Adressen kan du rette til hamsteren er pakket. Lenken til siden får du når du bestiller.</p>
 <h2>Angrerett</h2>
 <p>En hamster med dine egne ord på magen lages etter din bestilling og får et tydelig personlig preg. <strong>Da gjelder ikke angreretten</strong>, etter angrerettloven § 22. Det er derfor vi lar deg avbestille helt til ordene er brodert.</p>
-<p>Kjøper du en hamster uten ord på magen, har du 14 dagers angrerett fra du eller mottakeren får pakken. Skriv til oss, så får du skjemaet og returadressen. <span data-mangler="Hvem som betaler returen. Angreskjemaet må også legges ved.">Hvem som betaler returen, står her før vi åpner.</span></p>
+<p>Kjøper du en hamster uten ord på magen, har du 14 dagers angrerett fra du eller mottakeren får pakken. Skriv til oss før fristen er ute, med egne ord eller i <a href="angreskjema.html" data-angreskjema>angreskjemaet</a>. Send hamsteren tilbake innen 14 dager etter at du skrev. <strong>Vi betaler returen.</strong></p>
+<p>Du får igjen alt du har betalt, senest 14 dager etter at du skrev til oss. Vi kan vente til hamsteren er kommet tilbake, eller til du viser at den er sendt.</p>
 <h2>Hvis noe er galt</h2>
 <p>Skriv til oss så snart du kan, gjerne med et bilde. Er det en feil ved varen, kan du klage etter forbrukerkjøpsloven. Fristen er minst to måneder fra du oppdaget feilen, og senest to år etter at du fikk varen, eller fem år for varer som er ment å vare vesentlig lenger.</p>
 <p>Blir vi ikke enige, kan du be Forbrukertilsynet om hjelp på <a href="https://www.forbrukertilsynet.no" rel="noopener">forbrukertilsynet.no</a>.</p>
@@ -62,7 +64,7 @@ if (/[?&]frekk\b/.test(location.search)) {
   var firma = !!(c.company && c.company.navn);
   document.querySelector('[data-uten-firma]').hidden = firma; document.querySelector('[data-med-firma]').hidden = !firma;
   document.getElementById('vBetaling').hidden = !!c.paymentEnabled;
-  if (document.documentElement.className) document.querySelector('.logo').href = 'frekk/';
+  if (document.documentElement.className) { document.querySelector('.logo').href = 'frekk/'; document.querySelector('[data-angreskjema]').href += '?frekk'; }
   if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
   document.getElementById('vCm').textContent = c.sizeCm;
   document.getElementById('vDager').textContent = c.shipWithinDays + (c.shipWithinDays === 1 ? ' virkedag' : ' virkedager');

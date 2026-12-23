@@ -51,6 +51,7 @@ const inn = (await k.api('innhold?side=varm')).j;
 lik('prisen er 449, alt inkludert', inn.priser, { hamster: 449, brodering: 0, frakt: 0 });
 er('hamsterne er der', inn.hamstere.length >= 12 && inn.butikk.apen === true);
 er('ingen hemmeligheter i innholdet', !/"dor"|"rydd"|user_id/.test(JSON.stringify(inn)));
+lik('adresser og hilsener lagres i ett år', inn.lagring, { adresseDager: 365, hilsenDager: 365 });
 const o1 = ordre(), r1 = await k.api('bestilling', o1);
 lik('bestilling', [r1.s, r1.j.pris?.sum, r1.j.prove, r1.j.nr?.slice(0, 5)], [201, 449, true, 'TEST-']);
 er('hemmelig avsender lagres ikke', r1.j.hilsen.avsender === '');
@@ -259,6 +260,14 @@ await eier.v('laget_lagre', { id: paa.id, ordre: p4.id }); lik('samme ord: hekle
 lik('samme hamster kan ikke gå til to', (await eier.v('laget_lagre', { id: paa.id, ordre: p2.id })).s, 404);
 await eier.v('avbestill', { id: p2.id, angre: true }); lik('tatt opp igjen, men hamsteren er brukt: må hekles på nytt', (await se(p2)).gjort.hekle, null);
 await eier.v('avbestill', { id: p4.id }); await eier.v('avbestill', { id: p4.id, angre: true }); lik('angret med en gang: får hamsteren sin tilbake', (await se(p4)).laget?.nr, paa.nr);
+
+// ---------- Kjøperen angrer på kjøpet, og hamsteren kommer i retur ----------
+const retur = await nyordre({ brodering: '' }); await gjor(retur, 'sjekk', 'hekle', 'pakke', 'sende');
+lik('en sendt bestilling kan ikke avbestilles før den er tilbake', (await eier.v('avbestill', { id: retur.id })).j.feil?.kode, 'sendt');
+await eier.v('steg', { ids: [retur.id], steg: 'sende', angre: true }); const tilbake = (await eier.v('avbestill', { id: retur.id, grunn: 'Angret på kjøpet' })).j, hjemme = (await hylla()).find((m) => m.nr === tilbake.paaHylla);
+lik('i retur: på hylla, uten ord', [hjemme?.ord, hjemme?.hamster, hjemme?.ordre], ['', 'skjev', null]);
+lik('og hilsenen kan ikke åpnes lenger', (await gjest.api('hilsen', { nokkel: retur.hilsenNokkel })).s, 404);
+const nesteKunde = await nyordre({ brodering: '' }); lik('hamsteren kan brukes til neste kunde', (await eier.v('laget_lagre', { id: hjemme.id, ordre: nesteKunde.id })).s, 200);
 await gjor(p3, 'sjekk', 'hekle'); const foer = (await hylla()).length; await eier.v('ordre_endre', { id: p3.id, hamster: 'polse' });
 lik('byttet hamster: den gamle på hylla, og en ny må hekles', [(await hylla()).length - foer, (await se(p3)).gjort.hekle], [1, null]);
 await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); er('byttet tilbake: den som var heklet, er der ennå', (await se(p3)).gjort.hekle !== null);
@@ -315,6 +324,7 @@ await db`insert into storage.objects (bucket_id, name, created_at) values ('hils
 lik('en glemt fil ryddes, en fersk får være', [await natt(), (await db`select name from storage.objects where bucket_id = 'hilsener' and name in ('glemt/fil', 'fersk/fil')`).map((r) => r.name)], [{ slettet: 1 }, ['fersk/fil']]);
 await eier.v('notat', { id: p1.id, tekst: 'Aud ringte fra 41234567' });
 await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 30, hilsenDager: 30 } }); await natt();
+lik('nettsiden sier det samme som nattjobben gjør', (await k.api('innhold?side=frekk')).j.lagring, { adresseDager: 30, hilsenDager: 30 });
 er('før fristen står alt', (await se(p1)).adresse === 'Ny vei 2');
 await db`update hh.orders set shipped_at = now() - interval '40 days' where id = ${p1.id}`; await natt(); const rest = await se(p1);
 er('etter fristen er alt om personene borte', !/Aud|Berg|vei|Bergen|41234567|eksempel|Glad i deg/i.test(JSON.stringify(rest)) && rest.nr === p1.nr && rest.priser.sum === 449, JSON.stringify(rest));

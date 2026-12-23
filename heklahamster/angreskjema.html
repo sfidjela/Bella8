@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e2e8da">
+<title>Angreskjema | Heklahamster.no</title>
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="assets/skrifter/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
+<link rel="stylesheet" href="css/style.css">
+<script>
+/* Kommer man fra den frekke siden (?frekk), får siden skriften og fargene derfra, og logoen fører tilbake dit. Teksten er den samme. */
+if (/[?&]frekk\b/.test(location.search)) {
+  document.documentElement.className = 'fra-frekk'; document.querySelector('meta[name="theme-color"]').content = '#f7e83d';
+  var skrift = document.createElement('link'); skrift.rel = 'stylesheet'; skrift.href = 'frekk/css/skrifter.css'; document.head.appendChild(skrift);
+}
+</script>
+</head>
+<body>
+<header class="top"><a class="logo" href="index.html">heklahamster<span>.</span>no</a></header>
+<main class="jus">
+<h1>Angreskjema</h1>
+<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger.</p>
+<p>Gjelder hamstere uten ord på magen. Du trenger ikke bruke skjemaet. En e-post med egne ord er like bra, så lenge du sender den innen 14 dager etter at du eller mottakeren fikk pakken. <a href="vilkar.html">Les mer i vilkårene</a>.</p>
+<form class="jus-skjema" id="skjema" autocomplete="off">
+<p><strong>Fyll ut og returner dette skjemaet dersom du ønsker å gå fra avtalen.</strong></p>
+<p>Utfylt skjema sendes til:</p>
+<p data-uten-firma>Navnet, adressen og e-posten vår kommer her før vi åpner.</p>
+<p class="jus-firma" data-med-firma hidden><span><span data-firma="navn"></span></span><span><span data-firma="adresse"></span></span><span>E-post: <span data-firma="epost"></span></span></p>
+<p>Jeg/vi underretter herved om at jeg/vi ønsker å gå fra min/vår avtale om kjøp av følgende varer:</p>
+<div class="field"><label for="vare">Hamsteren og ordrenummeret</label><input id="vare" name="vare" type="text" maxlength="120"></div>
+<div class="field"><label for="mottatt">Varen ble mottatt den (dato)</label><input id="mottatt" name="mottatt" type="text" maxlength="120"></div>
+<div class="field"><label for="navn">Forbrukerens navn</label><input id="navn" name="navn" type="text" maxlength="120" autocomplete="name"></div>
+<div class="field"><label for="adresse">Forbrukerens adresse</label><input id="adresse" name="adresse" type="text" maxlength="120" autocomplete="street-address"></div>
+<div class="field"><label for="dato">Dato</label><input id="dato" name="dato" type="text" maxlength="120"></div>
+<p class="jus-underskrift">Forbrukerens underskrift, hvis skjemaet sendes på papir</p>
+</form>
+<div class="jus-knapper"><a class="btn btn-blaa" id="sendEpost" href="#" hidden>Send på e-post</a><button class="btn" type="button" id="skrivUt">Skriv ut</button></div>
+</main>
+<script src="js/innhold.js?side=varm"></script>
+<script src="js/config.js"></script>
+<script src="js/hamstere.js"></script>
+<script src="js/felles.js"></script>
+<script>
+(function () {
+  var c = HH.config, f = c.company || {}, $ = function (id) { return document.getElementById(id); };
+  document.querySelector('[data-uten-firma]').hidden = !!f.navn; document.querySelector('[data-med-firma]').hidden = !f.navn;
+  if (document.documentElement.className) { document.querySelector('.logo').href = 'frekk/'; document.querySelector('main a[href="vilkar.html"]').href += '?frekk'; }
+  if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
+  $('skrivUt').addEventListener('click', function () { window.print(); });
+  // E-posten skrives ferdig av det som står i skjemaet.
+  var til = document.querySelector('[data-firma="epost"] a');
+  $('sendEpost').hidden = !til;
+  $('sendEpost').addEventListener('click', function () {
+    var linjer = ['Jeg/vi underretter herved om at jeg/vi ønsker å gå fra min/vår avtale om kjøp av følgende varer:', $('vare').value, ''];
+    ['mottatt', 'navn', 'adresse', 'dato'].forEach(function (id) { linjer.push(document.querySelector('label[for="' + id + '"]').textContent + ': ' + $(id).value); });
+    this.href = til.href + '?subject=' + encodeURIComponent('Angreskjema') + '&body=' + encodeURIComponent(linjer.join('\r\n'));
+  });
+  $('skjema').addEventListener('submit', function (e) { e.preventDefault(); });
+})();
+</script>
+</body>
+</html>

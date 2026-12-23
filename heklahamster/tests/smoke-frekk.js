@@ -194,6 +194,7 @@ async function run(label, contextOpts) {
   await page.locator('#grOpen').click();
   check(await page.locator('#grViewBody .gr-text span').first().evaluate(e => +getComputedStyle(e).opacity) === 1, 'det første ordet står der med en gang, så kortet er aldri tomt');
   check(/tenkte på deg/.test(await page.locator('#grViewBody .gr-text').textContent()) && await page.locator('#grViewBody .gr-report').count() === 0 && (await page.locator('#grViewBody [data-stitch]').textContent()) === ht, 'avhøret kan prøves fra forsiden, med ordene kunden har skrevet');
+  check(/Vi sletter hilsenen ett år etter at hamsteren ble sendt\./.test(await page.locator('#grOpened').innerText()), 'mottakeren får vite hvor lenge hilsenen ligger der');
   await shot('avhor-forside');
   await page.goBack();
   check(await til(async () => page.locator('#grView').isHidden()) && page.url().startsWith(SIDE) && await page.evaluate(() => !document.getElementById('site').inert && scrollY > 0), 'Tilbake lukker avhøret, og kunden står der hen sto på forsiden');
@@ -260,6 +261,7 @@ async function run(label, contextOpts) {
   // Hilsentyper
   await page.locator('#gtLyd').check({ force: true });
   check(await page.locator('#panelLyd').isVisible() && !(await page.locator('#panelTekst').isVisible()), 'lydhilsen viser opplasting');
+  check(/Vi sletter det etter ett år\. Hamsteren blir de ikke kvitt\./.test(await page.locator('.field-lead').first().innerText()), 'den som lager hilsenen, får vite hvor lenge den ligger der');
   await page.locator('#flowNext').click();
   check(await page.locator('#mediaErr').isVisible(), 'lyd uten fil stoppes med feilmelding');
   await page.locator('#audioFile').setInputFiles({ name: 'notat.txt', mimeType: 'text/plain', buffer: Buffer.from('hei') });
