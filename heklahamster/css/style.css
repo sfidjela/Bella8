@@ -89,7 +89,7 @@ h3 { font-size: 1.3rem; }
 .hero-fine { font-size: .95rem; color: var(--dempet); }
 .hero-art { display: flex; flex-direction: column; gap: 16px; width: min(100%, clamp(300px, calc((100svh - 250px) * .8), 470px)); justify-self: end; }
 .hero-cut { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
-.hero-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.hero-thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .hero-thumbs button { padding: 0; border: 0; background: none; aspect-ratio: 1; border-radius: var(--r); overflow: hidden; opacity: .72; transition: opacity .2s; }
 .hero-thumbs button:hover, .hero-thumbs button[aria-pressed="true"] { opacity: 1; }
 .hero-thumbs button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--lav), 0 0 0 5px var(--nype); }
@@ -300,6 +300,8 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 110px; }
 .adm-status.s-brodert { background: var(--dis); }
 .adm-status.s-venter_adresse { background: #f3dcdc; }
 .adm-status.s-sendt { background: var(--mose); color: var(--hvit); }
+.adm-brand { font-size: .9rem; border: 1px solid var(--linje); border-radius: 99px; padding: 1px 12px; }
+.adm-brand.b-frekk { background: #f7e83d; border-color: #171717; color: #171717; }
 .adm-paid, .adm-card time, .adm-mail { font-size: .92rem; color: var(--dempet); }
 .adm-card time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .adm-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 16px 0; }
@@ -335,8 +337,9 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 110px; }
   .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 14px; }
   .hero-copy { display: contents; }
   .hero h1 { order: 1; } .hero .lead { order: 2; margin-top: -12px; } .hero-art { order: 3; justify-self: stretch; width: 100%; } .hero-form { order: 4; width: 100%; margin: 0; }
-  .hero-art { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 12px; align-items: start; }
-  .hero-thumbs { grid-template-columns: 1fr; }
+  .hero-art { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero-thumbs { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 6px; margin: -6px; }
+  .hero-thumbs button { flex: 0 0 58px; scroll-snap-align: start; }
   .hero-form .btn { width: 100%; }
   .slik { grid-template-columns: 1fr; } .final .sydd { aspect-ratio: 4 / 3; }
   .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 26px; }

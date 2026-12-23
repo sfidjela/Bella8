@@ -20,6 +20,7 @@ overrides = ("HH.config.singleFile=true;"
              "HH.config.model=function(id){return 'assets/3d/'+id+'.wasm';};")
 
 scripts = [assets_js, read('js/vendor/qrcode.js'), read('js/config.js'), overrides,
+           read('js/hamstere.js'), read('js/felles.js'),
            read('js/store.js'), read('js/greeting.js'), read('js/view3d.js'), read('js/app.js')]
 
 out = ('<title>Heklahamster.no</title>\n'

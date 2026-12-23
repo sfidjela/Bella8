@@ -127,13 +127,13 @@
         if (current !== me) return;
         me.ready = true;
         var b3 = toggle.querySelector('[data-pv="3d"]'); b3.textContent = 'Se rundt';
-        setMode(userMode || 'foto');
+        setMode(userMode || (cfg.view3dFirst ? '3d' : 'foto'));
       });
       v.addEventListener('error', function () { toggle.hidden = true; });
       box.appendChild(v);
     }).catch(function () { toggle.hidden = true; });
     }
-    if (userMode === '3d') start();
+    if (userMode === '3d' || (!userMode && cfg.view3dFirst)) start();
   }
 
   HH.view3d = { mount: mount, setText: setText };

@@ -4,6 +4,8 @@
 window.HH = window.HH || {};
 
 HH.config = {
+  brand: 'varm',              // hvilken nettside: 'varm' (roten) eller 'frekk' (frekk/)
+
   // FUNKSJONSFLAGG
   paymentEnabled: false,      // Ikke sett til true før Vipps/Stripe er konfigurert og godkjent.
   demo: true,                 // Viser demo-merking og lagrer alt lokalt i nettleseren.
@@ -46,80 +48,21 @@ HH.config = {
   modelViewerSrc: 'js/vendor/model-viewer.min.js',
   model: function (id) { return 'assets/3d/' + id + '.glb'; },
 
-  /* belly: hvor broderingen plasseres på bildet (prosent av bildet).
-     model: hvor broderingen festes på 3D-modellen (punkt og retning på magen). */
-  products: [
-    {
-      id: 'lang', name: 'Langhamsteren', nameHtml: 'Lang&shy;hamsteren',
-      line: 'Strekker seg litt lenger for andre.',
-      tint: 'rosa', belly: { x: 50, y: 60, w: 30 }, model: { pos: '0 -0.17 0.19', normal: '0 0 1' }
-    },
-    {
-      id: 'skjev', name: 'Skjevehamsteren', nameHtml: 'Skjeve&shy;hamsteren',
-      line: 'Går sine egne veier, og finner alltid hjem.',
-      tint: 'blaa', belly: { x: 53, y: 68, w: 36 }, model: { pos: '0 -0.26 0.59', normal: '0 0 1' }
-    },
-    {
-      id: 'bust', name: 'Bustehamsteren', nameHtml: 'Buste&shy;hamsteren',
-      line: 'Bustete på utsiden, myk hele veien inn.',
-      tint: 'gul', belly: { x: 50, y: 66, w: 42 }, model: { pos: '0 -0.32 0.48', normal: '0 0 1' }
-    },
-    {
-      id: 'feit', name: 'Tjukkhamsteren', nameHtml: 'Tjukk&shy;hamsteren',
-      line: 'Rund i formen og varm i hjertet.',
-      tint: 'fersken', belly: { x: 50, y: 69, w: 32 }, model: { pos: '0 -0.27 0.88', normal: '0 0 1' }
-    }
-  ],
+  // Tekstene denne nettsiden bruker om hver hamster. Bilder og mål ligger i js/hamstere.js.
+  hamsterTexts: {
+    skjev: { line: 'Går sine egne veier, og finner alltid hjem.' },
+    polse: { line: 'Lener seg gjerne på noen.' },
+    glis: { line: 'Blir glad av å se deg.' },
+    stripe: { line: 'Går i sin fineste genser hver dag.' },
+    lang: { line: 'Strekker seg litt lenger for andre.' },
+    tann: { line: 'Én tann, og et stort smil.' },
+    banan: { line: 'Bøyer seg etter dem den er glad i.' },
+    bust: { line: 'Bustete på utsiden, myk hele veien inn.' },
+    klump: { line: 'Laget for å bli holdt rundt.' },
+    rest: { line: 'Alt garnet som ble til overs, fikk bli med.' },
+    feit: { line: 'Rund i formen og varm i hjertet.' },
+    trott: { line: 'Hviler litt. Det er lov.' }
+  },
 
   embroiderySuggestions: ['Glad i deg', 'Du er savnet', 'Takk for deg', 'God bedring', 'Heia deg', 'Tenker på deg']
 };
-
-/* Prisen for en bestilling. Samme regnestykke må gjøres på serveren. */
-HH.priceOf = function (draft) {
-  var emb = String(draft.embroidery || '').trim() ? HH.config.embroideryPriceNok : 0;
-  var c = HH.config;
-  return { base: c.priceNok, embroidery: emb, shipping: c.shippingNok, total: c.priceNok + emb + c.shippingNok };
-};
-
-HH.product = function (id) {
-  return HH.config.products.find(function (p) { return p.id === id; }) || null;
-};
-
-/* Teller synlige tegn (ikke UTF-16-enheter), slik at emoji og æøå telles som ett tegn. */
-HH.chars = function (text) {
-  if (window.Intl && Intl.Segmenter) {
-    return Array.from(new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(text), function (s) { return s.segment; });
-  }
-  return Array.from(text);
-};
-HH.clampChars = function (text, max) {
-  var c = HH.chars(text.replace(/[\r\n]+/g, ' '));
-  return c.length > max ? c.slice(0, max).join('') : c.join('');
-};
-
-HH.esc = function (s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
-};
-
-/* Skriftstørrelse for broderingen, i prosent av bildebredden. Regnes ut slik at det lengste ordet
-   alltid får plass på lappen, og kort tekst helst deles på to linjer. */
-HH.stitchSize = function (product, text) {
-  var t = String(text || '').trim();
-  var longest = t.split(/\s+/).reduce(function (m, word) { return Math.max(m, HH.chars(word).length); }, 3);
-  var perLine = Math.max(longest, Math.ceil(HH.chars(t).length / 2) + 1);
-  return Math.max(2.6, Math.min(10, product.belly.w / (0.5 * perLine + 1.9))).toFixed(2);
-};
-
-/* Hamsterbilde med brodert tekst. Brukes i forhåndsvisning, oppsummering og på hilsensiden. */
-HH.hamsterFigure = function (product, embroidery, opts) {
-  opts = opts || {};
-  var b = product.belly;
-  var text = embroidery || '';
-  return '<figure class="hamster tint-' + product.tint + (opts.cls ? ' ' + opts.cls : '') + '">' +
-    '<img src="' + HH.config.img(product.id) + '" alt="' + HH.esc(product.name) + ', heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
-    '<span class="stitch" data-stitch style="left:' + b.x + '%;top:' + b.y + '%;max-width:' + b.w + '%;width:max-content;--fs:' + HH.stitchSize(product, text) + '"' + (text ? '' : ' hidden') + '>' + HH.esc(text) + '</span>' +
-    '</figure>';
-};
-

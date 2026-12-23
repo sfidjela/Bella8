@@ -4,7 +4,9 @@
    Se docs/supabase-schema.sql for tabellene funksjonene er tenkt å gå mot. */
 'use strict';
 (function () {
-  var DRAFT_KEY = 'hh_draft_v1';
+  var BRAND = HH.config.brand || 'varm';
+  var DRAFT_KEY = 'hh_draft_v1' + (BRAND === 'varm' ? '' : '_' + BRAND);   // hver nettside har sin egen kladd
+  var DRAFT_MEDIA = 'draft-media' + (BRAND === 'varm' ? '' : '-' + BRAND);
   var ORDERS_KEY = 'hh_orders_v1';
   var mem = {};          // reserve når nettleseren blokkerer lagring
   var dbPromise = null;
@@ -69,9 +71,9 @@
     // ----- Kladd (det kunden holder på å fylle ut) -----
     loadDraft: function () { return lsGet(DRAFT_KEY); },
     saveDraft: function (draft) { lsSet(DRAFT_KEY, draft); },
-    clearDraft: function () { lsDel(DRAFT_KEY); return kvDel('draft-media'); },
-    saveDraftMedia: function (file) { return file ? kvPut('draft-media', file) : kvDel('draft-media'); },
-    loadDraftMedia: function () { return kvGet('draft-media'); },
+    clearDraft: function () { lsDel(DRAFT_KEY); return kvDel(DRAFT_MEDIA); },
+    saveDraftMedia: function (file) { return file ? kvPut(DRAFT_MEDIA, file) : kvDel(DRAFT_MEDIA); },
+    loadDraftMedia: function () { return kvGet(DRAFT_MEDIA); },
 
     /* ----- Opprett ordre -----
        Senere: POST til server → ordrekladd → betalingslenke → webhook markerer betalt.
@@ -82,7 +84,7 @@
       var now = new Date().toISOString();
 
       var greeting = {
-        token: token,
+        token: token, brand: BRAND,
         productId: draft.product,
         embroidery: draft.embroidery,
         type: draft.greetType,                       // 'tekst' | 'lyd' | 'video'
@@ -94,7 +96,7 @@
       var ask = draft.addrMode === 'spor';
       var price = HH.priceOf(draft);
       var order = {
-        id: orderId, createdAt: now,
+        id: orderId, brand: BRAND, createdAt: now,
         // Status i produksjon: venter_betaling → betalt → brodert → sendt. «paid» settes kun av betalings-webhook.
         status: ask ? 'venter_adresse' : 'ny', paid: false,
         productId: draft.product, embroidery: draft.embroidery,
@@ -173,10 +175,11 @@
     /* ----- Meld fra om hilsen (misbruk / sletting) – lagres lokalt i demo ----- */
     reportGreeting: function (token) { return kvPut('report-' + token, { at: new Date().toISOString() }); },
 
-    greetingUrl: function (token) {
+    /* brand: hvilken nettside hilsenen hører til. Ordreoversikten i roten skriver ut lapper for begge. */
+    greetingUrl: function (token, brand) {
       var base = HH.config.greetingBaseUrl;
       if (!base) {
-        try { base = new URL('hilsen.html', location.href).href.split('#')[0]; }
+        try { base = new URL((brand && brand !== BRAND ? brand + '/' : '') + 'hilsen.html', location.href).href.split('#')[0]; }
         catch (e) { base = 'hilsen.html'; }
       }
       return base + '#' + token;

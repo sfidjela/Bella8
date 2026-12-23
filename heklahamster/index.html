@@ -18,10 +18,18 @@
 <!-- Strukturerte data. Pris og lagerstatus (offers) legges til når pris er godkjent og varene finnes. -->
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ItemList","name":"Heklahamstere","itemListElement":[
-{"@type":"ListItem","position":1,"item":{"@type":"Product","name":"Langhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Strekker seg litt lenger for andre.","brand":{"@type":"Brand","name":"Heklahamster"}}},
-{"@type":"ListItem","position":2,"item":{"@type":"Product","name":"Skjevehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Går sine egne veier, og finner alltid hjem.","brand":{"@type":"Brand","name":"Heklahamster"}}},
-{"@type":"ListItem","position":3,"item":{"@type":"Product","name":"Bustehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Bustete på utsiden, myk hele veien inn.","brand":{"@type":"Brand","name":"Heklahamster"}}},
-{"@type":"ListItem","position":4,"item":{"@type":"Product","name":"Tjukkhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Rund i formen og varm i hjertet.","brand":{"@type":"Brand","name":"Heklahamster"}}}
+{"@type":"ListItem","position":1,"item":{"@type":"Product","name":"Skjevehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Går sine egne veier, og finner alltid hjem.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":2,"item":{"@type":"Product","name":"Pølsehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Lener seg gjerne på noen.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":3,"item":{"@type":"Product","name":"Glishamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Blir glad av å se deg.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":4,"item":{"@type":"Product","name":"Stripehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Går i sin fineste genser hver dag.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":5,"item":{"@type":"Product","name":"Langhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Strekker seg litt lenger for andre.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":6,"item":{"@type":"Product","name":"Tannhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Én tann, og et stort smil.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":7,"item":{"@type":"Product","name":"Bananhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Bøyer seg etter dem den er glad i.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":8,"item":{"@type":"Product","name":"Bustehamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Bustete på utsiden, myk hele veien inn.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":9,"item":{"@type":"Product","name":"Klumphamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Laget for å bli holdt rundt.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":10,"item":{"@type":"Product","name":"Resthamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Alt garnet som ble til overs, fikk bli med.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":11,"item":{"@type":"Product","name":"Tjukkhamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Rund i formen og varm i hjertet.","brand":{"@type":"Brand","name":"Heklahamster"}}},
+{"@type":"ListItem","position":12,"item":{"@type":"Product","name":"Trøtthamsteren","description":"Heklet hamster med brodert tekst og personlig QR-hilsen. Hviler litt. Det er lov.","brand":{"@type":"Brand","name":"Heklahamster"}}}
 ]}
 </script>
 </head>
@@ -64,12 +72,12 @@
 
   <section class="band" id="hamsterne">
     <div class="band-head">
-      <h2>Fire hamstere. Ingen er helt like.</h2>
-      <p class="lead">De er litt skjeve i sømmen, akkurat som oss andre. Velg den som minner deg om mottakeren.</p>
+      <h2>Mange hamstere. Ingen er helt like.</h2>
+      <p class="lead">Hver hamster hekles for seg, så det finnes aldri to av samme. Velg den som minner deg om mottakeren, så lager vi en i samme ånd.</p>
     </div>
     <div class="products" id="products"></div>
     <p class="facts" id="facts"></p>
-    <p class="fineprint" data-demo-note>Bildene er konseptbilder. Butikken er ikke åpnet ennå.</p>
+    <p class="fineprint" data-demo-note>Bildene er konseptbilder. Her kommer bilder av hamsterne vi lager, etter hvert som de blir ferdige.</p>
   </section>
 
   <svg class="traad" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path d="M130 0C130 80 420 50 640 90S900 110 900 160"/></svg>
@@ -141,7 +149,7 @@
     <!-- Steg 1 -->
     <section class="fstep" data-step="1" hidden>
       <h2 class="fstep-title" tabindex="-1">Hvilken hamster passer?</h2>
-      <p class="fstep-lead">Trykk på den du vil sende.</p>
+      <p class="fstep-lead">Trykk på den du liker best. Din blir laget for seg, så den blir litt annerledes enn på bildet.</p>
       <div class="pick" id="pick" role="radiogroup" aria-label="Velg hamster"></div>
     </section>
 
@@ -288,6 +296,8 @@
 
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/config.js"></script>
+<script src="js/hamstere.js"></script>
+<script src="js/felles.js"></script>
 <script src="js/store.js"></script>
 <script src="js/greeting.js"></script>
 <script src="js/lookup.js"></script>

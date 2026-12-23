@@ -1,5 +1,5 @@
 {
-  "merknad": "Produktfeed for heklahamster.no. Pris er plassholder til den er godkjent. Ingen lagerstatus er oppgitt fordi varene ikke er produsert ennå.",
+  "merknad": "Produktfeed for heklahamster.no. Pris er plassholder til den er godkjent. Ingen lagerstatus er oppgitt fordi varene ikke er produsert ennå. Hver hamster hekles for seg og blir unik. Bildene viser eksempler.",
   "valuta": "NOK",
   "prisErPlassholder": false,
   "broderingTillegg": 79,
@@ -8,11 +8,95 @@
   "sendesInnenVirkedager": 5,
   "bruk": "Pynt for voksne. Ikke en leke, ikke egnet for barn under 14 år.",
   "broderingMaksTegn": 20,
-  "hilsentyper": ["tekst", "lyd", "video"],
+  "hilsentyper": [
+    "tekst",
+    "lyd",
+    "video"
+  ],
   "produkter": [
-    { "id": "lang", "navn": "Langhamsteren", "beskrivelse": "Strekker seg litt lenger for andre.", "pris": 249, "bilde": "assets/lang.webp" },
-    { "id": "skjev", "navn": "Skjevehamsteren", "beskrivelse": "Går sine egne veier, og finner alltid hjem.", "pris": 249, "bilde": "assets/skjev.webp" },
-    { "id": "bust", "navn": "Bustehamsteren", "beskrivelse": "Bustete på utsiden, myk hele veien inn.", "pris": 249, "bilde": "assets/bust.webp" },
-    { "id": "feit", "navn": "Tjukkhamsteren", "beskrivelse": "Rund i formen og varm i hjertet.", "pris": 249, "bilde": "assets/feit.webp" }
+    {
+      "id": "skjev",
+      "navn": "Skjevehamsteren",
+      "beskrivelse": "Går sine egne veier, og finner alltid hjem.",
+      "pris": 249,
+      "bilde": "assets/skjev.webp"
+    },
+    {
+      "id": "polse",
+      "navn": "Pølsehamsteren",
+      "beskrivelse": "Lener seg gjerne på noen.",
+      "pris": 249,
+      "bilde": "assets/polse.webp"
+    },
+    {
+      "id": "glis",
+      "navn": "Glishamsteren",
+      "beskrivelse": "Blir glad av å se deg.",
+      "pris": 249,
+      "bilde": "assets/glis.webp"
+    },
+    {
+      "id": "stripe",
+      "navn": "Stripehamsteren",
+      "beskrivelse": "Går i sin fineste genser hver dag.",
+      "pris": 249,
+      "bilde": "assets/stripe.webp"
+    },
+    {
+      "id": "lang",
+      "navn": "Langhamsteren",
+      "beskrivelse": "Strekker seg litt lenger for andre.",
+      "pris": 249,
+      "bilde": "assets/lang.webp"
+    },
+    {
+      "id": "tann",
+      "navn": "Tannhamsteren",
+      "beskrivelse": "Én tann, og et stort smil.",
+      "pris": 249,
+      "bilde": "assets/tann.webp"
+    },
+    {
+      "id": "banan",
+      "navn": "Bananhamsteren",
+      "beskrivelse": "Bøyer seg etter dem den er glad i.",
+      "pris": 249,
+      "bilde": "assets/banan.webp"
+    },
+    {
+      "id": "bust",
+      "navn": "Bustehamsteren",
+      "beskrivelse": "Bustete på utsiden, myk hele veien inn.",
+      "pris": 249,
+      "bilde": "assets/bust.webp"
+    },
+    {
+      "id": "klump",
+      "navn": "Klumphamsteren",
+      "beskrivelse": "Laget for å bli holdt rundt.",
+      "pris": 249,
+      "bilde": "assets/klump.webp"
+    },
+    {
+      "id": "rest",
+      "navn": "Resthamsteren",
+      "beskrivelse": "Alt garnet som ble til overs, fikk bli med.",
+      "pris": 249,
+      "bilde": "assets/rest.webp"
+    },
+    {
+      "id": "feit",
+      "navn": "Tjukkhamsteren",
+      "beskrivelse": "Rund i formen og varm i hjertet.",
+      "pris": 249,
+      "bilde": "assets/feit.webp"
+    },
+    {
+      "id": "trott",
+      "navn": "Trøtthamsteren",
+      "beskrivelse": "Hviler litt. Det er lov.",
+      "pris": 249,
+      "bilde": "assets/trott.webp"
+    }
   ]
 }

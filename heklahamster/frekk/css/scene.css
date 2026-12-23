@@ -1,0 +1,178 @@
+/* Toppen og eskeåpningen.
+   Bruker nyere CSS: scroll-driven animations, View Transitions, @starting-style, subgrid-fritt
+   områdeoppsett, svh og container-enheter. Alt er lagt oppå en versjon som virker uten. */
+
+/* ---------- Frittstående hamster med lapp ---------- */
+.cut { position: relative; display: block; aspect-ratio: var(--ar); height: 100%; max-width: 100%; container-type: inline-size; }
+.cut img { width: 100%; height: 100%; object-fit: contain; }
+.cut-lapp {
+  position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; rotate: -4deg;
+  width: max-content; max-width: var(--w); padding: .34em .7em .4em; text-align: center; text-wrap: balance;
+  font-family: var(--hand); font-size: calc(var(--fs) * 1cqw); line-height: .95; color: var(--traad);
+  background: var(--filt); border: .09em solid var(--filtkant); outline: .06em dashed rgba(43, 27, 18, .45); outline-offset: -.24em;
+  border-radius: 46% 54% 48% 52% / 56% 48% 52% 44%; box-shadow: 0 .12em .18em rgba(0, 0, 0, .28);
+}
+
+/* ---------- Toppen ---------- */
+.hero {
+  position: relative; display: grid; overflow: clip;
+  grid-template: "top art" auto "form art" 1fr / minmax(0, 1.02fr) minmax(0, .98fr);
+  min-height: min(760px, calc(100svh - 68px));
+}
+.hero-top { grid-area: top; padding: clamp(24px, 4svh, 56px) 0 0 var(--gutter-l); position: relative; z-index: 2; pointer-events: none; }
+.hero h1 { font-size: clamp(3.4rem, min(11.4vw, 19svh), 11.5rem); line-height: .86; white-space: nowrap; }
+.hero-form { grid-area: form; align-self: end; padding: 20px 20px clamp(22px, 4svh, 52px) var(--gutter-l); display: flex; flex-direction: column; align-items: flex-start; gap: 14px; position: relative; z-index: 3; }
+.hero-form label { font-weight: 800; font-size: clamp(1.15rem, 1.7vw, 1.5rem); }
+.hero-field { position: relative; width: min(100%, 460px); }
+.hero-field input {
+  width: 100%; padding: 14px 74px 12px 16px; font-family: var(--hand); font-size: clamp(1.6rem, 2.3vw, 2.1rem); line-height: 1.1;
+  background: var(--hvit); border: var(--strek); border-radius: 0; box-shadow: var(--skygge);
+}
+.hero-field input::placeholder { color: #77736a; opacity: 1; }
+.hero-field .count { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-size: .9rem; }
+.hero .hero-fine { display: block; margin: 0; }
+.hero-art { grid-area: art; padding: 0; display: grid; place-items: end center; min-height: 0; border-left: var(--strek); }
+.hero-cut {
+  position: absolute; inset: 5% 0 0; margin: 0; padding: 0; border: 0; background: none;
+  display: grid; justify-items: center; align-items: end;
+}
+.hero-cut .cut { height: 100%; width: auto; max-width: 92%; min-height: 0; transform-origin: 50% 100%; animation: hero-pust 4.6s ease-in-out infinite; }
+.hero-cut img { transform: none; border: 0; box-shadow: none; }
+.hero-art img { border: 0; box-shadow: none; transform: none; }
+.hero-cut:active .cut { scale: 1.04 .95; transition: scale .08s; }
+@keyframes hero-pust { 0%, 100% { transform: rotate(-1.4deg) scaleY(1); } 50% { transform: rotate(1.4deg) scaleY(1.015); } }
+.hero .sticker { right: 4%; top: 5%; z-index: 2; }
+.hero .hero-pen { left: 4%; bottom: auto; top: 9%; z-index: 2; }
+.hero-thumbs { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(6, 60px); margin: 0 0 18px; background: var(--papir); border: var(--strek); box-shadow: var(--skygge); }
+.hero-thumbs button { width: 60px; height: 60px; padding: 6px; border: 0; border-radius: 0; background: none; }
+.hero-thumbs button[aria-pressed="true"] { background: var(--gul); }
+.hero-thumbs img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Bytte av hamster: den gamle dyttes ut, den nye spretter opp. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+::view-transition-group(hamster) { animation-duration: .42s; animation-timing-function: cubic-bezier(.3, 1.3, .5, 1); z-index: 5; }
+::view-transition-old(hero-hamster) { animation: ut .18s ease-in both; }
+::view-transition-new(hero-hamster) { animation: opp .46s linear(0, .55 18%, 1.09 42%, .97 64%, 1.01 82%, 1) both; }
+@keyframes ut { to { transform: translateX(-60%) rotate(-24deg); opacity: 0; } }
+@keyframes opp { from { transform: translateY(100%); } }
+@view-transition { navigation: auto; }
+
+/* ---------- Eskeåpningen: stillestående grunnversjon ---------- */
+.scene { background: var(--rosa); border-block: var(--strek); --b: clamp(220px, min(60vw, 48svh), 430px); }
+.scene-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 24px; padding-block: clamp(56px, 8vw, 104px); padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+.scene-caps { display: grid; gap: 26px; }
+.scene-caps h2 { font-size: clamp(1.6rem, 3vw, 2.8rem); }
+.scene-caps p { font-size: 1.1rem; font-weight: 600; max-width: 24em; margin-top: 6px; }
+.scene-caps .btn { margin-top: 16px; }
+.scene-art { position: relative; display: grid; place-items: end center; min-height: calc(var(--b) * 1.75); }
+.eske { position: relative; width: var(--b); height: calc(var(--b) * .62); }
+.eske-bak { position: absolute; inset: 0; background: #a9743b; border: var(--strek); }
+.eske-hull { position: absolute; inset: calc(var(--b) * -1.2) 0 0; overflow: clip; }
+.eske-ham { position: absolute; left: 0; right: 0; bottom: calc(var(--b) * .16); height: calc(var(--b) * 1.3); display: grid; justify-items: center; align-items: end; }
+.eske-ham .cut { height: 100%; width: auto; max-width: 88%; min-height: 0; }
+.eske-front { position: absolute; inset: 42% 0 0; background: #d6a062; border: var(--strek); }
+.eske-tape { position: absolute; left: 50%; top: 0; width: 15%; height: 46%; translate: -50% 0; background: #f0dcb4; border: var(--strek); border-top: 0; }
+.eske-til { position: absolute; left: 7%; bottom: 12%; font-size: calc(var(--b) * .066); background: var(--papir); padding: .3em .6em .15em; border: 2px solid var(--penn); rotate: -3deg; }
+.klaff { position: absolute; top: 42%; width: 50%; height: 26%; background: #e4b277; border: var(--strek); }
+.klaff-v { left: 0; transform-origin: 0 0; rotate: 158deg; }
+.klaff-h { right: 0; transform-origin: 100% 0; rotate: -158deg; }
+.eske-qr { position: absolute; left: 50%; top: 40%; width: calc(var(--b) * .25); margin-left: calc(var(--b) * .12); padding: calc(var(--b) * .055) calc(var(--b) * .02) calc(var(--b) * .02); background: #f0dcb4; border: 2px solid var(--blekk); transform-origin: 50% -12%; rotate: 9deg; z-index: 2; }
+.eske-qr::before { content: ""; position: absolute; left: 50%; bottom: 96%; width: 3px; height: calc(var(--b) * .08); background: var(--penn); }
+.eske-qr canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.tlf {
+  position: absolute; right: 0; bottom: 0; width: calc(var(--b) * .5); aspect-ratio: 9 / 17; padding: calc(var(--b) * .045);
+  background: var(--rosa); color: var(--blekk); border: calc(var(--b) * .022) solid var(--blekk); border-radius: calc(var(--b) * .06); rotate: 6deg;
+  display: flex; flex-direction: column; gap: calc(var(--b) * .035); font-size: calc(var(--b) * .043); line-height: 1.15;
+}
+.tlf-brand { font-weight: 800; }
+.tlf-txt { font-family: var(--hand); font-size: 1.6em; line-height: 1.05; background: var(--papir); border: 2px solid; padding: .5em; }
+.tlf-hvem { font-weight: 800; background: var(--gul); border: 2px solid; padding: .55em .3em; text-align: center; margin-top: auto; }
+.tlf-svar { font-family: var(--display); font-size: 1.55em; line-height: .95; letter-spacing: -.04em; color: var(--penn); text-align: center; rotate: -5deg; }
+
+/* ---------- Eskeåpningen: styrt av rullingen ---------- */
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scene { height: 520svh; view-timeline: --eske block; }
+    .scene-stage { position: sticky; top: 0; height: 100svh; overflow: clip; padding-block: 0; }
+    .scene-stage, .scene-caps li, .eske, .eske-ham, .eske-ham .cut-lapp, .eske-qr, .klaff, .eske-front, .tlf, .tlf-svar { animation: linear both; animation-timeline: --eske; animation-range: contain 0% contain 100%; }
+    .scene-stage { animation-name: sc-farge; }
+    .scene-caps { display: grid; align-items: center; }
+    .scene-caps li { grid-area: 1 / 1; animation-name: sc-tekst; }
+    .scene-caps h2 { font-size: clamp(2.7rem, 7.2vw, 7.4rem); line-height: .9; }
+    .scene-caps p { font-size: clamp(1.1rem, 1.6vw, 1.5rem); margin-top: 16px; }
+    .scene-caps li:nth-child(1) { animation-name: sc-ut; animation-range: contain 0% contain 19%; }
+    .scene-caps li:nth-child(2) { animation-range: contain 19% contain 39%; }
+    .scene-caps li:nth-child(3) { animation-range: contain 39% contain 59%; }
+    .scene-caps li:nth-child(4) { animation-range: contain 59% contain 79%; }
+    .scene-caps li:nth-child(5) { animation-name: sc-inn; animation-range: contain 79% contain 86%; }
+    .eske { animation-name: sc-eske; }
+    .klaff-v { animation-name: sc-klaff-v; }
+    .klaff-h { animation-name: sc-klaff-h; }
+    .eske-ham { animation-name: sc-ham; }
+    .eske-ham .cut-lapp { animation-name: sc-lapp; }
+    .eske-qr { animation-name: sc-qr; }
+    .tlf { animation-name: sc-tlf; }
+    .tlf-svar { animation-name: sc-svar; }
+
+    /* Produktkortene retter seg opp på vei inn (synlige hele tiden). */
+    .products .product { animation: sc-kort linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    .products .product:hover, .products .product:focus-visible { animation: none; }
+  }
+}
+@keyframes sc-farge { 0%, 17% { background: var(--gul); color: var(--blekk); } 21%, 37% { background: var(--rosa); color: var(--blekk); } 41%, 57% { background: var(--papir); color: var(--blekk); } 61%, 77% { background: var(--blaa); color: var(--hvit); } 81%, 100% { background: var(--gul); color: var(--blekk); } }
+@keyframes sc-ut { 0%, 82% { opacity: 1; transform: none; visibility: visible; } 100% { opacity: 0; transform: translateY(-60px); visibility: hidden; } }
+@keyframes sc-inn { 0% { opacity: 0; transform: translateY(60px); visibility: hidden; } 100% { opacity: 1; transform: none; visibility: visible; } }
+@keyframes sc-tekst { 0% { opacity: 0; transform: translateY(60px); visibility: hidden; } 16%, 82% { opacity: 1; transform: none; visibility: visible; } 100% { opacity: 0; transform: translateY(-60px); visibility: hidden; } }
+@keyframes sc-eske { 0% { transform: translateY(12%); } 5% { transform: none; } 7% { transform: rotate(-3deg); } 9% { transform: rotate(3deg); } 11% { transform: rotate(-4deg) translateY(-3%); } 13% { transform: rotate(3deg); } 15%, 60% { transform: none; } 67%, 100% { transform: translateX(-22%); } }
+@keyframes sc-klaff-v { 0%, 16% { rotate: 0deg; top: 16%; } 24%, 100% { rotate: 158deg; top: 42%; } }
+@keyframes sc-klaff-h { 0%, 17% { rotate: 0deg; top: 16%; } 25%, 100% { rotate: -158deg; top: 42%; } }
+@keyframes sc-ham { 0%, 19% { transform: translateY(105%); } 27% { transform: translateY(-9%) rotate(3deg); } 31% { transform: translateY(3%) rotate(-2deg); } 35%, 41% { transform: none; } 48%, 58% { transform: translateY(-6%) scale(1.06); } 64%, 100% { transform: none; } }
+@keyframes sc-lapp { 0%, 40% { scale: 0; rotate: -50deg; } 46% { scale: 1.35; rotate: 6deg; } 50%, 100% { scale: 1; rotate: -4deg; } }
+@keyframes sc-qr { 0%, 58% { scale: 0; rotate: 70deg; } 62% { scale: 1; rotate: -24deg; } 65% { rotate: 22deg; } 69% { rotate: 0deg; } 73%, 100% { scale: 1; rotate: 9deg; } }
+@keyframes sc-tlf { 0%, 60% { transform: translate(300%, 30%) rotate(30deg); } 68%, 100% { transform: none; } }
+@keyframes sc-svar { 0%, 83% { scale: 3; opacity: 0; } 88%, 100% { scale: 1; opacity: 1; } }
+@keyframes sc-kort { from { transform: translateY(70px) rotate(7deg); } }
+
+/* Lapper og meldinger som dukker opp, toner inn uten JavaScript. */
+.err, .suggest { transition: opacity .18s, translate .18s; }
+@starting-style { .err, .suggest { opacity: 0; translate: 0 -6px; } }
+
+@media (max-width: 760px) {
+  .hero { grid-template: "top" auto "art" minmax(250px, 1fr) "form" auto / 100%; min-height: calc(100svh - 64px); }
+  .hero-top { padding: 18px var(--gutter-r) 0 var(--gutter-l); }
+  .hero-top .eyebrow { margin-bottom: 8px; font-size: .7rem; }
+  .hero h1 { font-size: clamp(3rem, 17.5vw, 6.2rem); }
+  .hero-art { border: 0; border-block: var(--strek); margin-top: 14px; overflow: visible; place-items: end start; }
+  .hero-cut { inset: -30px 0 0 30%; }
+  .hero-cut .cut { max-width: 100%; }
+  .hero .sticker { width: 78px; height: 78px; font-size: .64rem; right: auto; left: 14px; top: 14px; }
+  .hero .hero-pen { display: none; }
+  .hero-thumbs { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 0 12px var(--gutter-l); max-width: calc(100% - var(--gutter-l) - var(--gutter-r)); }
+  .hero-thumbs button { flex: 0 0 46px; width: 46px; height: 46px; padding: 4px; }
+  .hero-form { padding: 16px var(--gutter-r) 20px var(--gutter-l); gap: 10px; }
+  .hero-form .btn { width: 100%; min-height: 54px; }
+  .hero-field { width: 100%; }
+  .hero .hero-fine { font-size: .84rem; }
+  .scene { --b: clamp(190px, min(66vw, 36svh), 340px); }
+  .scene-stage { grid-template: auto minmax(0, 1fr) / 100%; gap: 16px; align-items: start; }
+  @supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+    @media (prefers-reduced-motion: no-preference) {
+      .scene-stage { padding-block: max(36px, 6svh) 5svh; align-items: stretch; }
+      .scene-caps { align-items: start; }
+      .scene-caps h2 { font-size: clamp(2.5rem, 13.4vw, 4.6rem); }
+      .scene-art { min-height: 0; }
+    }
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .hero h1 { font-size: 4rem; }
+  .scene-caps h2 { font-size: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-cut .cut { animation: none; } }
+#hamsterne { overflow-x: clip; }
+.scene { overflow-x: clip; }
+.eske { translate: -14% 0; }
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) { .eske { translate: none; } }
+}

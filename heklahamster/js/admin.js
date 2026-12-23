@@ -54,7 +54,7 @@
       var r = o.recipient, next = NEXT[o.status];
       return '<article class="adm-card" data-id="' + esc(o.id) + '">' +
         '<header><span class="adm-id">' + esc(o.id) + '</span><span class="adm-status s-' + esc(o.status) + '">' + esc(label(o.status)) + '</span>' +
-          '<span class="adm-paid">' + (o.paid ? 'Betalt' : 'Ikke betalt (demo)') + '</span><time>' + date(o.createdAt) + '</time></header>' +
+          '<span class="adm-brand b-' + esc(o.brand || 'varm') + '">' + (o.brand === 'frekk' ? 'Frekk' : 'Varm') + '</span><span class="adm-paid">' + (o.paid ? 'Betalt' : 'Ikke betalt (demo)') + '</span><time>' + date(o.createdAt) + '</time></header>' +
         '<div class="adm-body">' +
           '<div><h3>' + esc(p.name) + '</h3>' +
             '<p class="adm-emb">' + (o.embroidery ? 'Brodér: <b class="pen">' + esc(o.embroidery) + '</b>' : 'Ingen brodering') + '</p>' +
@@ -74,8 +74,8 @@
   function labelHtml(o) {
     var p = HH.product(o.productId) || { name: o.productId }, r = o.recipient;
     return '<section class="lbl">' +
-      '<div class="lbl-tag"><img src="' + qrDataUrl(HH.store.greetingUrl(o.greetingToken)) + '" alt="">' +
-        '<p class="lbl-say">Skann meg, det er<br>en hilsen til deg</p><p class="lbl-id">' + esc(o.id) + '</p></div>' +
+      '<div class="lbl-tag"><img src="' + qrDataUrl(HH.store.greetingUrl(o.greetingToken, o.brand)) + '" alt="">' +
+        '<p class="lbl-say">' + (o.brand === 'frekk' ? 'Skann meg.<br>Jeg kan forklare.' : 'Skann meg, det er<br>en hilsen til deg') + '</p><p class="lbl-id">' + esc(o.id) + '</p></div>' +
       '<div class="lbl-slip"><p class="lbl-id">' + esc(o.id) + '</p>' +
         '<p><b>' + esc(p.name) + '</b></p>' +
         '<p>Brodering: <b>' + (o.embroidery ? '«' + esc(o.embroidery) + '»' : 'ingen') + '</b></p>' +
