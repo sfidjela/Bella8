@@ -28,8 +28,9 @@
   function when() {
     if (o.steg === 'avbestilt') return '';
     if (o.steg === 'sendt') return 'Sendt ' + HH.dateText(o.gjort.sende) + '.';
-    if (o.prove) return o.frist ? 'Var den ekte, ville vi sendt den senest ' + HH.dateText(o.frist) + '.' : '';
-    if (!o.frist) return 'Vi sender den innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
+    var ute = 'innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
+    if (o.prove) return 'En ekte bestilling ville blitt sendt ' + (o.frist ? 'senest ' + HH.dateText(o.frist) + '.' : ute);
+    if (!o.frist) return 'Vi sender den ' + ute;
     var late = new Date(o.frist + 'T23:59:59') < new Date();
     return late ? 'Vi er forsinket. Den skulle vært sendt ' + HH.dateText(o.frist) + '. Beklager.' : 'Den sendes senest ' + HH.dateText(o.frist) + '.';
   }
@@ -56,21 +57,30 @@
   }
   var foot = function (yes, no) { return '<p class="err" id="sakErr" role="alert" hidden></p><div class="sak-knapper"><button class="btn" type="submit">' + yes + '</button><button class="link" type="button" data-lukk>' + no + '</button></div></form>'; };
 
+  /* Skjemaet står der raden sto, så saksmappen fortsatt er én liste. */
+  var inList = function (label, html) { return '<div><dt class="visually-hidden">' + label + '</dt><dd>' + html + '</dd></div>'; };
+
   function wordsRow() {
-    if (open === 'ord') return '<form class="form sak-skjema" id="fOrd" novalidate>' + input('bOrd', 'Hva skal det stå på magen?', o.brodering, 'class="er-ord" autocapitalize="sentences" spellcheck="false"') +
-      '<p class="field-meta"><span>Du ser det på hamsteren mens du skriver.</span><span class="count" id="bCount"></span></p>' + foot('Bruk de nye ordene', 'La det stå');
-    return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : o.slettet ? 'Slettet' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">Endre ordene</button>' : '') + '</dd></div>';
+    if (open === 'ord') return inList('På magen', '<form class="form sak-skjema" id="fOrd" novalidate>' + input('bOrd', 'Hva skal det stå på magen?', o.brodering, 'class="er-ord" autocapitalize="sentences" spellcheck="false"') +
+      '<p class="field-meta"><span id="bHjelp" role="status"></span><span class="count" id="bCount"></span></p>' + (o.brodering ? foot('Bruk de nye ordene', 'La det stå') : foot('Broder dette', 'La den være naken')));
+    return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : o.slettet ? 'Slettet' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">' + (o.brodering ? 'Endre ordene' : 'Skriv ord på magen') + '</button>' : '') + '</dd></div>';
+  }
+  /* Bare at den finnes og hva slags. Hva den sier, vet kunden, og ingen andre har noe med det. */
+  function greetingRow() {
+    if (o.hilsen == null) return '';
+    var kind = { tekst: 'Tekst', lyd: 'Lyd', video: 'Video' }[o.hilsen];
+    return '<div class="sak-rad"><dt>Hilsen</dt><dd>' + (o.slettet ? 'Slettet' : kind ? kind + (o.steg === 'avbestilt' ? '' : '. Den venter bak koden.') : 'Ingen. Da må magen si alt.') + '</dd></div>';
   }
   function addressRow() {
-    if (open === 'adresse') return '<form class="form sak-skjema" id="fAdr" novalidate>' + input('bNavn', 'Hvem skal ha den?', o.mottaker, 'maxlength="80"') + input('bAdr', 'Gateadresse', o.adresse, 'maxlength="120"') +
-      '<div class="field-row">' + input('bPostnr', 'Postnr.', o.postnr, 'maxlength="4" inputmode="numeric"') + input('bSted', 'Sted', o.sted, 'maxlength="60"') + '</div>' + foot('Send den hit', 'Ikke endre noe');
-    return '<div class="sak-rad"><dt>Skal til</dt><dd>' + (o.slettet ? 'Slettet' : esc(o.mottaker) + '<br>') + (o.slettet ? '' : o.adresse ? esc(o.adresse) + '<br>' + esc(o.postnr + ' ' + o.sted) : o.venterAdresse ? 'Adressen mangler' : 'Adressen er skrevet av ' + esc(first()) + ', så den viser vi ikke her') +
+    if (open === 'adresse') return inList('Skal til', '<form class="form sak-skjema" id="fAdr" novalidate>' + input('bNavn', 'Hvem skal ha den?', o.mottaker, 'maxlength="80"') + input('bAdr', 'Gateadresse', o.adresse, 'maxlength="120"') +
+      '<div class="field-row">' + input('bPostnr', 'Postnr.', o.postnr, 'maxlength="4" inputmode="numeric"') + input('bSted', 'Sted', o.sted, 'maxlength="60"') + '</div><p class="note zip-note" id="bPostnrNote" role="status"></p>' + foot('Send den hit', 'Ikke endre noe'));
+    return '<div class="sak-rad"><dt>Skal til</dt><dd>' + (o.slettet ? 'Slettet' : esc(o.mottaker) + '<br>') + (o.slettet ? '' : o.adresse ? esc(o.adresse) + '<br>' + esc(o.postnr + ' ' + o.sted) : o.venterAdresse ? 'Adressen mangler' : 'Vi har adressen. Den viser vi ikke her.') +
       (o.kanEndreAdresse && o.adresse ? '<button class="link" type="button" data-apne="adresse">Rett adressen</button>' : '') + '</dd></div>';
   }
   function missing() {
     if (!o.venterAdresse || o.steg === 'avbestilt' || open === 'adresse') return '';
-    return '<div class="sak-mangler"><h2>' + esc(first()) + ' har ikke svart.</h2><p>Vi spør om adressen på SMS. Kjenner du ' + esc(first()) + ' rett, er det raskere å gjøre det selv.</p>' +
-      '<div class="sak-knapper">' + (o.adresseNokkel ? '<button class="btn btn-small" type="button" id="bKopier">Kopier lenken</button>' : '') + '<button class="link" type="button" data-apne="adresse">Skriv adressen selv</button></div>' +
+    return '<div class="sak-mangler"><h2>Vi mangler adressen til ' + esc(first()) + '.</h2><p>' + (o.prove ? 'Når vi har åpnet, spør vi på SMS.' : 'Vi spør på SMS.') + ' Kjenner du ' + esc(first()) + ' rett, er det raskere å gjøre det selv.</p>' +
+      '<div class="sak-knapper">' + (o.adresseNokkel ? '<button class="btn btn-small" type="button" id="bKopier">Kopier lenken</button>' : '') + (o.kanEndreAdresse ? '<button class="link" type="button" data-apne="adresse">Skriv adressen selv</button>' : '') + '</div>' +
       '<p id="bKopiert" role="status"></p></div>';
   }
   function cancelRow() {
@@ -78,21 +88,23 @@
       var mail = cfg.company && cfg.company.epost;
       return o.steg === 'avbestilt' || o.steg === 'sendt' ? '' : '<p class="fineprint">Den er kommet for langt til å avbestilles her.' + (mail ? ' Skriv til <a href="mailto:' + esc(encodeURI(mail)) + '">' + esc(mail) + '</a> hvis noe er galt.' : '') + '</p>';
     }
-    if (open === 'avbestill') return '<form class="form sak-skjema" id="fAvb" novalidate><h2 tabindex="-1" id="bAvbTittel">Vil du henlegge saken?</h2><p>Da blir det ingen hamster til ' + esc(first()) + '. Dette kan ikke angres.</p>' + foot('Ja, avbestill', 'Nei, la den gå');
+    if (open === 'avbestill') return '<form class="form sak-skjema" id="fAvb" novalidate><h2 tabindex="-1" id="bAvbTittel">Vil du henlegge saken?</h2><p>Da blir det ingen hamster til ' + esc(first()) + ', og hilsenen slutter å virke. Dette kan ikke angres.</p>' +
+      '<p class="err" id="sakErr" role="alert" hidden></p><div class="sak-knapper"><button class="btn" type="button" data-lukk>Nei, hekle den</button><button class="link" type="submit">Ja, avbestill</button></div></form>';      // den store knappen er den som kan gjøres om
     return '<button class="link" type="button" data-apne="avbestill">Avbestill</button>';
   }
 
   function draw(message) {
     var s = story();
+    HH.sak.oppdater(token, o);      // så kvitteringen på forsiden ikke viser gamle ord, eller en sak som er henlagt
     document.title = s[0].replace(/\.$/, '') + ' (' + o.nr + ')';
     root.innerHTML = '<div class="gr sak">' + wall() + '<div class="gr-side">' +
       '<div class="sak-topp"><p class="case-no">Sak <b>' + esc(o.nr) + '</b></p><h1 class="gr-title" tabindex="-1" id="sakTittel">' + esc(s[0]) + '</h1><p class="gr-lead">' + esc(s[1]) + ' ' + esc(when()) + '</p>' +
+        (o.prove ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
         (o.sporing ? '<p><a class="btn" href="https://sporing.posten.no/sporing/' + esc(encodeURIComponent(o.sporing)) + '" target="_blank" rel="noopener">Følg pakken hos Posten</a></p>' : '') +
         '<p class="sak-si" id="sakSi" role="status" tabindex="-1">' + esc(message || '') + '</p>' + missing() + '</div>' +
-      '<div class="summary sak-mappe"><h2 class="summary-title">Saksmappe</h2><dl>' + wordsRow() + addressRow() +
+      '<div class="summary sak-mappe"><h2 class="summary-title">Saksmappe</h2><dl>' + wordsRow() + greetingRow() + addressRow() +
         '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div></dl>' + cancelRow() + '</div>' +
-      (o.prove ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
-      (o.steg === 'avbestilt' || o.steg === 'sendt' ? '<a class="btn" href="index.html">' + (o.steg === 'sendt' ? 'Finn neste offer' : 'Send en annen') + '</a>' : '') +
+      (o.steg === 'avbestilt' || o.steg === 'sendt' ? '<a class="btn" href="index.html">' + (o.steg === 'sendt' ? 'Du slapp unna. Send en til.' : 'Send en annen') + '</a>' : '') +
       '</div></div>';
     if (message) $('sakSi').focus();
     if (open) openForm();
@@ -102,19 +114,23 @@
   function openForm() {
     if (open === 'ord') {
       var i = $('bOrd'), max = cfg.embroideryMax, lapp = $('sakHam').querySelector('.lapp');
-      var show = function () { var v = HH.clampChars(i.value, max); if (v !== i.value) i.value = v; $('bCount').textContent = HH.chars(v).length + '/' + max; if (lapp) HH.setLapp(lapp, v); };
+      // Hilsenen er alt levert, så her sier vi bare hva nålen ikke kan.
+      var show = function () {
+        var sewn = HH.sew(i, max), n = HH.chars(sewn.text).length;
+        $('bCount').textContent = n + '/' + max; $('bCount').classList.toggle('is-full', n >= max);
+        $('bHjelp').innerHTML = n >= max ? '<b>Magen er full.</b>' : sewn.note ? '<b>Nålen kan bokstaver, tall og tegn, men ikke emoji.</b>' : 'Maks ' + max + ' tegn. Vi leser dem før vi broderer.';
+        if (lapp) HH.setLapp(lapp, sewn.text);
+      };
       i.addEventListener('input', show); show(); i.focus();
       $('fOrd').addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim() === o.brodering) return shut(); change({ brodering: i.value.trim() }, { brodering: 'bOrd' }, function () { return 'Lagret. Nå skal det stå «' + o.brodering + '».'; }); });
     }
     if (open === 'adresse') {
-      HH.addressLookup($('bAdr'), function (a) { $('bAdr').value = a.address; $('bPostnr').value = a.zip; $('bSted').value = a.city; ['bAdr', 'bPostnr', 'bSted'].forEach(fine); });
-      $('bPostnr').addEventListener('input', function (e) {
-        var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-        if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('bPostnr') && $('bPostnr').value === zip) { $('bSted').value = c; fine('bSted'); } });
-      });
+      HH.addressLookup($('bAdr'), function (a) { $('bAdr').value = a.address; $('bPostnr').value = a.zip; $('bSted').value = a.city; $('bPostnrNote').textContent = ''; ['bAdr', 'bPostnr', 'bSted'].forEach(fine); });
+      HH.zipField($('bPostnr'), $('bPostnrNote'), function (city) { $('bSted').value = city; fine('bSted'); });
       $('fAdr').addEventListener('submit', function (e) {
         e.preventDefault();
-        change({ navn: $('bNavn').value, adresse: $('bAdr').value, postnr: $('bPostnr').value, sted: $('bSted').value, ventet: o.venterAdresse }, { navn: 'bNavn', adresse: 'bAdr', postnr: 'bPostnr', sted: 'bSted' }, function () { return 'Lagret. Den skal til ' + o.adresse + '.'; });
+        var street = $('bAdr').value.trim();      // svaret viser den ikke når mottakeren også kan ha skrevet den
+        change({ navn: $('bNavn').value, adresse: $('bAdr').value, postnr: $('bPostnr').value, sted: $('bSted').value, ventet: o.venterAdresse }, { navn: 'bNavn', adresse: 'bAdr', postnr: 'bPostnr', sted: 'bSted' }, function () { return 'Lagret. Den skal til ' + (o.adresse || street) + '.'; });
       });
       $(o.adresse ? 'bNavn' : 'bAdr').focus();
     }
@@ -164,7 +180,7 @@
     }, function (r) {
       o = r;
       if (o) return draw();
-      root.innerHTML = '<div class="gr-missing">' + HH.brandLine() + '<h1 class="gr-title">Den saken har vi ikke.</h1><p class="gr-lead">Lenken er feil eller ikke hel. Åpne den fra e-posten en gang til, eller kopier hele lenken.</p><a class="btn" href="index.html">Til heklahamster.no</a></div>';
+      root.innerHTML = HH.nobody('Den saken har vi ikke.', 'Lenken er feil eller ikke hel. Åpne den der du fant den en gang til, og få med hele.', '<a class="btn" href="index.html">Til heklahamster.no</a>');
     });
   }
   window.addEventListener('hashchange', load);

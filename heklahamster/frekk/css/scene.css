@@ -9,7 +9,6 @@
 ::view-transition-new(hero-hamster) { animation: opp .46s linear(0, .55 18%, 1.09 42%, .97 64%, 1.01 82%, 1) both; }
 @keyframes ut { to { transform: translateX(-60%) rotate(-24deg); opacity: 0; } }
 @keyframes opp { from { transform: translateY(100%); } }
-@view-transition { navigation: auto; }
 
 /* ---------- Bevisfotoet: stillestående grunnversjon ---------- */
 .scene { background: var(--gul); border-block: var(--strek); }
@@ -24,6 +23,7 @@
 .scene-caps { display: grid; gap: 40px; align-content: center; padding: 48px var(--gutter-r) 48px clamp(24px, 4vw, 60px); }
 .scene-caps h2 { font-size: clamp(2.2rem, 4.9vw, 5.2rem); }
 .scene-caps p { font-size: clamp(1.1rem, 1.5vw, 1.35rem); font-weight: 600; max-width: 24em; margin-top: 14px; }
+.scene-caps .btn { margin-top: 18px; }
 
 /* ---------- Bevisfotoet: styrt av rullingen ---------- */
 @supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {

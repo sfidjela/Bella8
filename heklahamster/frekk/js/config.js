@@ -33,7 +33,7 @@ HH.config = {
   // Settes til true av forhåndsvisningsbygget, der alt ligger i én fil.
   singleFile: false,
 
-  shopUrl: 'https://heklahamster.no',   // det kunden deler videre
+  shopUrl: new URL('./', location.href).href,   // det kunden deler videre, og koden i eskebildet: denne siden, ikke den varme
   contactEmail: 'hei@heklahamster.no', // eksempel – ikke opprettet ennå
 
   // Bildestier. Forhåndsvisningsbygget bytter disse ut med innebygde bilder.
@@ -50,13 +50,13 @@ HH.config = {
   // line: kort omtale. mark: kjennetegn. alibi: hva den sier selv. garn: fargen på garnavtrykket.
   // cut: utklippet i frekk/assets. ar: bredde / høyde. x, y, w (og h): plassen på magen, i prosent av bredden.
   hamsterTexts: {
-    skjev: { line: 'Så ingenting. Så det to steder.', mark: 'Ett øye på deg, ett på døra.', alibi: '«Jeg så ingenting. Og jeg så det fra to kanter.»', garn: '#b4622a',
+    skjev: { line: 'Så ingenting. Så det to steder.', mark: 'Ett øye på deg, ett på døra.', alibi: '«Spør det andre øyet.»', garn: '#b4622a',
       cut: { ar: '594 / 866', x: 56, y: 71, w: 58 } },
     polse: { line: 'Nekter for å være en pølse. Vi hadde ikke spurt.', mark: 'Lang, grå og litt for nær deg i køen.', alibi: '«Jeg lå i kjøleskapet.» Angret på formuleringen.', garn: '#85837f',
       cut: { ar: '468 / 851', x: 41, y: 73, w: 55 } },
     glis: { line: 'Smiler på en måte som får folk til å kjenne etter lommeboka.', mark: 'Samme uttrykk i bryllup og begravelse.', alibi: 'Smilte i stedet for å svare.', garn: '#7f8f45',
       cut: { ar: '549 / 777', x: 48, y: 74, w: 66 } },
-    stripe: { line: 'Hevder at stripene er en genser.', mark: 'Røde striper fra øre til fot.', alibi: 'Hadde akkurat gått da det skjedde, som alltid.', garn: '#b0402f',
+    stripe: { line: 'Hevder at stripene er en genser.', mark: 'Røde striper fra øre til fot.', alibi: 'Mener at dere leter etter en sebra.', garn: '#b0402f',
       cut: { ar: '544 / 807', x: 62, y: 74, w: 58 } },
     lang: { line: 'Kommer inn i rommet i to omganger.', mark: 'To tenner og ingen midje.', alibi: 'Var på kjøkkenet og i stua samtidig.', garn: '#d9b48a',
       cut: { ar: '367 / 967', x: 46, y: 65, w: 66, h: 86 } },
@@ -85,5 +85,5 @@ HH.config = {
     { who: 'Mamma', why: 'Du ringer for sjelden.', says: 'Spurte om du spiser nok.' }
   ],
 
-  embroiderySuggestions: ['Din lille idiot', 'Hvorfor?', 'Du vet hva du gjorde', 'Unnskyld', 'Gratulerer, antar vi', 'Dette er din feil', 'Det var ikke meg']
+  embroiderySuggestions: ['Din lille idiot', 'Hvorfor?', 'Du vet hva du gjorde', 'Unnskyld', 'Gratulerer, tror jeg', 'Dette er din feil', 'Det var ikke meg', 'Du skylder meg']
 };

@@ -61,10 +61,10 @@ const ordre = async nr => (await db`select * from hh.orders where no = ${nr}`)[0
 
 async function run(label, contextOpts) {
   console.log('\n== ' + label + ' ==');
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const errors = [], utenfra = new Set(), ip = '10.7.' + Math.floor(Math.random() * 250) + '.' + Math.floor(Math.random() * 250);
   const kontekst = async mer => {
-    const c = await browser.newContext({ locale: 'nb-NO', timezoneId: 'Europe/Oslo', permissions: ['clipboard-read', 'clipboard-write'], ...contextOpts, ...mer });
+    const c = await browser.newContext({ locale: 'nb-NO', timezoneId: 'Europe/Oslo', permissions: ['clipboard-read', 'clipboard-write', 'microphone'], ...contextOpts, ...mer });
     // Adresseregisteret simuleres, så testen ikke er avhengig av nettet.
     await c.route('https://ws.geonorge.no/**', route => {
       const u = new URL(route.request().url());
@@ -110,7 +110,8 @@ async function run(label, contextOpts) {
   check(imgs.length >= 6 && imgs.every(i => i.ok), 'alle bilder på forsiden lastes (' + imgs.length + ')', imgs.filter(i => !i.ok).map(i => i.src).join(', '));
   const iButikken = (await db`select count(*)::int as n from hh.hamsters where active`)[0].n;
   check(iButikken >= 12 && await page.locator('#products .product').count() === iButikken, 'alle ' + iButikken + ' hamstere i produktlisten');
-  check(/12 cm/.test(await page.locator('#facts').textContent()) && /5 virkedager/.test(await page.locator('#facts').textContent()), 'størrelse og leveringstid vises på forsiden');
+  check(/12 cm/.test(await page.locator('#facts').textContent()) && /ville blitt sendt senest [a-zø]+dag \d+\.\s[a-z]+\. Så bruker posten noen dager\./.test(await page.locator('#facts').textContent()), 'størrelsen og datoen den ville blitt sendt, står på forsiden', await page.locator('#facts').textContent());
+  check(/ingen penger trekkes/.test(await tekst('.hero-prove')) && await page.locator('.hero-prove').isVisible(), 'toppen av forsiden sier at alt er prøver');
   check(/ikke en leke/.test(await page.locator('#facts').textContent()), 'forsiden sier at hamsteren er pynt, ikke leke');
   check(/Tjukkhamsteren/.test(await tekst('#products')), 'Tjukkhamsteren har nytt navn');
   check(await bredde(page) <= 0, 'ingen sidelengs rulling på forsiden', await bredde(page) + 'px');
@@ -126,7 +127,7 @@ async function run(label, contextOpts) {
 
   // Tekstene eierne kan endre i verkstedet
   const nokler = await page.evaluate(() => [...document.querySelectorAll('[data-tekst]')].map(e => ({ n: e.dataset.tekst, barn: [...e.children].filter(b => b.tagName !== 'BR').length })));
-  check(nokler.length >= 15 && nokler.length <= 30 && new Set(nokler.map(t => t.n)).size === nokler.length && nokler.every(t => /^[a-z0-9.-]{1,60}$/.test(t.n) && !t.barn), nokler.length + ' tekster kan endres i verkstedet, med gyldige nøkler',
+  check(nokler.length >= 15 && nokler.length <= 40 && new Set(nokler.map(t => t.n)).size === nokler.length && nokler.every(t => /^[a-z0-9.-]{1,60}$/.test(t.n) && !t.barn), nokler.length + ' tekster kan endres i verkstedet, med gyldige nøkler',
     nokler.filter(t => t.barn).map(t => t.n).join(', '));
 
   // Toppen: skriv rett på hamsteren
@@ -134,6 +135,20 @@ async function run(label, contextOpts) {
   const ht = await page.locator('#heroText').inputValue();
   check(ht.length === 20 && (await page.locator('#heroCut .cut-lapp').textContent()) === ht, 'teksten i toppen havner på hamsteren og stopper på 20 tegn');
   check((await page.locator('#sceneHam .cut-lapp').textContent()) === ht, 'samme tekst følger med inn i eskeåpningen');
+  check(/Magen er full/.test(await tekst('#heroSi')) && await page.locator('#heroCount.is-full').count() === 1, 'er det ikke plass til mer, får kunden vite det');
+  await page.locator('#heroText').fill('Hei 🐹du');
+  check((await page.locator('#heroText').inputValue()) === 'Hei du' && /Nålen kan bokstaver, tall og tegn/.test(await tekst('#heroSi')), 'emoji tas bort i toppen, med forklaring');
+  await page.locator('#heroText').fill(ht);
+  check(await page.locator('#heroSi').textContent() === '', 'og beskjeden er borte når det er plass igjen');
+  // Koden på merkelappen i eska, og det kunden deler, går til denne siden og ikke den varme
+  const kode = await page.evaluate(url => {
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    const c = document.getElementById('sceneQr'), n = qr.getModuleCount(), s = c.width / (n + 6), x = c.getContext('2d');
+    let likt = Number.isInteger(s);
+    for (let r = 0; r < n && likt; r++) for (let k = 0; k < n; k++) if ((x.getImageData((k + 3.5) * s, (r + 3.5) * s, 1, 1).data[0] < 128) !== qr.isDark(r, k)) likt = false;
+    return { likt, deles: HH.config.shopUrl };
+  }, SIDE);
+  check(kode.likt && kode.deles === SIDE, 'koden i eskebildet og lenken man deler, går til den frekke siden', JSON.stringify(kode));
   await page.locator('[data-hero="bust"]').click();
   await page.waitForFunction(() => /kutt-bust/.test(document.querySelector('#heroCut img').src), null, { timeout: 1500 });
   await page.waitForTimeout(600);
@@ -160,7 +175,8 @@ async function run(label, contextOpts) {
   // Rekka og de mistenkte
   await page.locator('[data-suspect="trott"]').click();
   check(/Sovnet under avhøret/.test(await page.locator('#dossier').innerText()) && await page.locator('#dossier [data-pick="trott"]').isVisible(), 'å peke ut en hamster åpner mappen dens');
-  for (let i = 0; i < 5; i++) await page.locator('.note-card').nth(i).click();
+  check(await page.locator('.note-card').first().locator('em').isVisible() && /Fire igjen/.test(await tekst('#verdict')) && await page.locator('.note-card u:visible').count() === 4, 'den første mistenkte er alt avhørt, så man ser hva de andre gjør');
+  for (let i = 1; i < 5; i++) await page.locator('.note-card').nth(i).click();
   check(/Alle nekter/.test(await page.locator('#verdict').innerText()), 'alle mistenkte nekter når de blir spurt');
 
   // Eskeåpningen: spill gjennom med rulling
@@ -172,6 +188,14 @@ async function run(label, contextOpts) {
     seen.push(await page.evaluate(() => [...document.querySelectorAll('.scene-caps li')].map((l, i) => getComputedStyle(l).visibility === 'visible' && +getComputedStyle(l).opacity > 0.9 ? i + 1 : 0).filter(Boolean).join('')));
   }
   check(seen.join(',') === '1,2,3', 'eskeåpningen viser én tekst om gangen, i rekkefølge', seen.join(','));
+  // «Avhør en nå»: et eksempel på hilsenen, rett fra forsiden. Tilbake lukker avhøret, ikke siden.
+  await page.locator('#avhorEn').click();
+  await page.locator('#grOpen').click();
+  check(await page.locator('#grViewBody .gr-text span').first().evaluate(e => +getComputedStyle(e).opacity) === 1, 'det første ordet står der med en gang, så kortet er aldri tomt');
+  check(/tenkte på deg/.test(await page.locator('#grViewBody .gr-text').textContent()) && await page.locator('#grViewBody .gr-report').count() === 0 && (await page.locator('#grViewBody [data-stitch]').textContent()) === ht, 'avhøret kan prøves fra forsiden, med ordene kunden har skrevet');
+  await shot('avhor-forside');
+  await page.goBack();
+  check(await til(async () => page.locator('#grView').isHidden()) && page.url().startsWith(SIDE) && await page.evaluate(() => !document.getElementById('site').inert && scrollY > 0), 'Tilbake lukker avhøret, og kunden står der hen sto på forsiden');
   await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); localStorage.clear(); });
   await page.reload(); await page.waitForLoadState('load');
 
@@ -208,8 +232,9 @@ async function run(label, contextOpts) {
   check([...emb].length === 20, 'brodering kuttes på 20 tegn', JSON.stringify(emb));
   check((await page.locator('#preview [data-stitch]').textContent()) === emb, 'broderingen vises på hamsteren');
   check((await page.locator('#embCount').textContent()) === '20/20', 'tegntelleren viser 20/20');
-  await page.locator('#emb').fill('🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹🐹');
-  check((await page.locator('#embCount').textContent()) === '20/20', 'emoji telles som ett tegn hver');
+  check(/Magen er full/.test(await tekst('#embHelp')) && /Trusler og hets broderer vi ikke/.test(await tekst('#embHelp')), 'fullt felt sies med ord, og grensen for hva vi broderer står der');
+  await page.locator('#emb').fill('🐹🐹🐹');
+  check((await page.locator('#emb').inputValue()) === '' && (await page.locator('#embCount').textContent()) === '0/20' && /Emoji legger du i hilsenen/.test(await tekst('#embErr')), 'emoji på magen tas bort, og kunden får vite hvorfor');
   await page.locator('#embChips .chip').first().click();
   check((await page.locator('#emb').inputValue()) === 'Din lille idiot', 'forslag fyller inn brodering');
   const stitchBox = await page.locator('#preview [data-stitch]').boundingBox();
@@ -246,6 +271,20 @@ async function run(label, contextOpts) {
   check(await page.locator('#mediaErr').isHidden() && await page.locator('#videoPreview video').count() === 1, 'en film uten oppgitt filtype kjennes igjen på navnet');
   await page.locator('#gtTekst').check({ force: true });
   await page.locator('#greetText').fill('Jeg så denne og tenkte på deg. Beklager.');
+  check(/merkelapp rundt halsen/.test(await tekst('.field-lead')), 'steg 2 forklarer koden der hilsenen skrives');
+
+  // Avhøret slik mottakeren får det, med kundens egen tekst eller lyd, før noe er sendt
+  const proev = async hva => { await page.locator('#seForst').click(); await page.locator('#grOpen').click(); return hva(); };
+  check(await proev(async () => (await page.locator('#grViewBody .gr-text').textContent()) === 'Jeg så denne og tenkte på deg. Beklager.' && (await page.locator('#grViewBody [data-stitch]').textContent()) === 'Din lille idiot' && await page.locator('#grViewBody .gr-report').count() === 0), '«Se det slik mottakeren får det» viser kundens egne ord');
+  await page.goBack();
+  check(await til(async () => page.locator('#grView').isHidden()) && await page.locator('.fstep[data-step="2"]').isVisible() && await fokus(page) === 'seForst', 'Tilbake lukker avhøret og blir i steg 2');
+  await page.locator('#gtLyd').check({ force: true });
+  check(await proev(() => til(async () => page.evaluate(() => { const m = document.getElementById('grMedia'); return m && m.readyState > 0 && m.src.startsWith('blob:'); }))), 'og lyden kan høres der også');
+  await page.locator('#grViewClose').click();
+  check(await til(async () => page.evaluate(() => (history.state.hhSteps || []).slice(-1)[0] === 2)) && await page.locator('.fstep[data-step="2"]').isVisible(), 'krysset gjør det samme');
+  await page.locator('#gtTekst').check({ force: true });
+  const veksler = await page.evaluate(() => { document.getElementById('flowBody').scrollTop = 0; const b = document.querySelector('#preview [data-pv="3d"]'); return !b || innerWidth < 861 || b.getBoundingClientRect().bottom <= document.getElementById('flowBar').getBoundingClientRect().top; });
+  check(veksler, '«Se rundt» ligger over knappelinja på stor skjerm');
 
   // Avsender
   await page.locator('#revealYes').check({ force: true });
@@ -256,6 +295,9 @@ async function run(label, contextOpts) {
   check(await page.locator('.fstep[data-step="3"]').isVisible(), 'gyldig steg 2 → steg 3');
 
   // Steg 3
+  check(/^449 kr, alt er med\. En ekte bestilling ville blitt sendt senest [a-zø]+dag \d+\.\s[a-z]+\./.test(await tekst('#sendInfo')), 'prisen og datoen står rett under tittelen i steg 3', await tekst('#sendInfo'));
+  await page.locator('#toName').press('Enter');
+  check(await fokus(page) === 'addrHave', 'Enter går til neste felt, ikke rett til bestilling');
   await page.locator('#flowNext').click();
   check(await page.locator('#toNameErr').isVisible() && await page.locator('.fstep[data-step="3"]').isVisible(), 'tom adresse stopper betaling');
   await page.locator('#toName').fill('Ola Nordmann');
@@ -272,8 +314,15 @@ async function run(label, contextOpts) {
   await page.locator('#toZip').fill('');
   await page.locator('#toZip').pressSequentially('01x55');
   check((await page.locator('#toZip').inputValue()) === '0155', 'postnummer tar bare sifre');
+  const epostFeil = [];
+  for (const [v, sier] of [['', /Skriv e-postadressen/], ['ola nordmann@example.com', /mellomrom/], ['ola.example.com', /krøllalfa/], ['ola@example', /ikke ferdig/]]) { await page.locator('#email').fill(v); await page.locator('#flowNext').click(); if (!sier.test(await tekst('#emailErr'))) epostFeil.push(v); }
+  check(!epostFeil.length, 'feil i e-posten sier hva som er galt', epostFeil.join(', '));
+  await page.locator('#toZip').fill('7777');
+  check(await til(async () => /Vi finner ikke postnummer 7777/.test(await tekst('#toZipNote'))), 'et ukjent postnummer gir en myk advarsel');
+  await page.locator('#toZip').fill('0155');
+  check(await page.locator('#toZipNote').textContent() === '', 'som er borte når nummeret rettes');
   await page.locator('#email').fill(EPOST);
-  check(await page.locator('.pay-terms a[href$="vilkar.html"]').isVisible() && await page.locator('.pay-terms a[href$="personvern.html"]').isVisible(), 'vilkår og personvern er lenket ved betalingen');
+  check(await page.locator('.pay-terms a[href*="vilkar.html"]').isVisible() && await page.locator('.pay-terms a[href*="personvern.html"]').isVisible(), 'vilkår og personvern er lenket ved betalingen');
   const sum = await tekst('#summary');
   check(/Skjevehamsteren/.test(sum) && /Din lille idiot/.test(sum) && /Tante Bjørg/.test(sum) && /449 kr/.test(sum), 'oppsummeringen viser valgene');
   check(/Ordene på magen\s*er med/.test(sum) && /Hilsenen\s*er med/.test(sum) && /Frakt i Norge\s*er med/.test(sum) && /I alt\s*449 kr/.test(sum), 'ordene, hilsenen og frakten er med: 449 kr');
@@ -332,7 +381,7 @@ async function run(label, contextOpts) {
   check(/Ingen penger er trukket/.test(kvitt) && /ingen hamster blir sendt/.test(kvitt), 'bekreftelsen sier tydelig at det er en prøve');
   const nr = (kvitt.match(/TEST-\d+/) || [])[0], o1 = await ordre(nr);
   check(o1 && o1.recipient_name === 'Ola Nordmann' && o1.address === 'Storgata 1' && o1.price_total === 449 && o1.brand === 'frekk', 'bestillingen ' + nr + ' ligger hos oss, med riktig mottaker og sum');
-  check(/ville vi sendt den senest [a-zø]+dag \d+\. [a-z]+\./.test(kvitt), 'kvitteringen sier når den ville blitt sendt', (kvitt.match(/ville vi sendt[^.]*\.[^.]*\./) || [])[0]);
+  check(/ville [A-Za-zæøå]+ blitt sendt senest [a-zø]+dag \d+\. [a-z]+\./.test(kvitt) && !/skal til Ola/.test(kvitt), 'kvitteringen sier når den ville blitt sendt', (kvitt.match(/blitt sendt[^.]*\.[^.]*\./) || [])[0]);
   const qrDark = await page.evaluate(() => {
     const c = document.getElementById('qrCanvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 80) dark++; return dark / (d.length / 4);
@@ -346,6 +395,21 @@ async function run(label, contextOpts) {
   check(await til(async () => (await page.evaluate(() => navigator.clipboard.readText())) === sakHref), 'lenken til saken kan kopieres');
   const lagret = await page.evaluate(() => JSON.stringify(localStorage));
   check(!/Storgata|Nordmann|example\.com/.test(lagret), 'ingenting om mottakeren ligger igjen i nettleseren');
+
+  // Kvitteringen er eneste vei til saken. Den tåler ny lasting, Tilbake fra saken, og at noen lukker den.
+  const oppe = async () => { await page.locator('.done-title').waitFor({ timeout: 4000 }).catch(() => {}); return await page.locator('.done-title').isVisible() && (await tekst('#done')).includes(nr); };
+  await page.reload();
+  check(await oppe() && await page.locator('#followOrder').getAttribute('href') === sakHref, 'kvitteringen står der etter ny lasting');
+  await page.locator('#followOrder').click(); await page.locator('#sakTittel').waitFor(); await page.goBack();
+  check(await oppe(), 'og når kunden går tilbake fra «Følg saken»');
+  await page.locator('#flowClose').click();
+  check(/Hamsteren til Ola\.\s+Se kvitteringen/.test(await tekst('#sisteSak')) && await page.locator('#sisteSak').isVisible() && await page.locator('#resume').isHidden(), 'etter at den er lukket, ligger den i stripa på forsiden');
+  check(!/Storgata|example\.com|Jeg så/.test(await page.evaluate(() => JSON.stringify(sessionStorage))), 'adressen, e-posten og hilsenen blir ikke liggende i fanen');
+  await shot('stripa');
+  await page.goto(SIDE); await page.waitForLoadState('load');
+  check(await page.locator('#flow').isHidden() && await page.locator('#sisteSak').isVisible(), 'kommer kunden inn på nytt, åpner den seg ikke av seg selv');
+  await page.locator('#sisteSak').click();
+  check(await oppe(), 'stripa åpner kvitteringen igjen');
   await shot('ferdig', page, true);
 
   // Se som mottaker (i butikken)
@@ -412,13 +476,13 @@ async function run(label, contextOpts) {
   await page.locator('#email').fill(EPOST);
   await page.locator('#toPhone').fill('123');
   await page.locator('#flowNext').click();
-  check(await page.locator('#toPhoneErr').isVisible(), 'ugyldig mobilnummer stoppes');
+  check(/åtte sifre. Her står det 3/.test(await tekst('#toPhoneErr')), 'ugyldig mobilnummer stoppes, med hva som er galt');
   await page.locator('#toPhone').fill('+47 912 34 567');
   await page.locator('#flowNext').click();
   await page.locator('#addrLink').waitFor();
   const addrHref = await page.locator('#addrLink').getAttribute('href'), kvitt2 = await tekst('#done'), nr2 = (kvitt2.match(/TEST-\d+/) || [])[0];
   check(/adresse\.html#[0-9a-f]{32}$/.test(addrHref), 'mottakeren får en egen, tilfeldig adresselenke');
-  check(/Vi spør Per på SMS til 912 34 567/.test(kvitt2) && /etter at vi har fått adressen/.test(kvitt2), 'kvitteringen sier at vi spør på SMS, og hva fristen avhenger av');
+  check(/Vi mangler adressen til Per/.test(kvitt2) && /Når vi har åpnet, spør vi Per på SMS til 912\s34\s567/.test(kvitt2) && /etter at vi hadde fått adressen/.test(kvitt2), 'kvitteringen sier at vi spør på SMS, og hva fristen avhenger av');
   await page.locator('#copyAddr').click();
   check(await til(async () => (await page.evaluate(() => navigator.clipboard.readText())) === addrHref), 'adresselenken kan kopieres');
   check(await page.evaluate(() => { const b = document.getElementById('flowBody'); return b.scrollWidth - b.clientWidth; }) <= 0, 'langt mottakernavn gir ikke sidelengs rulling på bekreftelsen');
@@ -429,7 +493,14 @@ async function run(label, contextOpts) {
   const s = await ctx.newPage();
   await s.goto(sak2);
   await s.locator('#sakTittel').waitFor();
-  check(/Per har ikke svart/.test(await tekst('#sak', s)) && /Adressen mangler/.test(await tekst('#sak', s)), 'saken viser at mottakeren ikke har svart');
+  check(/Vi mangler adressen til Per/.test(await tekst('#sak', s)) && /Når vi har åpnet, spør vi på SMS/.test(await tekst('#sak', s)) && /Adressen mangler/.test(await tekst('#sak', s)), 'saken viser at vi mangler adressen');
+  check(/Hilsen\s*Ingen\. Da må magen si alt/.test(await tekst('#sak', s)), 'og at det ikke ble noen hilsen');
+  await db`update hh.orders set packed_at = now() where no = ${nr2}`;
+  await s.reload(); await s.locator('[data-apne="adresse"]').click();
+  await s.locator('#bPostnr').fill('7777');
+  check(await til(async () => /Vi finner ikke postnummer 7777/.test(await tekst('#bPostnrNote', s))), 'er den pakket uten adresse, kan kjøperen fortsatt skrive den');
+  await db`update hh.orders set packed_at = null where no = ${nr2}`;
+  await s.reload(); await s.locator('#sakTittel').waitFor();
   await s.locator('#bKopier').click();
   check(await til(async () => (await s.evaluate(() => navigator.clipboard.readText())) === addrHref), 'adresselenken kan kopieres fra saken også');
   check(await bredde(s) <= 0, 'langt navn gir ikke sidelengs rulling på saken');
@@ -446,6 +517,7 @@ async function run(label, contextOpts) {
   const askText = await tekst('#ask', a);
   check(/Per/.test(askText) && !/Langhamsteren|example\.com|hilsen/i.test(askText), 'adressesiden røper verken hamster, hilsen eller avsender');
   check(/Dette er en prøve, så det kommer ingen pakke/.test(askText), 'adressesiden sier at det er en prøve');
+  check(/Det koster deg ingenting/.test(askText) && /aldri om kort, passord eller BankID/.test(askText) && /ikke lov å si hvem det er fra/.test(askText), 'og at vi aldri spør om kort eller BankID');
   await shot('adresse', a, true);
   const langtNavn = await a.evaluate(() => { document.querySelector('.ask-name').textContent = 'Maximilianus'.repeat(3) + ','; return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
   check(langtNavn <= 0, 'langt fornavn gir ikke sidelengs rulling på adressesiden');
@@ -453,6 +525,9 @@ async function run(label, contextOpts) {
   check(await a.locator('#aAddressErr').isVisible(), 'adressesiden krever adresse');
   await a.locator('#aAddress').fill('Veien 2'); await a.locator('#aZip').fill('5003'); await a.locator('#aCity').fill('Bergen');
   check(await a.locator('#askForm .err:visible').count() === 0, 'og feilene forsvinner når feltene blir fylt ut');
+  await a.locator('#aZip').fill('7777');
+  check(await til(async () => /Vi finner ikke postnummer 7777/.test(await tekst('#aZipNote', a))), 'adressesiden sier fra om et ukjent postnummer');
+  await a.locator('#aZip').fill('5003');
   await a.route('**/api/adresse/lagre', r => r.abort());
   await a.locator('#askForm button[type=submit]').click();
   check(await til(async () => a.locator('#askErr').isVisible()) && (await a.locator('#aAddress').inputValue()) === 'Veien 2', 'går det ikke å sende, står adressen der fortsatt');
@@ -499,7 +574,9 @@ async function run(label, contextOpts) {
   check(sak.includes(nr) && /Leses nå/.test(sak) && /Storgata 1/.test(sak) && /Din lille idiot/.test(sak) && /449 kr, alt er med/.test(sak), 'saken viser hvor langt den er kommet, ordene, adressen og prisen');
   check(/prøvebestilling/.test(sak) && await s.locator('meta[name="robots"]').getAttribute('content') === 'noindex,nofollow,noarchive', 'saken er merket som prøve, og holdes unna søkemotorer');
   check(await bredde(s) <= 0, 'ingen sidelengs rulling på saken');
+  check(/Hilsen\s*Tekst\. Den venter bak koden/.test(sak) && !/Jeg så denne/.test(await s.content()), 'saken sier at det er en hilsen, men aldri hva den sier');
   await shot('sak', s, true);
+  check(!/forsinket/i.test(await steg(`due_date = '2026-01-02'`)), 'en prøve er aldri forsinket');
 
   await s.locator('[data-apne="ord"]').click();
   check(await fokus(s) === 'bOrd', '«Endre ordene» åpner feltet, klart til å skrive');
@@ -507,7 +584,9 @@ async function run(label, contextOpts) {
   await s.locator('#fOrd [type=submit]').click();
   check(await til(async () => s.locator('#bOrdErr').isVisible()), 'tomme ord stoppes, med feilen ved feltet');
   await s.locator('#bOrd').fill('Dette er altfor lang tekst til en hamster');
-  check((await s.locator('#bOrd').inputValue()).length === 20 && (await s.locator('#sakHam .lapp').textContent()) === 'Dette er altfor lang', 'nye ord stopper på 20 tegn, og vises på hamsteren mens man skriver');
+  check((await s.locator('#bOrd').inputValue()).length === 20 && (await s.locator('#sakHam .lapp').textContent()) === 'Dette er altfor lang' && /Magen er full/.test(await tekst('#bHjelp', s)), 'nye ord stopper på 20 tegn, og vises på hamsteren mens man skriver');
+  await s.locator('#bOrd').fill('Ok 🐹');
+  check((await s.locator('#bOrd').inputValue()) === 'Ok ' && /ikke emoji/.test(await tekst('#bHjelp', s)), 'emoji tas bort her også, med forklaring');
   await s.locator('#bOrd').fill('Ok, du er grei');
   await shot('sak-ord', s, true);
   await s.locator('#fOrd [type=submit]').click();
@@ -541,11 +620,14 @@ async function run(label, contextOpts) {
 
   // Avbestill den andre
   await aapne(sak2);
-  check(/Veien 2|skrevet av Per/.test(await tekst('#sak', s)) && !/har ikke svart/.test(await tekst('#sak', s)), 'når mottakeren har svart, er beskjeden borte');
+  check(/Vi har adressen\. Den viser vi ikke her/.test(await tekst('#sak', s)) && !/Vi mangler|Veien 2/.test(await tekst('#sak', s)), 'når mottakeren har svart, er beskjeden borte, og adressen vises ikke');
+  await s.getByRole('button', { name: 'Skriv ord på magen' }).click();
+  await s.locator('#bOrd').fill('Hvorfor ikke?'); await s.locator('#fOrd [type=submit]').click();
+  check(await til(async () => (await ordre(nr2)).embroidery === 'Hvorfor ikke?' && /Endre ordene/.test(await tekst('#sak', s))), 'den som valgte naken mage, kan ombestemme seg');
   await s.locator('[data-apne="avbestill"]').click();
-  check(await fokus(s) === 'bAvbTittel', 'avbestilling spør om du er sikker');
+  check(await fokus(s) === 'bAvbTittel' && /hilsenen slutter å virke\. Dette kan ikke angres/.test(await tekst('#fAvb', s)), 'avbestilling spør om du er sikker, og sier hva som skjer');
   await s.locator('[data-lukk]').click();
-  check(!(await ordre(nr2)).cancelled_at && await s.evaluate(() => document.activeElement.dataset.apne) === 'avbestill', '«Nei, la den gå» avbestiller ikke');
+  check(!(await ordre(nr2)).cancelled_at && await s.evaluate(() => document.activeElement.dataset.apne) === 'avbestill', '«Nei, hekle den» avbestiller ikke');
   await s.locator('[data-apne="avbestill"]').click();
   await s.locator('#fAvb [type=submit]').click();
   check(await til(async () => /henlagt/i.test(await tekst('#sakTittel', s))) && (await ordre(nr2)).cancelled_at, 'saken kan avbestilles');
@@ -580,6 +662,29 @@ async function run(label, contextOpts) {
   const send = () => page.locator('#flowNext').click();
   const ferdig = () => page.locator('.done-title').waitFor({ timeout: 20000 }).then(() => true, () => false);
   const antall = async () => (await db`select count(*)::int as n from hh.orders where buyer_email = ${EPOST}`)[0].n;
+
+  // Mens saken åpnes, er alle dører låst: ellers går bestillingen gjennom uten kvittering, og kunden sender en til
+  await fyllUt({});
+  const foerLaas = await antall();
+  await page.route('**/api/bestilling', async r => { await new Promise(v => setTimeout(v, 900)); await r.continue({ headers: { ...r.request().headers(), 'x-test-ip': ip } }); });
+  await send();
+  const krysset = await page.locator('#flowClose').isDisabled();
+  await page.keyboard.press('Escape'); await page.goBack().catch(() => {});
+  check(krysset && await page.locator('.fstep[data-step="3"]').isVisible(), 'krysset, Esc og Tilbake gjør ingenting mens saken åpnes');
+  check(await ferdig() && await antall() === foerLaas + 1, 'og kvitteringen kommer, med bare én bestilling');
+  await page.unroute('**/api/bestilling');
+  // Henlegges saken, finnes det ingen kvittering å gå tilbake til
+  await page.locator('#followOrder').click(); await page.locator('[data-apne="avbestill"]').click(); await page.locator('#fAvb [type=submit]').click();
+  await til(async () => /henlagt/i.test(await tekst('#sakTittel')));
+  await page.goBack(); await page.waitForLoadState('load'); await page.waitForTimeout(300);
+  check(await page.locator('.done-title:visible').count() === 0 && await page.locator('#sisteSak').isHidden(), 'er saken henlagt, er kvitteringen borte fra forsiden også');
+
+  // «Videre» midt i et opptak stopper opptaket og tar med lyden
+  await fyllUt({}); await page.locator('#flowBack').click();
+  await page.locator('#gtLyd').check({ force: true }); await page.locator('#recBtn').click();
+  await til(async () => page.locator('#recBtn.is-rec').isVisible()); await page.waitForTimeout(500);
+  await send();
+  check(await til(async () => page.locator('.fstep[data-step="3"]').isVisible()) && /Lydhilsen/.test(await tekst('#summary')), '«Videre» midt i et opptak tar med lyden');
 
   // Lyd: fremdrift, avspilling etter ett trykk, og ny lenke når den gamle er gått ut
   await fyllUt({ lyd: wav(5) });
@@ -628,6 +733,14 @@ async function run(label, contextOpts) {
   await g.goto('about:blank'); await g.goto(await page.locator('#openGreeting').getAttribute('href')); await g.locator('#grOpen').click();
   check(await til(async () => g.evaluate(() => { const m = document.getElementById('grMedia'); return m.tagName === 'VIDEO' && m.currentTime > 0.1 && m.hasAttribute('playsinline'); }), 9000), 'videoen starter etter ett trykk, inne på siden');
   await shot('hilsen-video', g);
+
+  // En ny sak er påbegynt mens den gamle kvitteringen ligger i stripa: begge er å få tak i, og ingen av dem forsvinner
+  await page.locator('#flowClose').click();
+  await page.locator('#heroText').fill('Neste offer'); await page.locator('#heroGo').click(); await page.locator('#greetText').fill('Du er den neste.'); await page.locator('#flowClose').click();
+  check(await page.locator('#resume').isVisible() && await page.locator('#sisteSak').isVisible() && await bredde(page) <= 0, 'den nye saken og den gamle kvitteringen ligger begge på forsiden');
+  await shot('to-striper');
+  await page.locator('#sisteSak').click(); await page.locator('.done-title').waitFor(); await page.locator('#flowClose').click(); await page.locator('#resume').click();
+  check((await page.locator('#emb').inputValue()) === 'Neste offer' && (await page.locator('#greetText').inputValue()) === 'Du er den neste.', 'å se på kvitteringen tømmer ikke den nye saken');
 
   // Uten nett, og et svar som blir borte på veien
   await fyllUt({});

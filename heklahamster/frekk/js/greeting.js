@@ -1,11 +1,11 @@
 /* Heklahamster – hilsenen slik mottakeren ser den.
-   Brukes av hilsen.html (QR-lenken) og av «Se hilsenen som mottakeren» i bestillingen.
+   Brukes av hilsen.html (QR-lenken), på kvitteringen, og som smakebit i steg 2 og på forsiden (opts.utkast: den er ikke sendt).
    Mottakeren møter hamsteren på politilinja. Når avhøret starter, slukkes lyset, lampa tennes, og den forklarer seg. */
 'use strict';
 (function () {
   var esc = HH.esc;
 
-  /* opts: { homeHref, onHome } */
+  /* opts: { homeHref, onHome, utkast } */
   HH.openGreeting = function (root, token, opts) {
     // Veggen står klar mens vi henter, så ingenting hopper når hamsteren kommer.
     var wait = '<div class="gr"><div class="gr-wall">' + HH.brandLine() + '<div class="hamster gr-hamster"></div></div><div class="gr-side"><p class="gr-title gr-wait" role="status">Et øyeblikk. Den kremter.</p></div></div>';
@@ -20,12 +20,8 @@
   };
 
   function notFound(root, opts) {
-    root.innerHTML =
-      '<div class="gr-missing">' + HH.brandLine() +
-        '<h1 class="gr-title">Her var det ingen hilsen.</h1>' +
-        '<p class="gr-lead">Lenken er feil, eller hilsenen er slettet. Skann QR-koden på hamsteren en gang til, og få med hele koden.</p>' +
-        '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>' +
-      '</div>';
+    root.innerHTML = HH.nobody('Her var det ingen hilsen.', 'Lenken er feil, eller hilsenen er slettet. Skann koden på hamsteren en gang til, og få med hele.',
+      '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>');
   }
 
   // Teksten kommer ord for ord, slik den som blir avhørt, forklarer seg. Hele teksten ligger der fra start for skjermlesere.
@@ -79,15 +75,15 @@
           '<div class="gr-card" id="grCard" tabindex="-1">' + bodyOf(g, data.mediaUrl) + '</div>' +
           '<button class="btn btn-gul btn-big" type="button" id="grWhoBtn">Hvem sendte den?</button>' +
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
-          '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>Ta hevn. Send en tilbake.</a>' +
-          '<details class="gr-report">' +
+          '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>' + (g.revealSender && g.senderName ? 'Ta hevn. Send en tilbake.' : 'Ta hevn på den du mistenker.') + '</a>' +
+          (opts.utkast ? '' : '<details class="gr-report">' +
             '<summary>Meld fra om denne hilsenen</summary>' +
-            (g.reported ? '<p>Du har meldt fra om denne. Et menneske ser på saken.</p>'
-              : '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så åpner et menneske den og ser på saken.</p>' +
+            (g.reported ? '<p>Du har meldt fra om denne. En av oss ser på saken.</p>'
+              : '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så åpner en av oss den og ser på saken.</p>' +
                 '<label for="grReason">Hva er galt? (valgfritt)</label><textarea id="grReason" rows="2" maxlength="500"></textarea>' +
                 '<button class="btn btn-small" type="submit" id="grReport">Meld fra</button></form>') +
             '<p id="grReportStatus" role="status"></p>' +
-          '</details>' +
+          '</details>') +
         '</section>' +
         '</div>' +
       '</div>';
@@ -118,7 +114,7 @@
       b.disabled = true; st.textContent = '';
       HH.store.reportGreeting(g.token, $('grReason').value).then(function () {
         $('grReportForm').hidden = true;
-        st.textContent = 'Takk. Et menneske ser på saken.';
+        st.textContent = 'Takk. En av oss ser på saken.';
       }, function (err) { b.disabled = false; st.textContent = HH.whyNot(err) + ' Meldingen er ikke sendt.'; });
     });
     bindHome(root, opts);
@@ -136,6 +132,7 @@
     m.addEventListener('playing', function () { fresh = false; });
     m.addEventListener('error', function () {
       var at = m.currentTime || 0;
+      if (!g.token) return fail('Vi får ikke spilt av ' + (g.type === 'lyd' ? 'lyden' : 'videoen') + ' her. Velg heller en annen fil, så er du trygg.');      // et utkast ligger bare i denne nettleseren
       if (fresh) return fail(m.error && m.error.code === 4 ? 'Denne telefonen klarer ikke å spille av ' + (g.type === 'lyd' ? 'lyden' : 'videoen') + '. Prøv å skanne koden med en annen.' : 'Avspillingen stoppet.');
       fresh = true;
       HH.store.getGreeting(g.token).then(function (d) {
@@ -154,14 +151,14 @@
     if (!tape) return start;
 
     // Lyd: den røde tråden er tidslinja, og hamsteren snakker så lenge det er lyd.
-    var says = $('grSays'), btn = $('grPlay'), seek = $('grSeek');
+    var says = $('grSays'), btn = $('grPlay'), seek = $('grSeek'), time = $('grTime');      // holdes fast: lyden melder fra en siste gang etter at avhøret er lukket
     // Opptak rett fra en telefon mangler ofte lengden i fila. Da bruker vi så langt vi har fått lastet.
     var length = function () { return isFinite(m.duration) && m.duration ? m.duration : (m.buffered.length ? m.buffered.end(m.buffered.length - 1) : 0); };
     function tick() {
       var d = length(), part = d ? Math.min(1, m.currentTime / d) : 0;
       tape.style.setProperty('--del', part.toFixed(4)); seek.value = part * 100;
       seek.setAttribute('aria-valuetext', clock(m.currentTime) + ' av ' + clock(d));
-      $('grTime').textContent = m.paused && !m.currentTime ? clock(d) : clock(m.currentTime) + ' / ' + clock(d);
+      time.textContent = m.paused && !m.currentTime ? clock(d) : clock(m.currentTime) + ' / ' + clock(d);
     }
     function set(on, text) { tape.classList.toggle('spiller', on); btn.setAttribute('aria-label', on ? 'Pause' : 'Spill av'); talk(on); if (text) says.textContent = text; tick(); }
     m.addEventListener('play', function () { set(true, 'Den forklarer seg'); });
