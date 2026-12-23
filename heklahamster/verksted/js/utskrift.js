@@ -145,19 +145,21 @@
     return Promise.all([document.fonts ? document.fonts.ready : null].concat([].map.call(bord.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })));
   }
   function skrivUt(rot) {
-    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, slag = ['hals', 'adresse'].filter(function (s) { return valgt[s]; });
+    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, gamle = [], slag = ['hals', 'adresse'].filter(function (s) { return valgt[s]; });
     var nye = !slag.length ? [] : ordrer.filter(function (o) { return !o.avbestilt && !o.skrevetUt; });
     /* Pakken trenger begge lappene. Først når begge har kommet ut, er bestillingen skrevet ut. */
     function merk() {
       nye.forEach(function (o) { slag.forEach(function (s) { if (s === 'hals' || o.harAdresse) (papir[o.id] = papir[o.id] || {})[s] = true; }); });
       var hele = nye.filter(function (o) { return papir[o.id].hals && papir[o.id].adresse; });
-      return hele.length ? V.api('lapper', { ids: hele.map(function (o) { return o.id; }), rev: V.rev(hele), skrevetUt: true }).then(function () { return hele; }) : hele;
+      if (!hele.length) return hele;
+      return V.api('lapper', { ids: hele.map(function (o) { return o.id; }), rev: V.rev(hele), skrevetUt: true }).then(function (r) { gamle = r.endret || []; return hele.filter(function (o) { return gamle.indexOf(o.nr) < 0; }); });
     }
     function spor() {
       if (spurt || !nye.length || !bord.isConnected) return; spurt = true;
       V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: nye.length === 1 ? 'De hører til ' + nye[0].nr + '.' : 'De hører til ' + V.flertall(nye.length, 'bestilling', 'bestillinger') + '.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (hele) {
         if (!hele) return;
         hele.forEach(function (o) { o.skrevetUt = true; });
+        if (gamle.length) { V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast lappene til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv dem ut på nytt.')); return V.oppdater(); }
         V.si(hele.length === nye.length ? 'Merket som skrevet ut.' : !slag[1] ? (slag[0] === 'hals' ? 'Fint. Nå mangler bare adresselappen.' : 'Fint. Nå mangler bare hamsterlappen.') : 'Fint. De som mangler adresse, skriver du ut når dere har den.');
         var pakkes = ordrer.filter(function (o) { return o.steg === 'pakke' && o.skrevetUt; }), n = rot.querySelector('.ut-neste');
         if (n && pakkes.length && V.kan('skann')) { n.hidden = false; n.innerHTML = '<a class="knapp knapp-hoved" href="#skann/' + (pakkes.length === 1 ? encodeURIComponent('pakke/' + pakkes[0].nr) : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>'; n.firstChild.focus({ preventScroll: true }); }

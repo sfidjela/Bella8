@@ -102,6 +102,7 @@
     if (s === 'brodere') return ['Denne er ikke ferdig brodert', 'Trykk «Ferdig brodert» på bestillingen først, hvis den er det.'];
     if (s === 'sjekk') return ['Ordene er ikke sjekket ennå', 'Sjekk ordene på bestillingen først.'];
     if (s !== 'pakke') return ['Denne kan ikke pakkes nå', V.steg[s].skal + '.'];
+    if (o.lappGammel) return ['Lappene gjelder ikke lenger', 'Noe er endret etter at de ble skrevet ut. Kast dem, og skriv ut nye.', 'utskrift/' + o.id, 'Skriv ut nye lapper'];
     return null;
   }
   function pakkeskanner(rot, ventet) {
@@ -126,13 +127,13 @@
     return V.hentHamstere().catch(function () { return []; }).then(function (alle) {
       if (min !== skjerm) return;
       var nei = klarTilPakking(o);
-      rot.innerHTML = nei ? '<div class="skann"><div class="lapp stoppskilt" role="alert"><h1>' + nei[0] + '</h1><p>' + esc(o.nr) + ', ' + esc(o.hamster.navn) + (o.mottaker ? ' til ' + esc(o.mottaker) : '') + '.</p><p>' + esc(nei[1]) + '</p><div class="knapper"><a class="knapp" href="#ordre/' + encodeURIComponent(o.nr) + '">Åpne bestillingen</a><button type="button" class="knapp knapp-hoved" id="igjen">Skann en annen</button></div></div></div>'
+      rot.innerHTML = nei ? '<div class="skann"><div class="lapp stoppskilt" role="alert"><h1>' + nei[0] + '</h1><p>' + esc(o.nr) + ', ' + esc(o.hamster.navn) + (o.mottaker ? ' til ' + esc(o.mottaker) : '') + '.</p><p>' + esc(nei[1]) + '</p><div class="knapper"><a class="knapp" href="#' + (nei[2] || 'ordre/' + encodeURIComponent(o.nr)) + '">' + (nei[3] || 'Åpne bestillingen') + '</a><button type="button" class="knapp knapp-hoved" id="igjen">Skann en annen</button></div></div></div>'
         : '<div class="skann"><div class="side-hode"><div><h1>Stemmer alt?</h1><p>Se på hamsteren du har i hånden, og på pakken.</p></div></div><div class="lapp kontroll">' + V.hamsterfigur(o, alle) + '<div>' +
           '<h2>' + esc(o.hamster.navn) + (o.laget ? ', nr. ' + o.laget.nr : '') + '</h2>' + (o.brodering ? '<p class="lin">' + esc(o.brodering) + '</p>' : '<p class="uten-ord">Uten ord på magen</p>') +
           '<p class="hjelp">Dette skal stå på pakken:</p><address class="adresse"><b>' + esc(o.mottaker) + '</b>' + (o.harAdresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : '<br>Vi mangler adressen. Pakk den gjerne, men vent med å sende.') + '</address>' +
           (o.meldt ? '<p class="feil">Hilsenen er meldt av den som fikk den. Se på den før pakken sendes.</p>' : '') +
           V.notat(o) +
-          (o.harAdresse && !o.skrevetUt && V.kan('utskrift') ? '<p class="feil">' + (o.lappGammel ? 'Noe er endret etter at lappene ble skrevet ut. De gamle gjelder ikke.' : 'Det er ikke skrevet ut lapp til denne adressen.') + ' <a href="#utskrift/' + esc(o.id) + '">Skriv ut nå</a></p>' : '') +
+          (o.harAdresse && !o.skrevetUt && V.kan('utskrift') ? '<p class="feil">' + 'Det er ikke skrevet ut lapp til denne adressen.' + ' <a href="#utskrift/' + esc(o.id) + '">Skriv ut nå</a></p>' : '') +
           (hilsenSett ? '<p class="stemmer">Hamsterlappen hører til ' + esc(o.nr) + '</p>' : '<p class="feil">Hamsterlappen er ikke skannet. Se at det står ' + esc(o.nr) + ' på papirene, eller skann QR-koden på hamsteren.</p>') +
           '<div class="knapper"><button type="button" class="knapp knapp-hoved" id="riktig">Riktig hamster, riktig ord, riktig adresse</button>' + (hilsenSett ? '' : '<button type="button" class="knapp" id="skannHilsen">Skann hamsterlappen</button>') + '<a class="knapp" href="#ordre/' + encodeURIComponent(o.nr) + '">Noe er feil</a></div></div></div></div>';
       window.scrollTo(0, 0);

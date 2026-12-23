@@ -15,14 +15,15 @@ alter table hh.orders add column if not exists rev integer not null default 0;
 create or replace function hh.orders_rev() returns trigger language plpgsql as $$
 begin
   if (new.recipient_name, new.address, new.zip, new.city, new.embroidery, new.hamster_id) is distinct from (old.recipient_name, old.address, old.zip, old.city, old.embroidery, old.hamster_id) then
-    new.rev := old.rev + 1; end if;
+    -- Hele tusen når hamsteren eller ordene er nye, ellers én. Den som hekler, skal ikke stoppes av en ny adresse.
+    new.rev := old.rev + case when (new.embroidery, new.hamster_id) is distinct from (old.embroidery, old.hamster_id) then 1000 else 1 end; end if;
   return new;
 end $$;
 drop trigger if exists orders_rev on hh.orders;
 create trigger orders_rev before update on hh.orders for each row execute function hh.orders_rev();
-create or replace function hh.check_rev(o hh.orders, p jsonb) returns void language plpgsql as $$
+create or replace function hh.check_rev(o hh.orders, p jsonb, p_del integer default 1) returns void language plpgsql as $$
 begin
-  if (p -> 'rev' ->> o.id::text)::int <> o.rev then perform hh.fail('endret', o.no || ' er endret etter at du åpnet siden. Se over en gang til.'); end if;
+  if (p -> 'rev' ->> o.id::text)::int / p_del <> o.rev / p_del then perform hh.fail('endret', o.no || ' er endret etter at du åpnet siden. Se over en gang til.'); end if;
 end $$;
 
 -- Den gamle adressen skal kunne finnes igjen i loggen når noen har rettet feil. hh.tidy() tar den med resten.
@@ -246,7 +247,7 @@ begin
   return jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
     'steg', st, 'gjort', jsonb_build_object('sjekk', o.checked_at, 'hekle', o.made_at, 'brodere', o.stitched_at, 'pakke', o.packed_at, 'sende', o.shipped_at),
     'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'dittBilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
-    'brodering', case when borte then '' else o.embroidery end, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
+    'brodering', o.embroidery, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
     'adresse', case when egen then o.address end, 'postnr', case when egen then o.zip end, 'sted', case when egen then o.city end, 'venterAdresse', o.address is null,
     'adresseNokkel', case when o.address is null then o.address_token end,
     'frist', o.due_date, 'sum', o.price_total, 'sporing', o.tracking,
@@ -301,12 +302,23 @@ end $$;
 
 -- Mistet kunden svaret, og rettet noe før neste forsøk? Kom den første bestillingen frem, er det den som gjelder. Ellers blir det to hamstere.
 create or replace function hh.place_order(p jsonb) returns jsonb language plpgsql as $$
-declare f uuid; o hh.orders;
+declare f uuid; o hh.orders; r jsonb;
 begin
   for f in select x::uuid from jsonb_array_elements_text(case when jsonb_typeof(p -> 'forrigeRef') = 'array' then p -> 'forrigeRef' else '[]' end) x order by x limit 5 loop
     perform pg_advisory_xact_lock(hashtextextended(f::text, 0));      -- den kan være på vei inn akkurat nå
-    select * into o from hh.orders where client_ref = f and cancelled_at is null;
-    if found then return hh.receipt(o) || '{"forste": true}'; end if;
+    select * into o from hh.orders where client_ref = f and cancelled_at is null for update;
+    if found then
+      if o.checked_at is not null or o.made_at is not null or o.payment in ('betalt', 'refundert') then return hh.receipt(o) || '{"forste": true}'; end if;      -- noen er i gang med den
+      -- Ingen har sett på den ennå: den rettede tar plassen.
+      update hh.orders set cancelled_at = now() where id = o.id returning * into o;
+      update hh.uploads set order_id = null where order_id = o.id; update hh.greetings set media_path = null where order_id = o.id;      -- filen kan brukes i den nye
+      update hh.messages set status = 'droppet' where order_id = o.id and status = 'klar';
+      r := hh.create_order(p);
+      update hh.orders set cancel_reason = 'Erstattet av ' || (r ->> 'nr') where id = o.id;
+      perform hh.log(o.id, null, 'avbestilt', 'Kjøperen rettet noe og sendte på nytt. ' || (r ->> 'nr') || ' gjelder');
+      if exists (select 1 from hh.messages where order_id = o.id and kind = 'bekreftelse' and status = 'sendt') then perform hh.queue_message(o, 'avbestilt'); end if;
+      return r;
+    end if;
   end loop;
   return hh.create_order(p);
 end $$;
@@ -386,9 +398,11 @@ begin
       if s <> 'sende' and (o.packed_at is not null and s <> 'pakke' or s = 'hekle' and o.stitched_at is not null) then
         perform hh.fail('rekkefolge', o.no || ' er ' || case when o.packed_at is not null then 'pakket' else 'brodert' end || '. Angre det først.'); end if;
     elsif not gjort then
-      perform hh.check_rev(o, p);
+      perform hh.check_rev(o, p, case when s in ('pakke', 'sende') then 1 else 1000 end);
       if s in ('brodere', 'pakke', 'sende') and o.checked_at is null then
         perform hh.fail('rekkefolge', o.no || case when o.embroidery <> '' then ': ordene må sjekkes først. De kan være endret.' else ' er ikke sjekket ennå.' end); end if;
+      if s in ('pakke', 'sende') and o.printed_at is null and exists (select 1 from hh.events where order_id = o.id and kind = 'utskrift') then
+        perform hh.fail('rekkefolge', o.no || ' er endret etter at lappene ble skrevet ut. Kast dem, og skriv ut nye.'); end if;
       if s in ('pakke', 'sende') and o.hold is not null then perform hh.fail('vent', o.no || ' står på vent: ' || o.hold); end if;
       if s = 'pakke' and (o.made_at is null or (o.embroidery <> '' and o.stitched_at is null)) then
         perform hh.fail('rekkefolge', o.no || ' er ikke ferdig ' || case when o.made_at is null then 'heklet' else 'brodert' end || ' ennå.'); end if;
@@ -479,6 +493,9 @@ begin
   if p ? 'tildelt' then o.assigned_to := nullif(p ->> 'tildelt', '')::uuid; endret := endret || 'hvem som lager den'::text; end if;
   if p ? 'vent' then t := nullif(left(hh.line(p ->> 'vent'), 200), '');
     if t is distinct from o.hold then o.hold := t; perform hh.log(o.id, p_staff, 'vent', case when t is null then 'Ikke lenger på vent' else 'På vent: ' || t end); end if; end if;
+  -- «Angre» rett etterpå: er det bare denne endringen som er gjort siden utskriften, gjelder lappene igjen.
+  if coalesce((p ->> 'angre')::boolean, false) and p ?| array['mottaker', 'adresse', 'brodering', 'hamster'] and (select count(*) from hh.events e where e.order_id = o.id
+    and e.kind in ('endret', 'adresse') and e.at > (select max(at) from hh.events where order_id = o.id and kind = 'utskrift')) = 1 then o.printed_at := now(); end if;
   update hh.orders set recipient_name = o.recipient_name, recipient_phone = o.recipient_phone, buyer_email = o.buyer_email, address = o.address, zip = o.zip, city = o.city,
     address_at = o.address_at, due_date = o.due_date, embroidery = o.embroidery, made_at = o.made_at, stitched_at = o.stitched_at, packed_at = o.packed_at, printed_at = o.printed_at, hamster_id = o.hamster_id,
     tracking = o.tracking, assigned_to = o.assigned_to, hold = o.hold where id = o.id;
@@ -497,11 +514,12 @@ begin
     if o.address = 'slettet' then perform hh.fail('slettet', 'Navn og adresse er slettet, så den kan ikke tas opp igjen.'); end if;
     if o.cancelled_at is not null then
       varslet := exists (select 1 from hh.messages where order_id = o.id and kind = 'avbestilt' and status = 'sendt');
-      update hh.orders set cancelled_at = null, cancel_reason = null where id = o.id;
+      update hh.orders set cancelled_at = null, cancel_reason = null where id = o.id returning * into o;
       delete from hh.messages where order_id = o.id and kind = 'avbestilt' and status = 'klar';
       update hh.messages set status = 'klar', error = null where order_id = o.id and status = 'droppet' and error = 'avbestilt';
       perform hh.log(o.id, p_staff, 'gjenopprettet', 'Tatt opp igjen');
       perform hh.unshelve(o.id, p_staff);
+      if varslet and not exists (select 1 from hh.messages where order_id = o.id and kind = 'bekreftelse' and status = 'klar') then perform hh.queue_message(o, 'bekreftelse'); end if;
       perform hh.refresh_messages(o.id);
     end if;
   else
@@ -521,17 +539,18 @@ end $$;
 -- Det som skal på papir. Her, og bare her, får verkstedet lenken i QR-koden.
 -- Forhåndsvisning merker ingenting. «skrevetUt» sendes først når utskriften er gjort, og gjelder bare hvis lappene viser det som gjelder nå.
 create or replace function hh.a_lapper(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
-declare r jsonb; o hh.orders;
+declare r jsonb; o hh.orders; endret text[] := '{}';
 begin
   if coalesce((p ->> 'skrevetUt')::boolean, false) then
     for o in select * from hh.orders where id in (select x::uuid from jsonb_array_elements_text(p -> 'ids') x) order by id for update loop
-      if (p -> 'rev' ->> o.id::text)::int <> o.rev then perform hh.fail('endret', o.no || ' ble endret mens du skrev ut. Kast lappene til den, og skriv dem ut på nytt.'); end if;
+      if (p -> 'rev' ->> o.id::text)::int <> o.rev then endret := endret || o.no; continue; end if;      -- de andre er like gode
       update hh.orders set printed_at = now() where id = o.id; perform hh.log(o.id, p_staff, 'utskrift', 'Skrevet ut');
     end loop;
+    if cardinality(endret) = jsonb_array_length(p -> 'ids') then perform hh.fail('endret', array_to_string(endret, ', ') || ' ble endret mens du skrev ut. Kast lappene, og skriv dem ut på nytt.'); end if;
   end if;
   select coalesce(jsonb_agg(hh.order_brief(x) || jsonb_build_object('adresse', x.address, 'postnr', x.zip, 'mobil', x.recipient_phone, 'hilsenLenke', hh.page_url(x.brand, 'hilsen', g.token)) order by x.due_date nulls last, x.created_at), '[]')
     into r from hh.orders x join hh.greetings g on g.order_id = x.id where x.id in (select i::uuid from jsonb_array_elements_text(p -> 'ids') i);
-  return jsonb_build_object('lapper', r);
+  return jsonb_build_object('lapper', r, 'endret', to_jsonb(endret));
 end $$;
 
 create or replace function hh.a_meldinger(p jsonb) returns jsonb language sql stable as $$
@@ -587,14 +606,14 @@ begin
   delete from hh.sessions where expires_at < now();
   d := (hh.setting('lagring') ->> 'adresseDager')::int; h := (hh.setting('lagring') ->> 'hilsenDager')::int;
   if d is not null then
-    update hh.orders set recipient_name = 'Slettet', recipient_phone = null, address = 'slettet', zip = null, city = null, address_token = null, buyer_email = 'slettet',
-        embroidery = case when embroidery <> '' then '(slettet)' else '' end, cancel_reason = null, hold = null
+    update hh.orders set recipient_name = 'Slettet', recipient_phone = null, address = 'slettet', zip = null, city = null, address_token = null, buyer_email = 'slettet', cancel_reason = null, hold = null
       where address is distinct from 'slettet' and coalesce(shipped_at, cancelled_at) < now() - make_interval(days => d);
     delete from hh.messages m using hh.orders o where m.order_id = o.id and o.address = 'slettet';
     delete from hh.events e using hh.orders o where e.order_id = o.id and o.address = 'slettet' and e.kind in ('endret', 'notat', 'vent', 'adresse');
     update hh.events e set text = 'Avbestilt' from hh.orders o where e.order_id = o.id and o.address = 'slettet' and e.kind = 'avbestilt' and e.text like 'Avbestilt: %';
   end if;
   if h is not null then
+    update hh.orders set embroidery = '' where embroidery <> '' and coalesce(shipped_at, cancelled_at) < now() - make_interval(days => h);      -- ordene står på hilsensiden, og følger den
     with g as (select g.order_id, g.media_path from hh.greetings g join hh.orders o on o.id = g.order_id
         where (g.body <> '' or g.media_path is not null or g.sender_name <> '' or g.report_reason is not null) and coalesce(o.shipped_at, o.cancelled_at) < now() - make_interval(days => h)),
       bort as (update hh.greetings x set body = '', sender_name = '', reveal_sender = false, media_path = null, report_reason = null, hidden_at = coalesce(x.hidden_at, now()) from g where x.order_id = g.order_id returning g.media_path)

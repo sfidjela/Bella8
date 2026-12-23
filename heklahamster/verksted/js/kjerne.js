@@ -120,7 +120,7 @@
         [].forEach.call(form.querySelectorAll('[aria-invalid]'), function (el) { el.removeAttribute('aria-invalid'); });
         hoved.disabled = true;
         Promise.resolve().then(function () { return o.utfor ? o.utfor(v) : v; }).then(function (r) { svar = r === undefined ? v : r; d.close(); }, function (err) {
-          if (err.kode === 'endret') { d.close(); V.siFeil(err); return V.oppdater(); }      // det man svarte på, gjelder ikke lenger
+          if (V.utdatert(err)) { d.close(); V.siFeil(err); return V.oppdater(); }      // det man svarte på, gjelder ikke lenger
           hoved.disabled = false;
           if (err.status === 401) return;            // innloggingen ligger oppå. Etterpå er det bare å trykke en gang til
           var inn = err.felt && form.elements[err.felt], p = inn ? inn.parentNode.querySelector('.feil') : form.querySelector('[data-feil]');

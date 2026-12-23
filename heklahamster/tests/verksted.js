@@ -197,6 +197,42 @@ async function run(label, vis) {
   await page.fill('#sok', ''); await til(async () => await page.locator('.ordrerad').count() > 1); await shot('12-ordrer');
   await page.locator('.ordrerad').first().click(); check(await til(() => page.locator('.klippekort').isVisible()), 'en rad åpner bestillingen');
 
+  // ---------- Flere pakker på en gang, gamle lapper og notater ----------
+  await page.evaluate(async nye => { for (const nr of nye) { const o = await V.api('ordre', { id: nr }); for (const steg of ['hekle', 'pakke']) await V.api('steg', { ids: [o.id], steg }); } }, nye);
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('notat', { id: o.id, tekst: 'Sløyfe rundt' }); }, nye[0]);
+  await ga('#idag'); await ga('#idag/sende'); await til(() => lapp(nye[0], 'sende').isVisible());
+  check(/Sløyfe rundt/.test(await page.locator('.slip', { hasText: nye[0] }).innerText()), 'det nyeste notatet står på lappen');
+  await page.locator('[data-velger=sende]').click(); const felt = nr => page.locator('.slip', { hasText: nr }).locator('[data-sporing]');
+  await felt(nye[0]).fill('CS 100 200 300 NO'); await felt(nye[1]).fill('CS 100 200 400 NO');
+  check(/2 valgt/.test(await page.locator('.valglinje').innerText()), 'et sporingsnummer krysser av pakken'); await smal('velg flere pakker'); await shot('15-flere-pakker');
+  await page.locator('[data-gjorvalgte]').click(); check(await beskjed(/2 bestillinger er sendt/), 'to pakker sendes sammen');
+  const nummer = await page.evaluate(async nye => Promise.all(nye.map(nr => V.api('ordre', { id: nr }).then(o => o.sporing))), nye);
+  check(nummer.join() === 'CS100200300NO,CS100200400NO', 'og hver får sitt eget sporingsnummer', nummer.join());
+  await page.locator('#beskjed button').click(); check(await til(() => lapp(nye[0], 'sende').isVisible()), 'begge kan angres på en gang');
+  await lapp(nye[0], 'sende').locator('[data-sporing]').fill('123'); await lapp(nye[0], 'sende').locator('[data-gjor]').click();
+  check(await til(async () => await boks().isVisible() && /123/.test(await boks().innerText())), 'et rart sporingsnummer spørres det om'); await shot('16-rart-nummer'); await page.keyboard.press('Escape'); await boks().waitFor({ state: 'hidden' });
+
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('lapper', { ids: [o.id], skrevetUt: true }); await V.api('ordre_endre', { id: o.id, adresse: 'Ny gate 7', postnr: '0155', sted: 'Oslo' }); }, nye[1]);
+  await ga('#idag/pakke'); check(await til(async () => /må skrives ut på nytt/.test(await page.locator('.slip', { hasText: nye[1] }).innerText())), 'bunken sier at lappen som er skrevet ut, er gammel'); await shot('17-gammel-lapp');
+  await ga('#skann/pakke/' + nye[1]); check(await til(async () => /Lappene gjelder ikke lenger/.test(await page.locator('.stoppskilt').innerText())), 'en gammel lapp kan ikke pakkes'); await shot('18-gammel-lapp-stopp');
+  await ga('#ordre/' + nye[1]); await til(() => page.locator('.klippekort').isVisible());
+  await page.locator('[data-gjor=epost]').click(); await boks().locator('[name=epost]').fill('rettet@eksempel.no'); await boks().locator('[type=submit]').click();
+  check(await til(async () => /rettet@eksempel\.no/.test(await page.locator('.ordre').innerText())), 'en feil e-postadresse kan rettes');
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id }); }, nye[1]);
+  await ga('#idag'); check(await til(async () => new RegExp(nye[1] + ' er avbestilt\\. Hamsteren er nr\\. \\d+ på hylla').test((await page.locator('.idag').innerText()).replace(/\s+/g, ' '))), '«I dag» sier hvor hamsteren til en avbestilt ligger'); await shot('19-avbestilt-i-dag');
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id, angre: true }); }, nye[1]);
+
+  // ---------- Utskriften: begge lappene må ut før den er merket ----------
+  await page.evaluate(() => { window.print = () => { window.skrevet = (window.skrevet || 0) + 1; }; }); const idNy = await page.evaluate(nr => V.api('ordre', { id: nr }).then(o => o.id), nye[1]);
+  await ga('#utskrift/' + idNy); check(await til(() => page.locator('.ut-lapp').first().isVisible()), 'lappene vises på skjermen'); await smal('utskrift'); await shot('20-utskrift', true);
+
+  // ---------- Økta går ut mens man jobber ----------
+  await ga('#ordre/' + nye[0]); await til(() => page.locator('.klippekort').isVisible()); await page.fill('#notatTekst', 'Dette må ikke bli borte');
+  const kaker = await page.context().cookies(), okt = kaker.filter(c => /okt/.test(c.name)); await page.context().clearCookies({ name: okt[0].name });
+  await page.locator('#notat button').click(); check(await til(() => page.locator('#dPass').isVisible()), 'er økta ute, kommer innloggingen opp oppå siden'); await shot('21-inn-igjen');
+  if (await page.locator('#dEpost').isVisible() && !await page.inputValue('#dEpost')) await page.fill('#dEpost', EPOST); await page.fill('#dPass', PASSORD); await page.locator('dialog[open] [type=submit]').click();
+  check(await til(async () => /Dette må ikke bli borte/.test(await page.locator('.ordre').innerText() + await page.inputValue('#notatTekst').catch(() => ''))), 'og det man skrev, er der ennå');
+
   // ---------- Menyen ----------
   const bred = vis.viewport.width > 900;
   check(await page.locator('#meny').evaluate((e, b) => { const r = e.getBoundingClientRect(); return b ? r.top < 80 : Math.abs(innerHeight - r.bottom) < 2; }, bred), bred ? 'menyen ligger øverst' : 'menyen ligger nederst, ved tommelen');
@@ -209,6 +245,7 @@ async function run(label, vis) {
   check(await til(async () => (await ute.locator('.ordre h1').innerText()) === o.nr), 'etter innlogging kommer bestillingen opp'); await ute.context().close();
 
   // ---------- Den som hekler ----------
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('steg', { ids: [o.id], steg: 'hekle', angre: true }); }, nye[1]);
   const lenke = await page.evaluate(() => V.api('inviter', { navn: 'Hanne Hekler', rolle: 'hekler' }).then(r => r.lenke)), hun = 'hanne-' + label + '-' + Date.now() + '@eksempel.no';
   const eier = page; page = await lagSide(browser); await page.goto(lenke); await page.locator('#dEpost').waitFor();
   check(await page.inputValue('#dNavn') === 'Hanne Hekler', 'invitasjonen kjenner navnet'); await page.fill('#dEpost', hun); await page.fill('#dPass', 'strikkepinne og kaffe'); await page.locator('#dorInnhold [type=submit]').click();

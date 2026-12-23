@@ -43,6 +43,7 @@ const side = (url, feil, til = '/', skrev = '') => {
 .dor form{display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:100%;max-width:30rem;box-sizing:border-box;padding:26px max(24px,env(safe-area-inset-right)) 40px max(24px,env(safe-area-inset-left))}
 .dor h1{margin:6px 0 0}.dor p{margin:0}.dor .field{width:100%;margin-top:6px}.dor .btn{margin-top:6px}.dor .err{font-weight:600}
 @media(min-width:800px){.dor{grid-template:1fr/minmax(0,1fr) minmax(0,1fr)}.dor form{align-self:center;padding:48px clamp(32px,6vw,96px);max-width:38rem;gap:20px}}
+@media(min-width:1200px){.dor form>p:not(.logo){font-size:1.2rem;line-height:1.5}}
 ${d.stil}
 </style></head><body><main class="dor"><div class="dor-bilde"><img src="${d.rot}assets/dor.webp" width="${d.b}" height="${d.h}" alt="${d.alt}"></div>
 <form method="post" action="/__kode">

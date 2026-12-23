@@ -187,7 +187,7 @@
       },
       angre: function () { return angreSteg(siste).then(function (ny) { V.si('Angret. «' + V.steg[siste].gjort + '» er tatt bort.' + (siste === 'sende' && ny.meldinger.some(function (m) { return m.type === 'sendt' && m.status === 'sendt'; }) ? V.varslet([ny.nr]) : '')); }); },
       fortsett: function () { return endre({ vent: '' }).then(lagret('Ikke lenger på vent', { vent: o.vent })); },
-      gjenopprett: function () { return V.api('avbestill', { id: o.id, angre: true }).then(function (ny) { if (her()) vis(ny); else V.friskOpp(); V.si('Bestillingen er tatt opp igjen.' + (ny.varslet ? ' Kjøperen har alt fått beskjed om at den er avbestilt, så skriv og fortell det.' : '')); }); },
+      gjenopprett: function () { return V.api('avbestill', { id: o.id, angre: true }).then(function (ny) { if (her()) vis(ny); else V.friskOpp(); V.si('Bestillingen er tatt opp igjen.' + (ny.varslet ? ' Kjøperen får en ny «Takk for bestillingen», så de vet at den lages likevel.' : '')); }); },
       kopierOrd: function (b) { return V.kopier(o.brodering, b); },
       kopierAdresse: function (b) { return V.kopier(o.mottaker + '\n' + o.adresse + '\n' + o.postnr + ' ' + o.sted, b); },
       kopierLenke: function (b) { return V.kopier(o.adresseLenke, b); },

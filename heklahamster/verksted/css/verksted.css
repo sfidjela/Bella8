@@ -230,6 +230,7 @@ a.rad:hover b, a.rad:hover .rad-navn { text-decoration: underline; }
 .slip-velg { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
 .slip-velg input { position: absolute; right: 16px; bottom: 16px; width: 30px; height: 30px; margin: 0; accent-color: var(--mose); }
 .slip:has([data-velg]) .felt { position: relative; z-index: 3; margin-right: 52px; }
+.slip:has([data-velg]) .slip-notat { margin-right: 48px; }
 .slip:has([data-velg]:checked) { box-shadow: 0 0 0 4px var(--baand); }
 .slip:has([data-velg]:focus-visible) { outline: 3px solid var(--hvit); outline-offset: 5px; }
 .valglinje { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--bunn); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 18px; padding: 10px var(--luft); background: var(--papir); color: var(--blekk); box-shadow: 0 -10px 30px rgba(5, 18, 13, .45); }
