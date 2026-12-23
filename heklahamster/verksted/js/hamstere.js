@@ -29,7 +29,7 @@
   function lapp(h) {
     var til = '#hamstere/' + encodeURIComponent(h.id);
     return '<div class="lapp bu-lapp" data-id="' + esc(h.id) + '"><a class="bu-foto" href="' + til + '" tabindex="-1" aria-hidden="true"><img src="' + esc(h.bilde) + '" alt="" loading="lazy"></a>' +
-      '<div class="bu-navn"><h2>' + V.delbart(h.navn) + '</h2><div><label class="hake"><input type="checkbox" data-aktiv' + (h.aktiv ? ' checked' : '') + ' aria-label="' + esc(h.navn) + ' vises i butikken"> <span>Vises<span class="bu-lang"> i butikken</span></span></label><a href="' + til + '">Endre<span class="kun-lest"> ' + esc(h.navn) + '</span></a></div></div>' +
+      '<div class="bu-navn"><h2>' + V.delbart(h.navn) + '</h2>' + (h.oppskrift ? '' : '<p class="feil">Mangler oppskrift</p>') + '<div><label class="hake"><input type="checkbox" data-aktiv' + (h.aktiv ? ' checked' : '') + ' aria-label="' + esc(h.navn) + ' vises i butikken"> <span>Vises<span class="bu-lang"> i butikken</span></span></label><a href="' + til + '">Endre<span class="kun-lest"> ' + esc(h.navn) + '</span></a></div></div>' +
       '<div class="bu-ord"><p>' + esc(h.tekst.varm.line) + '</p><p>' + esc(h.tekst.frekk.line) + '</p></div>' +
       '<div class="bu-flytt"><button type="button" data-flytt="-1">' + PIL + '</button><button type="button" class="bu-grep" data-grep>' + GREP + '</button><button type="button" data-flytt="1">' + PIL + '</button></div></div>';
   }
@@ -180,7 +180,7 @@
   var FELT = [['varm', 'line', 'Setningen om den'], ['frekk', 'line', 'Setningen om den'], ['frekk', 'mark', 'Kjennetegn', 'Se bildet.'], ['frekk', 'alibi', 'Sier selv', 'Ingen kommentar.']];
   function rediger(h) {
     var nokkel = h.id || '_ny', k = kladder[nokkel], funnet = !!k && !!h.id;
-    if (!k) k = kladder[nokkel] = { navn: h.navn, mage: Object.assign({}, h.lappen), tekst: { varm: Object.assign({}, h.tekst.varm), frekk: Object.assign({}, h.tekst.frekk) }, aktiv: h.id ? h.aktiv : true, url: h.bilde, urort: true };
+    if (!k) k = kladder[nokkel] = { navn: h.navn, mage: Object.assign({}, h.lappen), tekst: { varm: Object.assign({}, h.tekst.varm), frekk: Object.assign({}, h.tekst.frekk) }, aktiv: h.id ? h.aktiv : true, oppskrift: h.oppskrift || '', url: h.bilde, urort: true };
     var felt = function (f) {
       var id = 'f_' + f[0] + f[1], o = h.orig[f[0]][f[1]] || f[3] || '';
       return '<div class="felt"><label for="' + id + '">' + f[2] + '</label><textarea id="' + id + '" rows="2" maxlength="120" data-t="' + f[0] + '.' + f[1] + '" placeholder="' + esc(o) + '">' + esc(k.tekst[f[0]][f[1]] || '') + '</textarea></div>';
@@ -192,12 +192,13 @@
       '<div class="felt"><label for="f_navn">Navn</label><input id="f_navn" maxlength="40" autocomplete="off" value="' + esc(k.navn) + '"></div>' +
       '<fieldset class="bu-side"><legend>På den varme siden</legend>' + felt(FELT[0]) + '</fieldset><fieldset class="bu-side"><legend>På den frekke siden</legend>' + FELT.slice(1).map(felt).join('') + '</fieldset>' +
       '<p class="hjelp">' + (h.innebygd ? 'Tømmer du et felt, kommer den opprinnelige teksten tilbake.' : 'Lar du et felt stå tomt, bruker nettsiden det som står i grått.') + '</p>' +
+      '<div class="felt"><label for="f_opp">Oppskriften til den som hekler</label><textarea id="f_opp" rows="14" maxlength="6000" spellcheck="false">' + esc(k.oppskrift) + '</textarea><p class="hjelp">Står på arket, ikke på nettsiden. En tom linje gir en ny del, og den første linja i hver del blir overskrift. En linje som begynner med «- », blir et punkt.</p></div>' +
       '<div class="felt"><label class="hake"><input type="checkbox" id="f_aktiv"' + (k.aktiv ? ' checked' : '') + '> Vises i butikken</label></div>' +
       '<p class="feil" role="alert" hidden></p><div class="knapper"><button type="submit" class="knapp knapp-hoved">' + (h.id ? 'Lagre' : 'Legg i butikken') + '</button><a class="knapp" href="#hamstere" data-glem>Avbryt</a></div>' +
       (h.id && !h.innebygd && !h.bestilt ? '<div class="hy-mer"><button type="button" class="lenke" data-slett>Slett hamsteren</button></div>' : '') + '</form></div>');
     var f = d.querySelector('form'), feil = f.querySelector('.feil'), rort = function () { k.urort = false; };
     lappflate(d.querySelector('.pl'), k.url, k.mage, HHs.config.embroiderySuggestions[0] || 'Glad i deg', rort);
-    f.addEventListener('input', function (e) { rort(); if (e.target.id === 'f_navn') { k.navn = e.target.value; e.target.removeAttribute('aria-invalid'); } else if (e.target.dataset.t) { var t = e.target.dataset.t.split('.'); k.tekst[t[0]][t[1]] = e.target.value; } else k.aktiv = e.target.checked; });
+    f.addEventListener('input', function (e) { rort(); if (e.target.id === 'f_navn') { k.navn = e.target.value; e.target.removeAttribute('aria-invalid'); } else if (e.target.id === 'f_opp') k.oppskrift = e.target.value; else if (e.target.dataset.t) { var t = e.target.dataset.t.split('.'); k.tekst[t[0]][t[1]] = e.target.value; } else k.aktiv = e.target.checked; });
     d.addEventListener('change', function (e) {
       if (!e.target.matches('[data-bilde]') || !e.target.files[0]) return; var fil = e.target.files[0]; e.target.value = '';
       les(fil).then(function (b) { beskjaer(b, 'Nytt bilde', function (jobb, url) { k.jobb = jobb; k.url = url; k.sti = 'ny'; k.urort = false; rediger(h); tilTittel(rot); }, function () { rediger(h); }); }).catch(V.siFeil);
@@ -213,7 +214,7 @@
       if (k.navn.trim().length < 2) { feil.textContent = 'Gi hamsteren et navn.'; feil.hidden = false; f.querySelector('#f_navn').setAttribute('aria-invalid', 'true'); f.querySelector('#f_navn').focus(); return; }
       var sto = kn.textContent; kn.disabled = true; kn.textContent = 'Lagrer …';
       Promise.resolve(k.jobb ? k.jobb() : null).then(function (b) {
-        var data = { navn: k.navn, mage: k.mage, aktiv: k.aktiv, tekster: { varm: {}, frekk: {} } };
+        var data = { navn: k.navn, mage: k.mage, aktiv: k.aktiv, oppskrift: k.oppskrift, tekster: { varm: {}, frekk: {} } };
         // Bare det som er annerledes enn originalen lagres, så originalen fortsatt kan hentes tilbake.
         FELT.forEach(function (x) { var v = (k.tekst[x[0]][x[1]] || '').trim(); if (v && v !== h.orig[x[0]][x[1]]) data.tekster[x[0]][x[1]] = v; });
         if (h.id) data.id = h.id; if (b) data.bildePath = b.path; else if (k.sti === '') data.bildePath = '';
@@ -221,9 +222,9 @@
       }).then(function (ny) {
         delete kladder[nokkel]; if (f.isConnected) V.ga('hamstere');      // er man gått videre, blir man der
         V.si(h.id ? 'Lagret.' + MINUTT : ny.navn + (ny.aktiv ? ' ligger i butikken.' + MINUTT : ' er lagret, men vises ikke i butikken ennå.'), h.id ? { angre: function () {
-          V.api('hamster_lagre', { id: h.id, navn: h.navn, mage: h.lappen, aktiv: h.aktiv, tekster: h.tekster || {}, bildePath: h.bildePath || '' }).then(V.oppdater).catch(V.siFeil);
+          V.api('hamster_lagre', { id: h.id, navn: h.navn, mage: h.lappen, aktiv: h.aktiv, oppskrift: h.oppskrift || '', tekster: h.tekster || {}, bildePath: h.bildePath || '' }).then(V.oppdater).catch(V.siFeil);
         } } : undefined);
-      }).catch(function (er) { kn.disabled = false; kn.textContent = sto; if (er.status === 401) return; feil.textContent = er.message; feil.hidden = false; if (er.felt === 'navn') f.querySelector('#f_navn').focus(); });
+      }).catch(function (er) { kn.disabled = false; kn.textContent = sto; if (er.status === 401) return; feil.textContent = er.message; feil.hidden = false; if (er.felt === 'navn') f.querySelector('#f_navn').focus(); if (er.felt === 'oppskrift') f.querySelector('#f_opp').focus(); });
     });
   }
 

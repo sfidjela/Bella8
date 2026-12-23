@@ -1,0 +1,1646 @@
+-- Ett ferdig ark til den som hekler, og en merkelapp som sjekkes to ganger. 23. desember 2026.
+--
+-- Fire steg, og hvert av dem slutter med noe man gjør, ikke med en knapp man må huske:
+--   sjekk  «Gjør klar»  Ordene er lest, og arket er skrevet ut. På arket står hamsteren, ordene, oppskriften og merkelappen.
+--   hekle  «Lages»      Slutter når merkelappen er skannet, og den som har hamsteren i hånden, har svart riktig på hvilken det er og hva som står på magen.
+--   pakke  «Pakk»       Slutter når lappen er skannet og svart riktig på én gang til, og nummeret på adresselappen er det samme.
+--   sende  «Send»
+--
+-- Hvor en bestilling er, regnes ut av det som er på papir og det som er sjekket, og aldri av et flagg noen må huske å fjerne.
+-- Endres hamsteren eller ordene, stemmer ikke arket og lappen lenger, og bestillingen er tilbake på «Gjør klar» av seg selv. Settes de tilbake, stemmer alt igjen.
+
+alter table hh.orders add column if not exists sheet_code text;             -- hva det siste arket viste, se hh.sheet_for()
+alter table hh.orders add column if not exists tag_ok_code text;            -- hva merkelappen viste da den ble skannet og alt stemte
+alter table hh.orders add column if not exists tag_ok_at timestamptz;
+alter table hh.orders add column if not exists tag_wrong_at timestamptz;    -- den ble skannet, og stemte ikke. Tom igjen når den stemmer
+-- Merkelappen har sin egen nøkkel. Til pakken er lukket, viser den bare arbeidet. Etterpå åpner den hilsenen. Lenken kjøperen får, er en annen.
+alter table hh.greetings add column if not exists tag_token text not null default hh.new_token();
+create unique index if not exists greetings_tag on hh.greetings (tag_token);
+alter table hh.hamsters add column if not exists recipe text not null default '' check (char_length(recipe) <= 6000);      -- oppskriften på arket
+
+-- ---------- Hvor den er ----------
+-- Seks tegn for hvilken hamster det er og hva som skal stå på magen. De står på arket og bakerst i koden på merkelappen.
+create or replace function hh.sheet_for(o hh.orders) returns text language sql immutable as $$ select left(md5(o.hamster_id || '|' || o.embroidery), 6) $$;
+create or replace function hh.sheet_ok(o hh.orders) returns boolean language sql immutable as $$ select o.sheet_code is not distinct from hh.sheet_for(o) $$;
+create or replace function hh.tag_ok(o hh.orders) returns boolean language sql immutable as $$ select o.tag_ok_code is not distinct from hh.sheet_for(o) $$;
+create or replace function hh.stage(o hh.orders) returns text language sql immutable as $$
+  select case
+    when o.cancelled_at is not null then 'avbestilt'
+    when o.shipped_at is not null then 'sendt'
+    when o.payment = 'venter' then 'venter_betaling'
+    when o.packed_at is not null then 'sende'
+    when not hh.sheet_ok(o) then 'sjekk'
+    when not hh.tag_ok(o) then 'hekle'
+    else 'pakke' end
+$$;
+create or replace function hh.done_json(o hh.orders) returns jsonb language sql immutable as $$
+  select jsonb_build_object('sjekk', case when hh.sheet_ok(o) or o.shipped_at is not null then o.checked_at end, 'hekle', case when hh.tag_ok(o) or o.shipped_at is not null then o.tag_ok_at end, 'pakke', o.packed_at, 'sende', o.shipped_at)
+$$;
+-- Det finnes en adresselapp på papir, men navnet eller adressen er endret etterpå.
+create or replace function hh.label_old(o hh.orders) returns boolean language sql stable as $$
+  select o.printed_at is null and exists (select 1 from hh.events e where e.order_id = o.id and e.kind = 'utskrift')
+$$;
+-- Siste dag hamsteren må være ferdig for å rekke å bli pakket og sendt. Aldri en dag som er passert.
+create or replace function hh.done_by(o hh.orders) returns date language plpgsql stable as $$
+declare d date := o.due_date - 1;
+begin
+  if d is null then return null; end if;
+  while not hh.is_workday(d) loop d := d - 1; end loop;
+  return greatest(d, hh.today());
+end $$;
+
+-- Som i 06, og her blir det som er laget, sett på med nye øyne når ordene er andre.
+create or replace function hh.orders_rev() returns trigger language plpgsql as $$
+begin
+  if (new.recipient_name, new.address, new.zip, new.city, new.embroidery, new.hamster_id) is distinct from (old.recipient_name, old.address, old.zip, old.city, old.embroidery, old.hamster_id) then
+    -- Hele tusen når hamsteren eller ordene er nye, ellers én. Den som hekler, skal ikke stoppes av en ny adresse.
+    new.rev := old.rev + case when (new.embroidery, new.hamster_id) is distinct from (old.embroidery, old.hamster_id) then 1000 else 1 end; end if;
+  if (new.embroidery, new.hamster_id) is distinct from (old.embroidery, old.hamster_id) and new.words_deleted_at is null then
+    new.stitched_at := case when new.made_at is not null and new.embroidery <> '' and hh.tag_ok(new) then new.tag_ok_at end;
+    new.tag_wrong_at := null;
+  end if;
+  if new.made_at is null then new.tag_ok_code := null; new.tag_ok_at := null; end if;      -- uten hamster er det ingenting lappen kan stemme med
+  if new.words_deleted_at is not null then new.sheet_code := null; new.tag_ok_code := null; end if;      -- kodene er regnet ut av ordene, og skal bort sammen med dem
+  return new;
+end $$;
+
+-- ---------- Merkelappen ----------
+-- Koden er nøkkelen (32 tegn) og hh.sheet_for() (6 tegn) slik den var da arket ble skrevet ut.
+create or replace function hh.tag_state(o hh.orders, p_code text) returns text language sql immutable as $$
+  select case
+    when o.cancelled_at is not null then 'avbestilt'
+    when o.packed_at is not null or o.shipped_at is not null then 'pakket'
+    when right(p_code, 6) <> hh.sheet_for(o) then 'gammel'
+    when o.hold is not null then 'vent'
+    when hh.tag_ok(o) then 'ferdig'
+    else 'lages' end
+$$;
+-- Tre hamstere og tre tekster å velge mellom, i fast rekkefølge. De som ikke er riktige, er helst av samme slag som de andre som lages nå, for det er de som kan være byttet om.
+-- Ordene er bare forslag fra butikken, og aldri noe andre kunder har skrevet.
+create or replace function hh.tag_choices(o hh.orders, p_seed text) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'hamstere', (select jsonb_agg(jsonb_build_object('id', x.id, 'navn', x.name, 'bilde', x.bilde) order by md5(p_seed || x.id)) from (
+      select h.id, h.name, hh.image_url(h) bilde from hh.hamsters h where h.id = o.hamster_id
+      union all
+      (select h.id, h.name, hh.image_url(h) from hh.hamsters h where h.id <> o.hamster_id and hh.image_url(h) is not null
+        order by exists (select 1 from hh.orders y where y.hamster_id = h.id and y.shipped_at is null and y.cancelled_at is null) desc, h.active desc, md5(p_seed || h.id) limit 2)) x),
+    'ord', coalesce((select jsonb_agg(x.t order by md5(p_seed || x.t)) from (
+      select o.embroidery t where o.embroidery <> ''
+      union
+      (select f from jsonb_array_elements_text(coalesce(hh.setting('forslag_' || o.brand), '[]')) f where lower(hh.line(f)) <> lower(o.embroidery)
+        order by md5(p_seed || f) limit case when o.embroidery = '' then 3 else 2 end)) x), '[]'))
+$$;
+-- Det den som hekler, får se: hamsteren, ordene, dagen og oppskriften. Aldri hvem den er til, hvem den er fra, eller hva hilsenen sier.
+create or replace function hh.tag_json(o hh.orders, p_state text, p_seed text) returns jsonb language sql stable as $$
+  select jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'tilstand', p_state)
+    || case when p_state not in ('lages', 'ferdig', 'vent') then '{}'::jsonb else jsonb_build_object(
+      'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'brodering', o.embroidery, 'erHeklet', o.made_at is not null, 'ferdigSenest', hh.done_by(o), 'oppskrift', h.recipe,
+      'laget', (select jsonb_build_object('nr', m.no, 'ord', m.words, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end) from hh.made m where m.order_id = o.id),
+      'valg', case when p_state <> 'vent' then hh.tag_choices(o, p_seed) end) end
+  from hh.hamsters h where h.id = o.hamster_id
+$$;
+-- Hva som er galt med svaret: «hamster», «ord», begge eller ingen.
+create or replace function hh.tag_wrong(o hh.orders, p jsonb) returns text[] language sql immutable as $$
+  select array_remove(array[case when p ->> 'hamster' is distinct from o.hamster_id then 'hamster' end, case when p ->> 'ord' is distinct from o.embroidery then 'ord' end], null)
+$$;
+-- Lappen er skannet, og noen har svart. Stemmer alt, er hamsteren ferdig. Stemmer det ikke, står det i loggen og øverst på «I dag» til den stemmer.
+create or replace function hh.tag_answer(p_id uuid, p jsonb, p_staff uuid) returns jsonb language plpgsql as $$
+declare o hh.orders; galt text[]; pakkes boolean := coalesce((p ->> 'pakke')::boolean, false);
+begin
+  select * into o from hh.orders where id = p_id for update;
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+  if o.cancelled_at is not null then perform hh.fail('avbestilt', o.no || ' er avbestilt.'); end if;
+  if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
+  if o.shipped_at is not null then perform hh.fail('sendt', o.no || ' er allerede sendt.'); end if;
+  if o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er alt pakket.'); end if;
+  if coalesce((p ->> 'angre')::boolean, false) then
+    if hh.tag_ok(o) then
+      -- En hamster fra hylla er fortsatt heklet. Er den laget til denne bestillingen, er den det ikke likevel.
+      update hh.orders x set tag_ok_code = null, tag_ok_at = null, made_at = case when m.id is not null then x.made_at end, stitched_at = case when m.words <> '' then x.stitched_at end
+        from (select 1) en left join hh.made m on m.order_id = o.id where x.id = o.id;
+      perform hh.log(o.id, p_staff, 'lapp', 'Angret: hamsteren er ikke ferdig likevel');
+    end if;
+    return '{"angret": true}';
+  end if;
+  if o.hold is not null then perform hh.fail('vent', case when p_staff is null then 'Vent med denne. Spør den som ga deg arket.' else o.no || ' står på vent: ' || o.hold end); end if;
+  galt := hh.tag_wrong(o, coalesce(p -> 'svar', '{}'));
+  if galt <> '{}' then
+    update hh.orders set tag_wrong_at = now() where id = o.id;
+    perform hh.log(o.id, p_staff, 'lapp', 'Lappen stemte ikke' || case when pakkes then ' da den skulle pakkes' else ' da den ble skannet' end || ': '
+      || case when cardinality(galt) = 2 then 'verken hamsteren eller ordene var riktige' when galt[1] = 'hamster' then 'det var en annen hamster' else 'ordene på magen var andre' end);
+  elsif not hh.tag_ok(o) then
+    update hh.orders set tag_ok_code = hh.sheet_for(o), tag_ok_at = now(), tag_wrong_at = null, made_at = coalesce(made_at, now()), stitched_at = case when embroidery <> '' then coalesce(stitched_at, now()) end,
+      sheet_code = hh.sheet_for(o), checked_at = coalesce(checked_at, now()) where id = o.id;      -- lappen finnes på papir, så arket er skrevet ut
+    perform hh.log(o.id, p_staff, 'lapp', 'Ferdig laget. Lappen er skannet, og alt stemmer');
+  elsif o.tag_wrong_at is not null then
+    update hh.orders set tag_wrong_at = null where id = o.id;
+    perform hh.log(o.id, p_staff, 'lapp', 'Lappen er skannet på nytt, og nå stemmer alt');
+  end if;
+  return jsonb_build_object('stemmer', galt = '{}', 'galt', to_jsonb(galt));
+end $$;
+-- Det samme for den som har arket, men ikke er logget inn. Koden på lappen er nøkkelen, og den kan bare dette.
+create or replace function hh.tag_reply(p_code text, p jsonb) returns jsonb language plpgsql as $$
+declare g hh.greetings; o hh.orders; st text; r jsonb := '{}'; navn text;
+begin
+  if p_code !~ '^[0-9a-f]{38}$' then perform hh.fail('lenke', 'Denne koden virker ikke. Skann den en gang til.'); end if;
+  select * into g from hh.greetings where tag_token = left(p_code, 32);
+  if not found then perform hh.fail('lenke', 'Denne koden virker ikke. Skann den en gang til.'); end if;
+  select * into o from hh.orders where id = g.order_id for update;
+  if p ? 'gave' then
+    -- Pakken er sendt uten at noen har sagt fra i Verkstedet, eller mobilen har skannet lappen før. Den som har fått hamsteren, skal ikke møte en hekleoppskrift av den grunn. Fornavnet sitt vet de, og den som hekler, har aldri sett det.
+    if o.cancelled_at is not null or o.payment = 'venter' or g.hidden_at is not null then return '{"gave": false}'; end if;
+    if not hh.hit('gave:' || o.id, 5, 86400) then return '{"gave": false, "forMange": true}'; end if;
+    navn := lower(hh.line(p ->> 'gave'));
+    if navn = '' or not (navn = lower(o.recipient_name) or split_part(navn, ' ', 1) = any (string_to_array(lower(regexp_replace(o.recipient_name, '[-,.]', ' ', 'g')), ' '))) then return '{"gave": false}'; end if;
+    perform hh.log(o.id, null, 'lapp', 'Mottakeren har hamsteren og åpnet hilsenen' || case when o.packed_at is null and o.shipped_at is null then '. Den var ikke merket som pakket' else '' end);
+    return jsonb_build_object('gave', true, 'side', o.brand, 'nokkel', g.token);
+  end if;
+  st := hh.tag_state(o, p_code);
+  if st in ('lages', 'ferdig') then r := hh.tag_answer(o.id, p, null); select * into o from hh.orders where id = o.id; st := hh.tag_state(o, p_code); end if;      -- ellers sier tilstanden hva som er i veien
+  return r || jsonb_build_object('lapp', hh.tag_json(o, st, o.id || 'a'));
+end $$;
+
+-- Som i 02. Merkelappen viser arbeidet til pakken er lukket, og hilsenen etterpå. Med «.lapp» bakerst spør siden i Verkstedet, og den får aldri hilsenen.
+create or replace function hh.open_greeting(p_token text) returns jsonb language plpgsql as $$
+declare g hh.greetings; o hh.orders; h hh.hamsters; v_lapp boolean := p_token ~ '^[0-9a-f]{38}(\.lapp)?$';
+begin
+  if not v_lapp and p_token !~ '^[0-9a-f]{32}$' then return null; end if;
+  select * into g from hh.greetings where case when v_lapp then tag_token = left(p_token, 32) else token = p_token end;
+  if not found then return null; end if;
+  select * into o from hh.orders where id = g.order_id;
+  if o.payment = 'venter' then return null; end if;
+  if v_lapp and (p_token like '%.lapp' or o.packed_at is null and o.shipped_at is null) then
+    if o.address = 'slettet' then return null; end if;      -- alt om den er slettet
+    return jsonb_build_object('lapp', hh.tag_json(o, hh.tag_state(o, left(p_token, 38)), o.id || 'a'));
+  end if;
+  if g.hidden_at is not null or o.cancelled_at is not null then return null; end if;
+  if o.shipped_at is not null and g.opened_at is null then
+    update hh.greetings set opened_at = now() where order_id = o.id;
+    perform hh.log(o.id, null, 'apnet', 'Hilsenen er åpnet for første gang');
+  end if;
+  select * into h from hh.hamsters where id = o.hamster_id;
+  -- Aldri adresse, e-post eller ordrenummer her.
+  return jsonb_build_object('side', o.brand, 'hamster', h.id, 'hamsterNavn', h.name, 'bilde', hh.image_url(h), 'brodering', o.embroidery,
+    'type', g.kind, 'tekst', g.body, 'mediePath', g.media_path, 'medieType', g.media_type,
+    'visAvsender', g.reveal_sender, 'avsender', case when g.reveal_sender then g.sender_name else '' end, 'meldt', g.reported_at is not null);
+end $$;
+-- Som i 07, også med koden fra merkelappen.
+create or replace function hh.report_greeting(p_token text, p_grunn text) returns boolean language plpgsql as $$
+declare v uuid;
+begin
+  update hh.greetings set reported_at = coalesce(reported_at, now()), report_reason = left(hh.lines(p_grunn), 500)
+    where (token = p_token or p_token ~ '^[0-9a-f]{38}$' and tag_token = left(p_token, 32)) and hidden_at is null returning order_id into v;
+  if v is null then return false; end if;
+  perform hh.log(v, null, 'meldt', 'Mottakeren har meldt fra om hilsenen');
+  return true;
+end $$;
+
+-- ---------- Kjøperen ----------
+-- Som i 07, med fire steg.
+create or replace function hh.buyer_view(p_token text) returns jsonb language plpgsql stable as $$
+declare o hh.orders; h hh.hamsters; m hh.made; g hh.greetings; st text; laast boolean; egen boolean; borte boolean;
+begin
+  select * into o from hh.orders where buyer_token = p_token;
+  if not found then return null; end if;
+  borte := o.address = 'slettet';       -- fristen for å lagre navn og adresse er ute
+  select * into h from hh.hamsters where id = o.hamster_id;
+  select * into m from hh.made where order_id = o.id;
+  select * into g from hh.greetings where order_id = o.id;
+  st := hh.stage(o);
+  laast := o.cancelled_at is not null or o.shipped_at is not null or o.packed_at is not null;
+  egen := o.address_token is null and not coalesce(borte, false);      -- kjøperen skrev adressen selv da den ble bestilt
+  return jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
+    'steg', st, 'gjort', hh.done_json(o),
+    'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'dittBilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
+    'brodering', o.embroidery, 'egneOrd', o.own_words, 'ordSlettet', o.words_deleted_at is not null, 'hilsenSlettet', g.deleted_at is not null, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
+    'adresse', case when egen then o.address end, 'postnr', case when egen then o.zip end, 'sted', case when egen then o.city end, 'venterAdresse', o.address is null,
+    'adresseNokkel', case when o.address is null then o.address_token end,
+    'frist', o.due_date, 'sum', o.price_total, 'sporing', o.tracking,
+    'hilsen', case when g.hidden_at is not null or g.kind = 'tekst' and g.body = '' then '' else g.kind end,      -- bare hva slags den er, aldri hva som står der
+    -- Ordene kan endres til arket er skrevet ut, for da har noen fått dem i hånden. En tom mage kan få ord så lenge ordene ikke koster ekstra.
+    'kanEndreOrd', not laast and o.made_at is null and not hh.sheet_ok(o) and (o.embroidery <> '' or coalesce((hh.setting('priser') ->> 'brodering')::int, 0) = 0),
+    'kanEndreAdresse', not laast or (o.address is null and o.cancelled_at is null and o.shipped_at is null),
+    'kanAvbestille', not laast and (o.embroidery = '' or not hh.tag_ok(o)));
+end $$;
+-- Som i 06.
+create or replace function hh.buyer_change(p_token text, p jsonb) returns jsonb language plpgsql as $$
+declare o hh.orders; v jsonb; t text;
+begin
+  if p ? 'lapp' then return hh.tag_reply(p_token, p -> 'lapp'); end if;      -- ikke kjøperen, men den som har skannet merkelappen. Samme inngang, så serverfunksjonen slipper å endres
+  select * into o from hh.orders where buyer_token = p_token for update;
+  if not found then perform hh.fail('lenke', 'Denne lenken virker ikke.'); end if;
+  v := hh.buyer_view(p_token);
+  if p ? 'brodering' then
+    if not (v ->> 'kanEndreOrd')::boolean then perform hh.fail('for_sent', 'Vi har begynt å lage den, så ordene kan ikke endres her. Skriv til oss.', 'brodering'); end if;
+    t := hh.line(p ->> 'brodering');
+    if t = '' then perform hh.fail('mangler', 'Skriv minst ett tegn.', 'brodering'); end if;
+    if char_length(t) > 80 then perform hh.fail('for_langt', 'Det er for mange tegn på magen.', 'brodering'); end if;
+    if t <> o.embroidery then
+      update hh.orders set embroidery = t where id = o.id;
+      perform hh.log(o.id, null, 'endret', 'Kjøperen endret ordene fra «' || o.embroidery || '» til «' || t || '»');
+    end if;
+  end if;
+  if p ? 'adresse' then
+    if not (v ->> 'kanEndreAdresse')::boolean then perform hh.fail('for_sent', 'Pakken er allerede klar, så adressen kan ikke endres her. Skriv til oss.', 'adresse'); end if;
+    -- Siden sto åpen mens mottakeren svarte. Da er det mottakerens adresse som gjelder.
+    if coalesce((p ->> 'ventet')::boolean, false) and o.address is not null then
+      perform hh.fail('besvart', split_part(o.recipient_name, ' ', 1) || ' har svart i mellomtiden, så vi har adressen. Du trenger ikke gjøre noe.', 'adresse'); end if;
+    if hh.line(p ->> 'navn') = '' then perform hh.fail('mangler', 'Skriv navnet.', 'navn'); end if;
+    if hh.line(p ->> 'adresse') = '' then perform hh.fail('mangler', 'Skriv gateadressen.', 'adresse'); end if;
+    if hh.line(p ->> 'postnr') !~ '^\d{4}$' then perform hh.fail('mangler', 'Fire sifre.', 'postnr'); end if;
+    if hh.line(p ->> 'sted') = '' then perform hh.fail('mangler', 'Skriv poststedet.', 'sted'); end if;
+    update hh.orders set recipient_name = left(hh.line(p ->> 'navn'), 80), address = left(hh.line(p ->> 'adresse'), 120), zip = hh.line(p ->> 'postnr'), city = left(hh.line(p ->> 'sted'), 60),
+      address_at = coalesce(address_at, now()), due_date = coalesce(due_date, hh.add_workdays(hh.today(), ship_days)), printed_at = null where id = o.id;
+    update hh.messages set status = 'droppet' where order_id = o.id and kind in ('spor_adresse', 'purring_adresse') and status = 'klar';
+    perform hh.log(o.id, null, 'endret', 'Kjøperen endret adressen' || hh.old_address(o));
+  end if;
+  if (p ->> 'avbestill')::boolean then
+    if not (v ->> 'kanAvbestille')::boolean then perform hh.fail('for_sent', 'Vi har kommet for langt til at den kan avbestilles her. Skriv til oss.'); end if;
+    perform hh.shelve(o, null);
+    update hh.orders set cancelled_at = now(), cancel_reason = 'Avbestilt av kjøperen' where id = o.id returning * into o;
+    update hh.messages set status = 'droppet', error = 'avbestilt' where order_id = o.id and status = 'klar';
+    perform hh.log(o.id, null, 'avbestilt', 'Avbestilt av kjøperen');
+    perform hh.queue_message(o, 'avbestilt');
+  end if;
+  perform hh.refresh_messages(o.id);
+  return hh.buyer_view(p_token);
+end $$;
+-- Som i 07.
+create or replace function hh.deal_text(o hh.orders) returns text language sql stable as $$
+  select E'\n\nDette gjelder for kjøpet\n\n'
+    || case when coalesce(f.v ->> 'navn', '') = '' then '' else 'Selger: ' || concat_ws(', ', f.v ->> 'navn', 'org.nr. ' || nullif(f.v ->> 'orgnr', ''), nullif(f.v ->> 'adresse', ''),
+        nullif(btrim(concat(f.v ->> 'postnr', ' ', f.v ->> 'sted')), ''), nullif(f.v ->> 'epost', ''), 'telefon ' || nullif(f.v ->> 'telefon', '')) || E'\n\n' end
+    || case when o.own_words then 'Angrerett: Ordene på magen er dine egne, så hamsteren lages bare til dere. Da gjelder ikke angreretten. Du kan endre ordene til vi begynner å lage den, og avbestille helt til den er ferdig.'
+      else 'Angrerett: Du har 14 dagers angrerett. Skriv til oss senest 14 dager etter at du eller mottakeren fikk pakken, med egne ord eller med skjemaet nederst. Send hamsteren tilbake innen 14 dager etter det. Vi betaler returen, og du får igjen alt du har betalt. Skriver du egne ord på magen senere, gjelder ikke angreretten lenger.' end
+    || E'\n\nEr noe galt? Skriv til oss så snart du kan. Er det en feil ved hamsteren, kan du klage etter forbrukerkjøpsloven. Blir vi ikke enige, kan Forbrukertilsynet hjelpe.'
+    || E'\n\nAlle vilkårene: ' || rtrim(hh.setting('nettsted') #>> '{}', '/') || '/vilkar.html' || case when o.brand = 'frekk' then '?frekk' else '' end
+    || case when o.own_words then '' else E'\n\nAngreskjema\nFyll ut og send det til oss bare hvis du vil angre på kjøpet. Du trenger ikke bruke det.\n\nJeg går fra avtalen om kjøp av: '
+      || (select name from hh.hamsters where id = o.hamster_id) || ', bestilling ' || o.no || E'\nMottatt (dato):\nNavn:\nAdresse:\nDato:' end
+  from (select coalesce(hh.setting('firma'), '{}') v) f
+$$;
+with ny (kind, brand, body) as (values
+  ('bekreftelse', 'frekk', E'Hei!\n\n{{mottaker}} vet ingenting ennå.\n\n{{hamster}} hekles for hånd. {{ord}}\n\n{{sendes}}\n\nPris: {{sum}}, alt er med.\n\nAngrer du på ordene, kan du endre dem til vi begynner å lage den:\n{{bestillingslenke}}\n\nHilsen Heklahamster'))
+update hh.templates t set orig_body = ny.body, body = case when t.body = t.orig_body then ny.body else t.body end from ny where t.kind = ny.kind and t.brand = ny.brand;
+select hh.refresh_messages(null, 'bekreftelse');
+
+-- ---------- Verkstedet ----------
+-- Som i 08.
+create or replace function hh.order_brief(o hh.orders, p_skjul boolean default false) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+      'id', o.id, 'nr', o.no, 'rev', o.rev, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
+      'hamster', (select jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)) from hh.hamsters h where h.id = o.hamster_id),
+      'brodering', o.embroidery, 'hilsenType', g.kind,
+      'steg', hh.stage(o), 'frist', o.due_date, 'dagerIgjen', o.due_date - hh.today(), 'vent', o.hold, 'harAdresse', o.address is not null,
+      'gjort', hh.done_json(o),
+      'arkGammelt', o.sheet_code is not null and not hh.sheet_ok(o),      -- et ark er ute hos noen, men det viser ikke det som gjelder nå
+      'erHeklet', o.made_at is not null, 'lappFeil', o.tag_wrong_at,
+      'skrevetUt', o.printed_at,
+      'adresselappGammel', hh.label_old(o),
+      'notat', (select jsonb_build_object('tekst', e.text, 'hvem', (select name from hh.staff where user_id = e.staff_id), 'tid', e.at) from hh.events e where e.order_id = o.id and e.kind = 'notat' order by e.id desc limit 1),
+      'paaHylla', case when o.cancelled_at is not null then (select m.no from hh.made m where m.from_order = o.id and m.order_id is null order by m.no desc limit 1) end,
+      'tildelt', (select jsonb_build_object('id', s.user_id, 'navn', s.name) from hh.staff s where s.user_id = o.assigned_to),
+      'laget', (select jsonb_build_object('id', m.id, 'nr', m.no, 'navn', m.name, 'ord', m.words, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end) from hh.made m where m.order_id = o.id),
+      'meldt', g.reported_at is not null and g.hidden_at is null)
+    || case when p_skjul then '{}'::jsonb else jsonb_build_object('mottaker', o.recipient_name, 'sted', o.city, 'kjoper', o.buyer_name, 'epost', o.buyer_email,
+      'sum', o.price_total, 'betaling', o.payment, 'sporing', o.tracking,
+      -- når mottakeren sist ble spurt om adressen, og om en slik melding ligger klar
+      'adresseSpurt', (select max(m.sent_at) from hh.messages m where m.order_id = o.id and m.kind in ('spor_adresse', 'purring_adresse') and m.status = 'sendt'),
+      'adresseMeldingKlar', exists (select 1 from hh.messages m where m.order_id = o.id and m.kind in ('spor_adresse', 'purring_adresse') and m.status = 'klar')) end
+  from hh.greetings g where g.order_id = o.id
+$$;
+-- Som i 07. Den som hekler, ser også når arket ble skrevet ut og om lappen stemte.
+create or replace function hh.a_ordre(p jsonb, p_rolle text) returns jsonb language plpgsql stable as $$
+declare o hh.orders; g hh.greetings; skjul boolean := p_rolle = 'hekler';
+begin
+  select * into o from hh.orders where id::text = p ->> 'id' or no = upper(p ->> 'id');
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+  if skjul then
+    return hh.order_brief(o, true) || jsonb_build_object('logg', coalesce((select jsonb_agg(jsonb_build_object('tid', e.at, 'type', e.kind, 'tekst', e.text,
+      'hvem', (select name from hh.staff where user_id = e.staff_id)) order by e.at desc, e.id desc) from hh.events e where e.order_id = o.id and e.kind in ('steg', 'notat', 'ark', 'lapp')), '[]'));
+  end if;
+  select * into g from hh.greetings where order_id = o.id;
+  return hh.order_brief(o) || jsonb_build_object(
+    'adresse', o.address, 'postnr', o.zip, 'mobil', o.recipient_phone, 'spurteMottaker', o.address_token is not null, 'adresseFikk', o.address_at,
+    'adresseLenke', case when o.address is null and o.address_token is not null then hh.page_url(o.brand, 'adresse', o.address_token) end,
+    'bestillingLenke', hh.page_url(o.brand, 'bestilling', o.buyer_token),
+    'priser', jsonb_build_object('hamster', o.price_hamster, 'brodering', o.price_embroidery, 'frakt', o.price_shipping, 'sum', o.price_total),
+    'avbestiltGrunn', o.cancel_reason, 'avbestilt', o.cancelled_at, 'sendt', o.shipped_at,
+    'hilsen', jsonb_build_object('type', g.kind, 'tegn', char_length(g.body), 'visAvsender', g.reveal_sender, 'apnet', g.opened_at, 'meldt', g.reported_at, 'meldtGrunn', g.report_reason, 'skjult', g.hidden_at, 'slettet', g.deleted_at),
+    'egneOrd', o.own_words, 'ordSlettet', o.words_deleted_at is not null, 'slettet', coalesce(o.address = 'slettet', false),
+    'meldinger', coalesce((select jsonb_agg(hh.message_json(m) order by m.created_at desc) from hh.messages m where m.order_id = o.id), '[]'),
+    'logg', coalesce((select jsonb_agg(jsonb_build_object('tid', e.at, 'type', e.kind, 'tekst', e.text, 'hvem', (select name from hh.staff where user_id = e.staff_id)) order by e.at desc, e.id desc)
+      from hh.events e where e.order_id = o.id), '[]'));
+end $$;
+-- Som i 06. Den som hekler, ser bare det som skal lages. Er en bestilling stoppet mens arket er ute, må noen hente det tilbake.
+create or replace function hh.a_idag(p_rolle text) returns jsonb language plpgsql stable as $$
+declare skjul boolean := p_rolle = 'hekler'; r jsonb;
+begin
+  select jsonb_build_object(
+    'ordrer', coalesce((select jsonb_agg(hh.order_brief(o, skjul) order by o.hold is not null, o.due_date nulls last, o.created_at)
+      from hh.orders o where o.shipped_at is null and o.cancelled_at is null and (not skjul or hh.stage(o) = 'hekle')), '[]'),
+    'hylla', coalesce((select jsonb_agg(hh.made_json(m) order by m.no) from hh.made m where m.order_id is null), '[]'),
+    'idag', hh.today(), 'erVirkedag', hh.is_workday(hh.today())) into r;
+  if skjul then return r; end if;
+  return r || jsonb_build_object(
+    'meldinger', coalesce((select jsonb_agg(hh.message_json(m) order by m.created_at) from hh.messages m where m.status = 'klar'), '[]'),
+    'meldt', coalesce((select jsonb_agg(hh.order_brief(o)) from hh.orders o join hh.greetings g on g.order_id = o.id where g.reported_at is not null and g.hidden_at is null), '[]'),
+    'stoppet', coalesce((select jsonb_agg(jsonb_build_object('nr', o.no, 'hylle', m.no) order by o.cancelled_at desc) from hh.orders o left join hh.made m on m.from_order = o.id and m.order_id is null
+      where o.cancelled_at > now() - interval '2 days' and (m.id is not null or o.sheet_code is not null)), '[]'),
+    'butikk', hh.shop_state(),
+    'sendtUka', (select count(*) from hh.orders where shipped_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'),
+    'nyeUka', (select count(*) from hh.orders where cancelled_at is null and created_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'));
+end $$;
+-- Send, og «Angre» for alle stegene. De to første stegene går videre av seg selv, når arket er skrevet ut og når lappen er skannet.
+-- Pakk tar én om gangen, og bare når lappen, svarene og adresselappen hører til den samme bestillingen.
+create or replace function hh.a_steg(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
+declare v_id text; o hh.orders; s text := p ->> 'steg'; angre boolean := coalesce((p ->> 'angre')::boolean, false); t timestamptz; ut jsonb := '[]'; varslet jsonb := '[]';
+  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text; f jsonb;
+begin
+  if s is null or s not in ('sjekk', 'hekle', 'pakke', 'sende') then perform hh.fail('ugyldig', 'Ukjent steg.'); end if;
+  if p_rolle = 'hekler' and s <> 'hekle' then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
+  if not angre and s = 'sjekk' then perform hh.fail('ugyldig', 'Skriv ut arket. Da er den klar til å lages.'); end if;
+  if not angre and s = 'hekle' then perform hh.fail('ugyldig', 'Skann merkelappen når hamsteren er ferdig.'); end if;
+  if not angre and s = 'pakke' and jsonb_array_length(p -> 'ids') <> 1 then perform hh.fail('ugyldig', 'Pakk én om gangen, så ingen lapper blir byttet om.'); end if;
+  navn := (jsonb_build_object('sjekk', 'Arket er skrevet ut', 'hekle', 'Ferdig laget', 'pakke', 'Pakket', 'sende', 'Sendt')) ->> s;
+  t := case when angre then null else now() end;
+  -- Alltid i samme rekkefølge, så to som velger de samme bestillingene ikke låser hverandre ute.
+  for v_id in select x from jsonb_array_elements_text(p -> 'ids') x order by x loop
+    select * into o from hh.orders where id::text = v_id for update;
+    if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+    if o.cancelled_at is not null then perform hh.fail('avbestilt', o.no || ' er avbestilt.'); end if;
+    if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
+    if o.shipped_at is not null and s <> 'sende' then perform hh.fail('sendt', o.no || ' er allerede sendt.'); end if;
+    gjort := case s when 'sjekk' then o.sheet_code is not null when 'hekle' then hh.tag_ok(o) when 'pakke' then o.packed_at is not null else o.shipped_at is not null end;
+    -- Sporingsnummeret: ett for alle, eller ett for hver i «sporinger». Et tomt felt tar bort det gamle nummeret, men ikke hvis en annen alt har sendt den.
+    v_spor := nullif(upper(regexp_replace(coalesce(p -> 'sporinger' ->> o.id::text, p ->> 'sporing', ''), '[^A-Za-z0-9]', '', 'g')), '');
+    ny_spor := s = 'sende' and not angre and (p ? 'sporing' or coalesce(p -> 'sporinger', '{}') ? o.id::text) and v_spor is distinct from o.tracking and (v_spor is not null or not gjort);
+    if angre then      -- bare det siste som ble gjort kan angres. Ellers kan noe hoppes over når den kommer tilbake.
+      if s in ('sjekk', 'hekle') and o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er pakket. Angre det først.'); end if;
+      if s = 'sjekk' and hh.tag_ok(o) then perform hh.fail('rekkefolge', o.no || ' er ferdig laget. Angre det først.'); end if;
+    elsif not gjort then
+      perform hh.check_rev(o, p);
+      if o.hold is not null then perform hh.fail('vent', o.no || ' står på vent: ' || o.hold); end if;
+      if o.address is null then perform hh.fail('mangler_adresse', o.no || ' mangler adresse.'); end if;
+      if s = 'pakke' then
+        if not hh.sheet_ok(o) then perform hh.fail('rekkefolge', case when o.sheet_code is null then 'Arket til ' || o.no || ' er ikke skrevet ut ennå.' else 'Noe er endret på ' || o.no || '. Skriv ut et nytt ark først.' end); end if;
+        if not hh.tag_ok(o) then perform hh.fail('rekkefolge', o.no || ' er ikke ferdig ennå. Skann merkelappen først.'); end if;
+        if coalesce(p ->> 'lapp', '') = '' then perform hh.fail('mangler', 'Skann merkelappen rundt halsen først.', 'lapp'); end if;
+        f := hh.a_finn(jsonb_build_object('tekst', hh.order_no(hh.line(p ->> 'lapp'))));
+        if f ->> 'id' <> o.id::text then perform hh.fail('feil_lapp', 'Merkelappen hører til ' || (f ->> 'nr') || ', ikke ' || o.no || '.'); end if;
+        if (f ->> 'gammel')::boolean or f ->> 'treff' = 'lenke' then perform hh.fail('feil_lapp', 'Merkelappen er gammel. Skriv ut arket på nytt, og bytt lappen.'); end if;
+        if hh.tag_wrong(o, coalesce(p -> 'svar', '{}')) <> '{}' then perform hh.fail('stemmer_ikke', 'Hamsteren og merkelappen hører ikke sammen. Skann den en gang til.'); end if;
+        -- Adresselappen: nummeret på vår, eller postnummeret hvis lappen er fra Posten. Riktig svar sies aldri, for da er det ingen sjekk.
+        if p ? 'postnr' then
+          if hh.line(p ->> 'postnr') is distinct from o.zip then perform hh.fail('feil_adresselapp', 'Stopp. Det er ikke postnummeret denne pakken skal til. Se etter om lappen hører til en annen.', 'adresselapp'); end if;
+        else
+          if hh.label_old(o) then perform hh.fail('rekkefolge', 'Navnet eller adressen er endret etter at adresselappen ble skrevet ut. Kast den, og skriv ut en ny.'); end if;
+          if o.printed_at is null then perform hh.fail('rekkefolge', 'Skriv ut adresselappen først.'); end if;
+          if regexp_replace(coalesce(p ->> 'adresselapp', ''), '\D', '', 'g') <> regexp_replace(o.no, '\D', '', 'g') then
+            perform hh.fail('feil_adresselapp', 'Stopp. Det nummeret hører til en annen pakke. Finn adresselappen til denne hamsteren.', 'adresselapp'); end if;
+        end if;
+        o.printed_at := coalesce(o.printed_at, now());      -- lappen fra Posten er like god
+      else
+        if o.packed_at is null then perform hh.fail('rekkefolge', o.no || ' er ikke pakket ennå.'); end if;
+        if hh.label_old(o) then perform hh.fail('rekkefolge', o.no || ' har fått ny adresse etter at adresselappen ble skrevet ut. Pakk den på nytt.'); end if;
+        if (select reported_at is not null and hidden_at is null from hh.greetings where order_id = o.id) then perform hh.fail('meldt', o.no || ' har en hilsen som er meldt. Se på den først.'); end if;
+      end if;
+    end if;
+    if gjort = angre then      -- to trykk på samme knapp gir ett steg
+      if s = 'hekle' then perform hh.tag_answer(o.id, '{"angre": true}', p_staff); select * into o from hh.orders where id = o.id;
+      else
+        update hh.orders set
+          sheet_code = case when s = 'sjekk' then null else sheet_code end, checked_at = case when s = 'sjekk' then null else checked_at end,
+          packed_at = case when s = 'pakke' then t else packed_at end, printed_at = o.printed_at, tag_wrong_at = case when s = 'pakke' then null else tag_wrong_at end,
+          shipped_at = case when s = 'sende' then t else shipped_at end,
+          tracking = case when ny_spor then v_spor else tracking end
+          where id = o.id returning * into o;
+        perform hh.log(o.id, p_staff, 'steg', case when angre then 'Angret: ' || lower(navn) else navn || case when s = 'sende' and o.tracking is not null then ' (' || o.tracking || ')' else '' end end);
+      end if;
+    elsif ny_spor then
+      update hh.orders set tracking = v_spor where id = o.id returning * into o;
+      perform hh.log(o.id, p_staff, 'steg', 'Sporingsnummeret er ' || v_spor);
+    end if;
+    if s = 'sende' then
+      if angre then
+        if exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt' and status = 'sendt') then varslet := varslet || to_jsonb(o.no); end if;
+        delete from hh.messages where order_id = o.id and kind = 'sendt' and status = 'klar';
+        update hh.messages set status = 'klar', error = null where order_id = o.id and status = 'droppet' and error = 'sendt';
+        perform hh.refresh_messages(o.id);
+      elsif exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt' and status = 'klar') then perform hh.refresh_messages(o.id);
+      elsif ny_spor or not exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt') then perform hh.queue_message(o, 'sendt'); end if;
+      if not angre then      -- «vi er i gang» skal ikke komme etter «den er sendt»
+        update hh.messages set status = 'droppet', error = 'sendt' where order_id = o.id and kind = 'bekreftelse' and status = 'klar';
+        select x.no into annen from hh.orders x where ny_spor and x.tracking = v_spor and x.id <> o.id and x.cancelled_at is null order by x.shipped_at desc nulls last limit 1;
+        if found then samme := samme || to_jsonb(annen); end if;
+      end if;
+    end if;
+    ut := ut || jsonb_build_array(hh.order_brief(o, p_rolle = 'hekler'));
+  end loop;
+  return jsonb_build_object('ordrer', ut, 'varslet', varslet, 'sammeSpor', samme);      -- varslet: kjøperen har alt fått vite at den er sendt. sammeSpor: andre bestillinger med det samme sporingsnummeret
+end $$;
+-- Som i 08. Hva som skjer med arket og lappen når ordene eller hamsteren er andre, står i hh.orders_rev().
+create or replace function hh.a_ordre_endre(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
+declare o hh.orders; gml hh.orders; t text; endret text[] := '{}'; ny_adresse boolean;
+begin
+  select * into o from hh.orders where id::text = p ->> 'id' for update;
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+  if o.address = 'slettet' then perform hh.fail('slettet', 'Alt om kjøperen og mottakeren er slettet, så ' || o.no || ' kan ikke endres.'); end if;
+  if o.cancelled_at is not null then perform hh.fail('avbestilt', 'Bestillingen er avbestilt.'); end if;
+  if o.shipped_at is not null and p ?| array['mottaker', 'mobil', 'adresse', 'brodering', 'hamster', 'frist', 'vent'] then perform hh.fail('sendt', o.no || ' er allerede sendt, så dette kan ikke endres.'); end if;
+  if p ?| array['mottaker', 'adresse', 'brodering', 'hamster'] then perform hh.check_rev(o, p); end if;
+  gml := o;
+  if p ? 'mottaker' then t := hh.line(p ->> 'mottaker'); if t = '' or char_length(t) > 80 then perform hh.fail('mangler', 'Skriv navnet til mottakeren.', 'mottaker'); end if;
+    if t <> o.recipient_name then o.recipient_name := t; endret := endret || 'navnet på mottakeren'::text; end if; end if;
+  if p ? 'mobil' then t := right(regexp_replace(coalesce(p ->> 'mobil', ''), '\D', '', 'g'), 8); if t <> '' and t !~ '^[49]\d{7}$' then perform hh.fail('mangler', 'Skriv et norsk mobilnummer.', 'mobil'); end if;
+    if nullif(t, '') is distinct from o.recipient_phone then o.recipient_phone := nullif(t, ''); endret := endret || 'mobilnummeret'::text; end if; end if;
+  if p ? 'kjoper' then t := hh.line(p ->> 'kjoper');
+    if t = '' and not coalesce((p ->> 'angre')::boolean, false) or char_length(t) > 80 then perform hh.fail('mangler', 'Skriv navnet til kjøperen.', 'kjoper'); end if;      -- «Angre» kan sette tilbake et navn som aldri var skrevet
+    if t <> o.buyer_name then o.buyer_name := t; endret := endret || 'navnet på kjøperen'::text; end if; end if;
+  if p ? 'epost' then t := lower(hh.line(p ->> 'epost')); if t !~ '^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$' then perform hh.fail('mangler', 'Skriv en e-postadresse.', 'epost'); end if;
+    if t <> o.buyer_email then o.buyer_email := t; endret := endret || 'e-posten'::text; end if; end if;
+  if p ? 'adresse' then
+    if hh.line(p ->> 'adresse') = '' then perform hh.fail('mangler', 'Skriv gateadressen.', 'adresse'); end if;
+    if hh.line(p ->> 'postnr') !~ '^\d{4}$' then perform hh.fail('mangler', 'Fire sifre.', 'postnr'); end if;
+    if hh.line(p ->> 'sted') = '' then perform hh.fail('mangler', 'Skriv poststedet.', 'sted'); end if;
+    if (left(hh.line(p ->> 'adresse'), 120), hh.line(p ->> 'postnr'), left(hh.line(p ->> 'sted'), 60)) is distinct from (o.address, o.zip, o.city) then
+      o.address := left(hh.line(p ->> 'adresse'), 120); o.zip := hh.line(p ->> 'postnr'); o.city := left(hh.line(p ->> 'sted'), 60);
+      if o.address_at is null then o.address_at := now(); o.due_date := hh.add_workdays(hh.today(), o.ship_days); end if;
+      endret := endret || 'adressen'::text;
+      update hh.messages set status = 'droppet' where order_id = o.id and kind in ('spor_adresse', 'purring_adresse') and status = 'klar';
+    end if; end if;
+  ny_adresse := (o.recipient_name, o.address, o.zip, o.city) is distinct from (gml.recipient_name, gml.address, gml.zip, gml.city);
+  if ny_adresse then      -- adresselappen gjelder ikke lenger
+    o.printed_at := null;
+    if o.packed_at is not null then o.packed_at := null; endret := endret || 'så den må pakkes på nytt'::text; end if;
+  end if;
+  if p ? 'brodering' then t := hh.line(p ->> 'brodering'); if char_length(t) > 80 then perform hh.fail('for_langt', 'Det er for mange tegn på magen.', 'brodering'); end if;
+    if t <> o.embroidery then endret := endret || ('ordene fra «' || o.embroidery || '» til «' || t || '»'); o.embroidery := t;
+      if o.packed_at is not null then o.packed_at := null; endret := endret || 'så den må pakkes på nytt'::text; end if; end if; end if;      -- resten gjør hh.orders_rev()
+  if p ? 'hamster' then if not exists (select 1 from hh.hamsters where id = p ->> 'hamster') then perform hh.fail('hamster', 'Ukjent hamster.', 'hamster'); end if;
+    if p ->> 'hamster' <> o.hamster_id then
+      perform hh.shelve(o, p_staff);      -- den som alt er heklet, er av feil slag nå
+      o.hamster_id := p ->> 'hamster'; o.made_at := null; o.stitched_at := null; o.packed_at := null;
+      endret := endret || ('hamsteren til ' || (select name from hh.hamsters where id = o.hamster_id)); end if; end if;
+  if p ? 'frist' and (p ->> 'frist')::date is distinct from o.due_date then
+    o.due_date := (p ->> 'frist')::date;
+    if not coalesce((p ->> 'angre')::boolean, false) then
+      if o.due_date < hh.today() then perform hh.fail('ugyldig', 'Den dagen er passert.', 'frist'); end if;
+      if not hh.is_workday(o.due_date) then perform hh.fail('ugyldig', 'Posten er stengt den dagen. Velg en virkedag.', 'frist'); end if; end if;
+    endret := endret || ('fristen til ' || coalesce(hh.norsk_dato(o.due_date), 'ingen')); end if;
+  if p ? 'sporing' then o.tracking := nullif(upper(regexp_replace(coalesce(p ->> 'sporing', ''), '[^A-Za-z0-9]', '', 'g')), ''); endret := endret || 'sporingsnummeret'::text; end if;
+  if p ? 'tildelt' then o.assigned_to := nullif(p ->> 'tildelt', '')::uuid; endret := endret || 'hvem som lager den'::text; end if;
+  if p ? 'vent' then t := nullif(left(hh.line(p ->> 'vent'), 200), '');
+    if t is distinct from o.hold then o.hold := t; perform hh.log(o.id, p_staff, 'vent', case when t is null then 'Ikke lenger på vent' else 'På vent: ' || t end); end if; end if;
+  -- «Angre» rett etterpå: er det bare denne endringen som er gjort siden utskriften, gjelder adresselappen igjen.
+  if coalesce((p ->> 'angre')::boolean, false) and p ?| array['mottaker', 'adresse'] and (select count(*) from hh.events e where e.order_id = o.id
+    and e.kind in ('endret', 'adresse') and e.at > (select max(at) from hh.events where order_id = o.id and kind = 'utskrift')) = 1 then o.printed_at := now(); end if;
+  -- Er det siste som skjedde at en lukket pakke måtte åpnes på grunn av akkurat dette, er esken i orden slik den er. Da skal ingen måtte pakke den om igjen.
+  if coalesce((p ->> 'angre')::boolean, false) and p ?| array['mottaker', 'adresse', 'brodering'] and o.packed_at is null and hh.sheet_ok(o) and hh.tag_ok(o)
+    and (select e.kind = 'endret' and e.text like '%, så den må pakkes på nytt%' from hh.events e
+      where e.order_id = o.id and e.kind in ('steg', 'endret', 'adresse', 'ark', 'utskrift', 'lapp', 'hylla') order by e.id desc limit 1) then
+    o.packed_at := now(); endret := endret || 'så pakken er i orden slik den er'::text; end if;
+  update hh.orders set recipient_name = o.recipient_name, recipient_phone = o.recipient_phone, buyer_name = o.buyer_name, buyer_email = o.buyer_email, address = o.address, zip = o.zip, city = o.city,
+    address_at = o.address_at, due_date = o.due_date, embroidery = o.embroidery, made_at = o.made_at, stitched_at = o.stitched_at, packed_at = o.packed_at, printed_at = o.printed_at, hamster_id = o.hamster_id,
+    tracking = o.tracking, assigned_to = o.assigned_to, hold = o.hold where id = o.id;
+  if cardinality(endret) > 0 then perform hh.log(o.id, p_staff, 'endret', 'Endret ' || array_to_string(endret, ', ') || case when ny_adresse then hh.old_address(gml) else '' end); end if;
+  if o.hamster_id <> gml.hamster_id then perform hh.unshelve(o.id, p_staff); end if;      -- byttet tilbake: den første ligger der kanskje fortsatt
+  perform hh.refresh_messages(o.id);
+  return hh.a_ordre(jsonb_build_object('id', o.id), 'eier');
+end $$;
+-- Som i 06.
+create or replace function hh.a_avbestill(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
+declare o hh.orders; varslet boolean := false;
+begin
+  select * into o from hh.orders where id::text = p ->> 'id' for update;
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+  if coalesce((p ->> 'angre')::boolean, false) then
+    if o.address = 'slettet' then perform hh.fail('slettet', 'Navn og adresse er slettet, så den kan ikke tas opp igjen.'); end if;
+    if o.cancelled_at is not null then
+      varslet := exists (select 1 from hh.messages where order_id = o.id and kind = 'avbestilt' and status = 'sendt');
+      update hh.orders set cancelled_at = null, cancel_reason = null, sheet_code = null, checked_at = null where id = o.id returning * into o;      -- arket er kanskje kastet, så det skrives ut på nytt
+      delete from hh.messages where order_id = o.id and kind = 'avbestilt' and status = 'klar';
+      update hh.messages set status = 'klar', error = null where order_id = o.id and status = 'droppet' and error = 'avbestilt';
+      perform hh.log(o.id, p_staff, 'gjenopprettet', 'Tatt opp igjen');
+      perform hh.unshelve(o.id, p_staff);
+      if varslet and not exists (select 1 from hh.messages where order_id = o.id and kind = 'bekreftelse' and status = 'klar') then perform hh.queue_message(o, 'bekreftelse'); end if;
+      perform hh.refresh_messages(o.id);
+    end if;
+  else
+    if o.shipped_at is not null then perform hh.fail('sendt', 'Den er allerede sendt og kan ikke avbestilles.'); end if;
+    if o.cancelled_at is null then
+      perform hh.shelve(o, p_staff);
+      update hh.orders set cancelled_at = now(), cancel_reason = left(hh.line(p ->> 'grunn'), 200) where id = o.id returning * into o;
+      update hh.messages set status = 'droppet', error = 'avbestilt' where order_id = o.id and status = 'klar';
+      perform hh.log(o.id, p_staff, 'avbestilt', 'Avbestilt' || case when coalesce(o.cancel_reason, '') <> '' then ': ' || o.cancel_reason else '' end);
+      perform hh.queue_message(o, 'avbestilt');
+    end if;
+  end if;
+  return hh.a_ordre(jsonb_build_object('id', o.id), 'eier') || jsonb_build_object('varslet', varslet,      -- varslet: kjøperen har alt fått vite at den er avbestilt
+    'paaHylla', (select no from hh.made where from_order = o.id and order_id is null order by no desc limit 1));
+end $$;
+
+-- Det som skal på papir. Her får Verkstedet koden på merkelappen, men aldri lenken til hilsenen.
+-- Forhåndsvisning merker ingenting. Når papiret er kommet ut av skriveren, kommer «skrevetUt»: «ark» med koden hvert ark viste, eller «adresse» med stempelet (rev).
+-- Er noe endret i mellomtiden, står nummeret i «endret», og det papiret må kastes. De andre er like gode.
+create or replace function hh.a_lapper(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
+declare r jsonb; o hh.orders; endret text[] := '{}'; hva text := coalesce(p ->> 'skrevetUt', 'false');
+begin
+  if hva not in ('false', 'ark', 'adresse') then perform hh.fail('ugyldig', 'Last siden på nytt, og skriv ut en gang til.'); end if;
+  if hva <> 'false' then
+    for o in select * from hh.orders where id in (select x::uuid from jsonb_array_elements_text(p -> 'ids') x) order by id for update loop
+      if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
+      if o.cancelled_at is not null or o.shipped_at is not null
+        or hva = 'ark' and p -> 'koder' ->> o.id::text is distinct from hh.sheet_for(o)
+        or hva = 'adresse' and ((p -> 'rev' ->> o.id::text)::int is distinct from o.rev or o.address is null) then endret := endret || o.no; continue; end if;
+      if hva = 'ark' then
+        update hh.orders set checked_at = case when hh.sheet_ok(o) then coalesce(checked_at, now()) else now() end, sheet_code = hh.sheet_for(o) where id = o.id;
+        perform hh.log(o.id, p_staff, 'ark', case when hh.sheet_ok(o) then 'Arket er skrevet ut en gang til' else 'Arket er skrevet ut' end);
+      else
+        update hh.orders set printed_at = now() where id = o.id;
+        perform hh.log(o.id, p_staff, 'utskrift', 'Adresselappen er skrevet ut');
+      end if;
+    end loop;
+    if cardinality(endret) = jsonb_array_length(p -> 'ids') then perform hh.fail('endret', array_to_string(endret, ', ') || ' ble endret mens du skrev ut. Kast papiret, og skriv det ut på nytt.'); end if;
+  end if;
+  select coalesce(jsonb_agg(hh.order_brief(x) || jsonb_build_object('adresse', x.address, 'postnr', x.zip, 'kode', hh.sheet_for(x), 'lappLenke', hh.page_url(x.brand, 'hilsen', g.tag_token || hh.sheet_for(x)),
+      'ferdigSenest', hh.done_by(x), 'oppskrift', (select recipe from hh.hamsters where id = x.hamster_id)) order by x.due_date nulls last, x.created_at), '[]')
+    into r from hh.orders x join hh.greetings g on g.order_id = x.id where x.id in (select i::uuid from jsonb_array_elements_text(p -> 'ids') i);
+  return jsonb_build_object('lapper', r, 'endret', to_jsonb(endret));
+end $$;
+
+-- Skannet QR-kode, lenke eller ordrenummer → bestillingen. Hilsenen åpnes ikke.
+-- treff: «lapp» er merkelappen fra arket, «nummer» er skrevet inn. «gammel»: lappen ble skrevet ut for en annen hamster eller andre ord enn det som gjelder nå.
+create or replace function hh.a_finn(p jsonb) returns jsonb language plpgsql stable as $$
+declare t text := hh.line(p ->> 'tekst'); tok text := substring(lower(t) from '[0-9a-f]{32}'); kode text := substring(lower(t) from '[0-9a-f]{38}'); o hh.orders; hva text; gammel boolean := false;
+begin
+  if kode is not null then
+    select x.* into o from hh.orders x join hh.greetings g on g.order_id = x.id where g.tag_token = tok; if found then hva := 'lapp'; gammel := right(kode, 6) <> hh.sheet_for(o); end if;
+  end if;
+  if hva is null and tok is not null then
+    select x.* into o from hh.orders x join hh.greetings g on g.order_id = x.id where g.token = tok or x.address_token = tok or x.buyer_token = tok; if found then hva := 'lenke'; end if;
+  end if;
+  if hva is null then
+    select * into o from hh.orders where no = upper(coalesce(substring(upper(t) from '(?:HH|TEST)-\d+'), t)) or no in ('HH-' || t, 'TEST-' || t) order by is_test limit 1;
+    if found then hva := 'nummer'; end if;
+  end if;
+  if hva is null then perform hh.fail('finnes_ikke', 'Fant ingen bestilling med den koden.'); end if;
+  return jsonb_build_object('id', o.id, 'nr', o.no, 'steg', hh.stage(o), 'treff', hva, 'gammel', gammel);
+end $$;
+-- Det skanneren i Verkstedet viser: det samme som på mobilen til den som hekler. «pakke»: andre svar å velge mellom enn første gang.
+create or replace function hh.a_lapp(p jsonb) returns jsonb language plpgsql stable as $$
+declare o hh.orders;
+begin
+  select * into o from hh.orders where id::text = p ->> 'id' or no = upper(p ->> 'id');
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
+  return jsonb_build_object('id', o.id, 'steg', hh.stage(o), 'rev', o.rev, 'lapp', hh.tag_json(o, hh.tag_state(o, hh.sheet_for(o)), o.id || case when coalesce((p ->> 'pakke')::boolean, false) then 'b' else 'a' end));
+end $$;
+
+create or replace function hh.a_lapp_svar(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  if p_rolle = 'hekler' and coalesce((p ->> 'pakke')::boolean, false) then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
+  r := hh.tag_answer((p ->> 'id')::uuid, p, p_staff);
+  return r || hh.a_lapp(p);      -- for seg, så den ser det som nettopp ble gjort
+end $$;
+
+-- Som i 06. Får bestillingen en hamster fra hylla, eller mister den, sier arket feil ting: «hekle» i stedet for «finn nr. 12 på hylla», eller omvendt.
+create or replace function hh.a_laget_lagre(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
+declare m hh.made; o hh.orders; ny boolean := coalesce(p ->> 'id', '') = ''; annen integer;
+begin
+  if ny then
+    -- Kom ikke svaret frem forrige gang, sender telefonen det samme bildet en gang til. Da er den alt lagret.
+    if coalesce(p ->> 'bildePath', '') <> '' then
+      perform pg_advisory_xact_lock(hashtext('laget:' || (p ->> 'bildePath')));
+      select * into m from hh.made where image_path = p ->> 'bildePath' and created_by = p_staff and created_at > now() - interval '1 day' order by created_at limit 1;
+      if found then return hh.made_json(m); end if;
+    end if;
+    insert into hh.made (created_by) values (p_staff) returning * into m;
+  else select * into m from hh.made where id::text = p ->> 'id' for update; if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den hamsteren.'); end if; end if;
+  if p ? 'hamster' then m.hamster_id := nullif(p ->> 'hamster', ''); end if;
+  if p ? 'navn' then m.name := left(hh.line(p ->> 'navn'), 40); end if;
+  if p ? 'ord' then m.words := left(hh.line(p ->> 'ord'), 80); end if;
+  if p ? 'lagetAv' then m.maker := left(hh.line(p ->> 'lagetAv'), 40); end if;
+  if p ? 'notat' then m.note := left(hh.lines(p ->> 'notat'), 500); end if;
+  if p ? 'bildePath' then m.image_path := nullif(p ->> 'bildePath', ''); end if;
+  if p ? 'publisert' then
+    if p_rolle = 'hekler' and (p ->> 'publisert')::boolean then perform hh.fail('ingen_tilgang', 'Verkstedet bestemmer hva som vises på nettsiden.'); end if;
+    m.published := (p ->> 'publisert')::boolean; end if;
+  if m.published and m.image_path is null then perform hh.fail('mangler', 'Legg inn et bilde før den vises på nettsiden.', 'bilde'); end if;
+  if p ? 'ordre' then
+    if coalesce(p ->> 'ordre', '') = '' then
+      if m.order_id is not null then
+        select * into o from hh.orders where id = m.order_id for update;
+        if o.shipped_at is not null then perform hh.fail('sendt', 'Den er allerede sendt.'); end if;
+        if o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er pakket. Angre pakkingen først.'); end if;
+        if o.stitched_at is not null then m.words := o.embroidery; end if;
+        m.from_order := o.id;
+        update hh.orders set made_at = null, stitched_at = null, sheet_code = case when sheet_code is not null then 'hylla' end where id = o.id;      -- uten hamster må den hekles, og det sier ikke arket
+        perform hh.log(o.id, p_staff, 'hylla', 'Hamster nr. ' || m.no || ' er lagt tilbake på hylla');
+      end if;
+      m.order_id := null;
+    else
+      select * into o from hh.orders where id::text = p ->> 'ordre' for update;
+      if not found or o.cancelled_at is not null or o.shipped_at is not null then perform hh.fail('finnes_ikke', 'Den bestillingen kan ikke få en hamster nå.'); end if;
+      if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
+      if m.order_id is distinct from o.id then        -- ellers er det bare et ekstra trykk
+        if m.order_id is not null then perform hh.fail('opptatt', 'Nr. ' || m.no || ' er alt brukt til ' || (select no from hh.orders where id = m.order_id) || '.'); end if;
+        select no into annen from hh.made where order_id = o.id;
+        if annen is not null then perform hh.fail('opptatt', o.no || ' har alt fått nr. ' || annen || '. Legg den tilbake på hylla først.'); end if;
+        -- En ny hamster med bilde kan være den som nettopp ble heklet til bestillingen. En fra hylla er en annen.
+        if o.made_at is not null and not ny then perform hh.fail('opptatt', o.no || ' er alt ferdig heklet.'); end if;
+        if m.hamster_id <> o.hamster_id then perform hh.fail('opptatt', 'Nr. ' || m.no || ' ligner på ' || (select name from hh.hamsters where id = m.hamster_id) || ', og ' || o.no || ' skal ha ' || (select name from hh.hamsters where id = o.hamster_id) || '. Bytt hamster på bestillingen først.'); end if;
+        if m.words <> '' and m.words <> o.embroidery then perform hh.fail('opptatt', 'Nr. ' || m.no || ' har alt «' || m.words || '» på magen.'); end if;
+        m.order_id := o.id;
+        update hh.orders set made_at = coalesce(made_at, now()), stitched_at = case when m.words <> '' then now() else stitched_at end, sheet_code = case when ny or sheet_code is null then sheet_code else 'hylla' end where id = o.id;
+        perform hh.log(o.id, p_staff, 'hylla', case when ny then 'Bildet av den er tatt. Den er nr. ' || m.no else 'Fikk hamster nr. ' || m.no || ' fra hylla' end);
+      end if;
+    end if; end if;
+  update hh.made set hamster_id = m.hamster_id, name = m.name, words = m.words, maker = m.maker, note = m.note, image_path = m.image_path, published = m.published, order_id = m.order_id, from_order = m.from_order
+    where id = m.id returning * into m;
+  return hh.made_json(m);
+end $$;
+-- Som i 03, med oppskriften.
+create or replace function hh.hamster_json(h hh.hamsters) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', h.id, 'navn', h.name, 'rekkefolge', h.sort, 'aktiv', h.active, 'innebygd', h.built_in, 'bildePath', h.image_path, 'utklippPath', h.cut_path,
+    'bilde', hh.image_url(h), 'utklipp', case when h.cut_path is not null then '/bilder/' || h.cut_path end, 'mage', h.belly, 'bred', h.width, 'farge', h.tint, 'tekster', h.texts, 'oppskrift', h.recipe,
+    'bestilt', (select count(*) from hh.orders where hamster_id = h.id and cancelled_at is null))
+$$;
+create or replace function hh.a_hamster_lagre(p jsonb) returns jsonb language plpgsql as $$
+declare h hh.hamsters; v_id text := p ->> 'id'; v_navn text := hh.line(p ->> 'navn'); b jsonb := p -> 'mage'; ny boolean := v_id is null;
+begin
+  if ny then
+    if v_navn = '' then perform hh.fail('mangler', 'Gi hamsteren et navn.', 'navn'); end if;
+    v_id := left(trim(both '-' from regexp_replace(replace(replace(replace(lower(v_navn), 'æ', 'ae'), 'ø', 'o'), 'å', 'a'), '[^a-z0-9]+', '-', 'g')), 24);
+    if char_length(v_id) < 2 then v_id := 'hamster'; end if;
+    while exists (select 1 from hh.hamsters where id = v_id) loop v_id := left(v_id, 24) || '-' || (floor(random() * 900) + 100)::int; end loop;
+    insert into hh.hamsters (id, name, active, sort) values (v_id, v_navn, false, (select coalesce(max(sort), 0) + 10 from hh.hamsters));
+  end if;
+  select * into h from hh.hamsters where id = v_id for update;
+  if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den hamsteren.'); end if;
+  if p ? 'navn' then if v_navn = '' or char_length(v_navn) > 40 then perform hh.fail('mangler', 'Navnet må ha mellom 2 og 40 tegn.', 'navn'); end if; h.name := v_navn; end if;
+  if p ? 'bildePath' then h.image_path := nullif(p ->> 'bildePath', ''); end if;
+  if p ? 'utklippPath' then h.cut_path := nullif(p ->> 'utklippPath', ''); end if;
+  if b is not null and jsonb_typeof(b) = 'object' then
+    if not ((b ->> 'x')::numeric between 0 and 100 and (b ->> 'y')::numeric between 0 and 100 and (b ->> 'w')::numeric between 10 and 90) then perform hh.fail('ugyldig', 'Lappen må ligge på bildet.', 'mage'); end if;
+    h.belly := jsonb_build_object('x', round((b ->> 'x')::numeric, 1), 'y', round((b ->> 'y')::numeric, 1), 'w', round((b ->> 'w')::numeric, 1)); end if;
+  if p ? 'bred' then h.width := (p ->> 'bred')::numeric; end if;
+  if p ? 'farge' then h.tint := p ->> 'farge'; end if;
+  if p ? 'tekster' then h.texts := jsonb_build_object(
+    'varm', jsonb_strip_nulls(jsonb_build_object('line', nullif(left(hh.line(p #>> '{tekster,varm,line}'), 120), ''))),
+    'frekk', jsonb_strip_nulls(jsonb_build_object('line', nullif(left(hh.line(p #>> '{tekster,frekk,line}'), 120), ''), 'mark', nullif(left(hh.line(p #>> '{tekster,frekk,mark}'), 120), ''), 'alibi', nullif(left(hh.line(p #>> '{tekster,frekk,alibi}'), 120), '')))); end if;
+  if p ? 'oppskrift' then h.recipe := hh.lines(p ->> 'oppskrift'); if char_length(h.recipe) > 6000 then perform hh.fail('for_langt', 'Oppskriften er for lang. Den må få plass på ett ark.', 'oppskrift'); end if; end if;
+  if p ? 'aktiv' then h.active := (p ->> 'aktiv')::boolean; end if;
+  if h.active and h.image_path is null and not h.built_in then perform hh.fail('mangler', 'Legg inn et bilde før hamsteren vises i butikken.', 'bilde'); end if;
+  if not h.active and not exists (select 1 from hh.hamsters where active and id <> h.id) then perform hh.fail('siste', 'Det må være minst én hamster å velge i butikken.'); end if;
+  update hh.hamsters set name = h.name, image_path = h.image_path, cut_path = h.cut_path, belly = h.belly, width = h.width, tint = h.tint, texts = h.texts, recipe = h.recipe, active = h.active, updated_at = now()
+    where id = h.id returning * into h;
+  return hh.hamster_json(h);
+end $$;
+-- Den ene inngangen. Som i 07, med merkelappen.
+create or replace function hh.admin(p_staff uuid, p_handling text, p jsonb) returns jsonb language plpgsql as $$
+declare rolle text; filer jsonb; g hh.greetings; r jsonb;
+begin
+  select s.role into rolle from hh.staff s where s.user_id = p_staff and s.active;
+  if not found then perform hh.fail('ingen_tilgang', 'Du har ikke tilgang lenger.'); end if;
+  if rolle = 'hekler' and p_handling not in ('idag', 'ordre', 'steg', 'lapp', 'lapp_svar', 'notat', 'laget', 'laget_lagre', 'laget_slett', 'finn', 'hamstere') then
+    perform hh.fail('ingen_tilgang', 'Det har du ikke tilgang til.'); end if;
+  if rolle <> 'eier' and p_handling in ('innstilling_lagre', 'tekst_lagre', 'mal_lagre', 'folk', 'inviter', 'folk_endre', 'tall', 'eksport', 'rydd_prove', 'hilsen_vis', 'hilsen_skjul', 'ordre_slett') then
+    perform hh.fail('ingen_tilgang', 'Det er det bare eieren som kan gjøre.'); end if;
+
+  case p_handling
+    when 'idag' then return hh.a_idag(rolle);
+    when 'ordrer' then return hh.a_ordrer(p);
+    when 'ordre' then return hh.a_ordre(p, rolle);
+    when 'steg' then return hh.a_steg(p_staff, p, rolle);
+    when 'ordre_endre' then return hh.a_ordre_endre(p_staff, p);
+    when 'avbestill' then return hh.a_avbestill(p_staff, p);
+    when 'ordre_slett' then return hh.a_ordre_slett(p_staff, p);
+    when 'lapper' then return hh.a_lapper(p_staff, p);
+    when 'lapp' then return hh.a_lapp(p);
+    when 'lapp_svar' then return hh.a_lapp_svar(p_staff, p, rolle);
+    when 'finn' then return hh.a_finn(p || jsonb_build_object('tekst', hh.order_no(hh.line(p ->> 'tekst'))));
+    when 'notat' then
+      if hh.lines(p ->> 'tekst') = '' then perform hh.fail('mangler', 'Skriv noe først.', 'tekst'); end if;
+      perform 1 from hh.orders where id = (p ->> 'id')::uuid for update;
+      -- Det samme notatet to ganger på rad er et trykk som kom frem to ganger.
+      if not exists (select 1 from hh.events where order_id = (p ->> 'id')::uuid and kind = 'notat' and staff_id = p_staff and text = left(hh.lines(p ->> 'tekst'), 1000) and at > now() - interval '10 minutes') then
+        perform hh.log((p ->> 'id')::uuid, p_staff, 'notat', left(hh.lines(p ->> 'tekst'), 1000)); end if;
+      return hh.a_ordre(p, rolle);
+
+    when 'meldinger' then return hh.a_meldinger(p);
+    when 'melding' then return hh.a_melding(p_staff, p);
+    when 'melding_ny' then return hh.a_melding_ny(p);
+    when 'maler' then return jsonb_build_object('maler', (select jsonb_agg(jsonb_build_object('type', kind, 'side', brand, 'kanal', channel, 'emne', subject, 'tekst', body, 'originalEmne', orig_subject, 'originalTekst', orig_body) order by kind, brand) from hh.templates));
+    when 'mal_lagre' then perform hh.a_mal_lagre(p); return hh.admin(p_staff, 'maler', '{}');
+
+    when 'hamstere' then return jsonb_build_object('hamstere', (select jsonb_agg(hh.hamster_json(h) order by h.sort, h.name) from hh.hamsters h));
+    when 'hamster_lagre' then return hh.a_hamster_lagre(p);
+    when 'hamster_rekkefolge' then
+      update hh.hamsters h set sort = q.n * 10 from (select e.v, e.n from jsonb_array_elements_text(p -> 'ids') with ordinality e(v, n)) q where h.id = q.v;
+      return hh.admin(p_staff, 'hamstere', '{}');
+    when 'hamster_slett' then
+      if exists (select 1 from hh.hamsters where id = p ->> 'id' and built_in) or exists (select 1 from hh.orders where hamster_id = p ->> 'id') then
+        perform hh.fail('i_bruk', 'Den er brukt i en bestilling og kan ikke slettes. Du kan skjule den i butikken.'); end if;
+      delete from hh.hamsters where id = p ->> 'id';
+      return hh.admin(p_staff, 'hamstere', '{}');
+    when 'laget' then return jsonb_build_object('laget', coalesce((select jsonb_agg(hh.made_json(x) order by x.no desc) from hh.made x), '[]'));
+    when 'laget_lagre' then return hh.a_laget_lagre(p_staff, p, rolle);
+    when 'laget_slett' then
+      if rolle = 'hekler' and not exists (select 1 from hh.made where id = (p ->> 'id')::uuid and created_by = p_staff and created_at > now() - interval '1 day') then
+        perform hh.fail('ingen_tilgang', 'Du kan bare slette det du selv har lagt inn i dag.'); end if;
+      if exists (select 1 from hh.made where id = (p ->> 'id')::uuid and order_id is not null) then perform hh.fail('i_bruk', 'Den hører til en bestilling. Legg den tilbake på hylla først.'); end if;
+      delete from hh.made where id = (p ->> 'id')::uuid;
+      return hh.admin(p_staff, 'laget', '{}');
+
+    when 'innstillinger' then return (select jsonb_object_agg(key, value) from hh.settings where key not in ('dor', 'rydd'));
+    when 'innstilling_lagre' then return hh.a_innstilling_lagre(p_staff, p);
+    when 'tekster' then return jsonb_build_object('varm', coalesce((select jsonb_object_agg(key, value) from hh.texts where brand = 'varm'), '{}'), 'frekk', coalesce((select jsonb_object_agg(key, value) from hh.texts where brand = 'frekk'), '{}'));
+    when 'tekst_lagre' then return hh.a_tekst_lagre(p_staff, p);
+
+    when 'folk' then return hh.a_folk();
+    when 'inviter' then return hh.a_inviter(p_staff, p);
+    when 'folk_endre' then return hh.a_folk_endre(p_staff, p);
+    when 'tall' then return hh.a_tall(p);
+    when 'eksport' then return hh.a_eksport(p);
+
+    when 'hilsen_vis' then      -- bare når noen har meldt fra, og det blir stående i loggen
+      select * into g from hh.greetings where order_id = (p ->> 'id')::uuid;
+      if g.reported_at is null then perform hh.fail('ingen_tilgang', 'Hilsener er private. De kan bare åpnes her når noen har meldt fra.'); end if;
+      if g.deleted_at is not null then perform hh.fail('slettet', 'Hilsenen er slettet for godt.'); end if;
+      perform hh.log(g.order_id, p_staff, 'hilsen', 'Åpnet den meldte hilsenen');
+      return jsonb_build_object('type', g.kind, 'tekst', g.body, 'mediePath', g.media_path, 'medieType', g.media_type, 'avsender', g.sender_name, 'grunn', g.report_reason);
+    when 'hilsen_skjul' then
+      if exists (select 1 from hh.greetings where order_id = (p ->> 'id')::uuid and deleted_at is not null) then perform hh.fail('slettet', 'Hilsenen er slettet for godt og kan ikke legges tilbake.'); end if;
+      -- «Angre» setter den tilbake slik den var: fortsatt meldt, til noen har sett på den og bestemt seg.
+      update hh.greetings set hidden_at = case when (p ->> 'skjul')::boolean then now() end,
+        reported_at = case when coalesce((p ->> 'skjul')::boolean, false) or coalesce((p ->> 'tilbake')::boolean, false) then reported_at end where order_id = (p ->> 'id')::uuid;
+      perform hh.log((p ->> 'id')::uuid, p_staff, 'hilsen', case when (p ->> 'skjul')::boolean then 'Hilsenen er tatt bort' when (p ->> 'tilbake')::boolean then 'Hilsenen er lagt tilbake. Den er fortsatt meldt' else 'Hilsenen er sett på og beholdt' end);
+      return hh.a_ordre(p, rolle);
+    when 'rydd_prove' then
+      select coalesce(jsonb_agg(u.path), '[]') into filer from hh.uploads u join hh.orders o on o.id = u.order_id where o.is_test;
+      delete from hh.uploads u using hh.orders o where o.id = u.order_id and o.is_test;
+      -- Hamstere systemet selv la på hylla da en prøvebestilling ble stoppet, finnes ikke på ordentlig.
+      delete from hh.made m using hh.orders o where o.id = m.from_order and o.is_test and m.created_by is null and m.image_path is null
+        and (m.order_id is null or exists (select 1 from hh.orders x where x.id = m.order_id and x.is_test));
+      with bort as (delete from hh.orders where is_test returning 1) select jsonb_build_object('slettet', count(*), 'slettFiler', filer) into r from bort;
+      return r;
+    else perform hh.fail('ugyldig', 'Ukjent handling.');
+  end case;
+  return null;
+end $$;
+
+-- ---------- Det som er på gang fra før ----------
+-- Det som alt er laget, pakket eller sendt, regnes som sjekket. Resten begynner på «Gjør klar», for ingen har fått et slikt ark ennå.
+update hh.orders o set sheet_code = hh.sheet_for(o), checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
+  where sheet_code is null and (packed_at is not null or shipped_at is not null or made_at is not null and (embroidery = '' or stitched_at is not null));
+update hh.orders set checked_at = null where sheet_code is null and checked_at is not null and cancelled_at is null;
+
+-- ---------- Oppskriftene ----------
+-- Et utkast til hver hamster. Noen som kan hekle, må prøve dem før de brukes. Rettes under «I butikken» i Verkstedet.
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 50 g brunt, 10 g kremhvitt, 5 g rosa og 5 g hvitt
+- Fyllvatt, ca. 25 g, og 2 svarte sikkerhetsøyne på 8 mm
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8. omg: (6 fm, øk) x 6 (48)
+9. omg: (7 fm, øk) x 6 (54)
+10-20. omg: 1 fm i hver maske (54)
+21. omg: (7 fm, fell) x 6 (48)
+22. omg: (2 fm, fell) x 12 (36)
+23. omg: (2 fm, øk) x 12 (48)
+24-33. omg: 1 fm i hver maske (48)
+34. omg: (2 fm, fell) x 12 (36)
+35. omg: (4 fm, fell) x 6 (30)
+36. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+37. omg: (2 fm, fell) x 6 (18)
+38. omg: (1 fm, fell) x 6 (12)
+39. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (3 fm, øk) x 3 (15)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Hekle 1-4. omg med kremhvitt og resten med brunt.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3-8. omg: 1 fm i hver maske (12)
+
+Føtter (hekle 2)
+Hekle 1-4. omg som på armene, men med rosa. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Nese, med rosa: hekle 1-3. omg som på armene.
+Hvite øyne: det lille som 1-4. omg på armene, det store som et øre og 1 omg uten å øke.
+- Stikk et svart øye gjennom hvert hvite øye, litt skjevt, og trykk skiven hardt på bak.
+- Dytt litt fyll i øynene og nesen. Nesen skal sitte litt under øynene.
+- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 1,5 cm mellom.
+- Tenner: hekle 3 lm med hvitt, hopp over den siste, og hekle 2 fm tilbake.
+Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+
+Sett den sammen
+- Mage: hekle 1-8. omg som på kroppen, med kremhvitt. Klipp med 1,5 m igjen.
+- Sy magen på foran, rett under hodet, bare langs kanten. La 6 x 5 cm være helt fritt.
+- Skjevt hode: bøy hodet ned mot den ene siden, og sy det fast der med 8 tette sting.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, rett under hodet. Hendene skal ikke dekke magen.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'skjev' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 30 g grått, 5 g rosa og 2 m svart
+- Fyllvatt, ca. 10 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+6. omg: 1 fm i hver maske (30)
+7. omg: (9 fm, øk) x 3 (33)
+8-15. omg: 1 fm i hver maske (33)
+16. omg: (9 fm, fell) x 3 (30)
+17-27. omg: 1 fm i hver maske (30)
+28. omg: (3 fm, fell) x 6 (24)
+29-30. omg: 1 fm i hver maske (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+31. omg: (2 fm, fell) x 6 (18)
+32. omg: (1 fm, fell) x 6 (12)
+33. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: (2 fm, øk) x 2 (8)
+3-6. omg: 1 fm i hver maske (8)
+
+Føtter (hekle 2)
+Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den peneste siden som forside.
+- Øyne: 5 svarte sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 2 cm mellom.
+- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Munn: ett lite rosa sting under nesen.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Pølsen skal helle: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
+- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5,5, og fest godt.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 7 cm over bordet.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
+- La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'polse' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 45 g grønt, 10 g rosa, 5 g hvitt og 2 m svart
+- Fyllvatt, ca. 25 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8. omg: (6 fm, øk) x 6 (48)
+9-10. omg: 1 fm i hver maske (48)
+11. omg: (7 fm, øk) x 6 (54)
+12-18. omg: 1 fm i hver maske (54)
+19. omg: (7 fm, fell) x 6 (48)
+20-28. omg: 1 fm i hver maske (48)
+29. omg: (6 fm, fell) x 6 (42)
+30-31. omg: 1 fm i hver maske (42)
+32. omg: (5 fm, fell) x 6 (36)
+33. omg: (4 fm, fell) x 6 (30)
+34. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Hekle ett stort og ett lite. Det lille er ferdig etter 2. omg.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: 1 fm i hver maske (18)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Hekle 1-3. omg med rosa og resten med grønt.
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3-6. omg: 1 fm i hver maske (9)
+
+Føtter (hekle 2)
+Hekles som armene, men med rosa hele veien. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den peneste siden som forside.
+Hvite øyne: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
+- Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
+- Øynene skal sitte 3 cm lavere enn toppen av hodet, med 1,5 cm mellom.
+- Nese: rosa sting tett i tett litt under øynene, 1,5 cm bred og 1 cm høy.
+- Munn: ett svart sting ned fra nesen, og en bue på 1,5 cm til hver side, med små sting.
+
+Sett den sammen
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De skal ikke være like.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'glis' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 20 g kremhvitt, 20 g rødbrunt, 5 g rosa og 2 m svart
+- Fyllvatt, ca. 15 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Rødbrunt: 6-8., 12-14., 18-20., 24-26. og 30-35. omg. Kremhvitt: alle de andre.
+Ikke klipp mellom stripene. La garnet henge løst inni til du trenger det igjen.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: 1 fm i hver maske (36)
+8. omg: (5 fm, øk) x 6 (42)
+9-17. omg: 1 fm i hver maske (42)
+18. omg: (5 fm, fell) x 6 (36)
+19-28. omg: 1 fm i hver maske (36)
+29. omg: (4 fm, fell) x 6 (30)
+30-31. omg: 1 fm i hver maske (30)
+32. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+33. omg: (2 fm, fell) x 6 (18)
+34. omg: (1 fm, fell) x 6 (12)
+35. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Hekle 1-2. omg med rosa og 3. omg med kremhvitt.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Med kremhvitt:
+1. omg: 6 fm i magisk ring (6)
+2. omg: (2 fm, øk) x 2 (8)
+3-6. omg: 1 fm i hver maske (8)
+
+Føtter (hekle 2)
+Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den siden der fargebyttene synes minst, som forside.
+- Øyne: 5 svarte sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Øynene skal sitte på den øverste kremhvite stripen, med 2,5 cm mellom.
+- Nese: rosa sting tett i tett nederst på den stripen, 1 cm bred og 1 cm høy.
+- Munn: ett lite rosa sting under nesen.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Den skal lene seg: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
+- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5,5, og fest godt.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'stripe' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal, blyant og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 30 g kremhvitt, 10 g rosa og 3 m hvitt
+- Fyllvatt, ca. 15 g, og 2 svarte sikkerhetsøyne på 8 mm
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 14 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+6-32. omg: 1 fm i hver maske (30)
+Øynene sitter på motsatt side av trådbiten, mellom 31. og 32. omg, med 6 masker mellom.
+Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
+33. omg: (3 fm, fell) x 6 (24)
+34. omg: 1 fm i hver maske (24)
+Fyll nå, litt om gangen, godt og fast. Dytt fyllet helt ned med blyanten.
+Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Med rosa:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Armene er bare runde hender. Med rosa:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+
+Føtter (hekle 2)
+Hekles som armene, men med 1 omg til uten å øke. Dytt litt fyll i hender og føtter.
+
+Ansikt
+Nese, med rosa:
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3. omg: 1 fm i hver maske (9)
+- Dytt litt fyll i nesen, og sy den fast midt mellom øynene, litt under dem.
+- Tenner: hekle 4 lm med hvitt, hopp over den siste, og hekle 3 fm tilbake.
+Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 9 cm over bordet.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
+- La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'lang' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 45 g gyllent gult, 5 g rosa, 5 g hvitt og 2 m svart
+- Fyllvatt, ca. 20 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8-9. omg: 1 fm i hver maske (42)
+10. omg: (6 fm, øk) x 6 (48)
+11-18. omg: 1 fm i hver maske (48)
+19. omg: (2 fm, fell) x 12 (36)
+20-22. omg: 1 fm i hver maske (36)
+23. omg: (5 fm, øk) x 6 (42)
+24-29. omg: 1 fm i hver maske (42)
+30. omg: (5 fm, fell) x 6 (36)
+31-32. omg: 1 fm i hver maske (36)
+33. omg: (4 fm, fell) x 6 (30)
+34. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3-6. omg: 1 fm i hver maske (9)
+
+Føtter (hekle 2)
+Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den peneste siden som forside.
+Hekle to hvite øyne:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+- Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
+- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 1,5 cm mellom.
+- Nese: rosa sting tett i tett litt under øynene, 1,5 cm bred og 1 cm høy.
+- Munn: en skrå, svart strek av små sting under nesen, ca. 2,5 cm lang.
+- Tann: 4 hvite sting tett i tett rett under streken, litt skrått.
+
+Sett den sammen
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- La tråden fra hvert øre stikke ut: fest den med knute ved hodet og klipp den 2 cm lang.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'tann' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 30 g blått, 5 g rosa, 3 m hvitt og 2 m svart
+- Fyllvatt, ca. 10 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+6. omg: 1 fm i hver maske (30)
+7. omg: (9 fm, øk) x 3 (33)
+8-13. omg: 1 fm i hver maske (33)
+14. omg: (9 fm, fell) x 3 (30)
+15. omg: (8 fm, fell) x 3 (27)
+16-20. omg: 1 fm i hver maske (27)
+21. omg: (8 fm, øk) x 3 (30)
+22-28. omg: 1 fm i hver maske (30)
+29. omg: (3 fm, fell) x 6 (24)
+30. omg: 1 fm i hver maske (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+31. omg: (2 fm, fell) x 6 (18)
+32. omg: (1 fm, fell) x 6 (12)
+33. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: (2 fm, øk) x 2 (8)
+3-6. omg: 1 fm i hver maske (8)
+
+Føtter (hekle 2)
+Hekles som armene, men med rosa på 1-3. omg. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den peneste siden som forside.
+Hvite øyne: hekle ett stort og ett lite. Det lille er ferdig etter 1. omg.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+- Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
+- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 1 cm mellom.
+- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Munn: ett lite rosa sting under nesen.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Bananen skal bøyes: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
+- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5, og fest godt.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
+- La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'banan' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 45 g beige, 10 g rosa og 3 m hvitt
+- Fyllvatt, ca. 20 g, og 2 svarte sikkerhetsøyne på 8 mm
+- Et stykke papp, 5 cm bredt, til å surre garn rundt
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8-9. omg: 1 fm i hver maske (42)
+10. omg: (6 fm, øk) x 6 (48)
+11-18. omg: 1 fm i hver maske (48)
+19. omg: (6 fm, fell) x 6 (42)
+20-28. omg: 1 fm i hver maske (42)
+29. omg: (5 fm, fell) x 6 (36)
+30-31. omg: 1 fm i hver maske (36)
+Øynene sitter på motsatt side av trådbiten, mellom 28. og 29. omg, med 7 masker mellom.
+Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
+32. omg: (4 fm, fell) x 6 (30)
+33. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+34. omg: (2 fm, fell) x 6 (18)
+35. omg: (1 fm, fell) x 6 (12)
+36. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Armer (hekle 2)
+Armene er bare runde hender. Med rosa:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3-4. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Føtter (hekle 2)
+Hekles som armene. Dytt litt fyll i hender og føtter.
+
+Ansikt
+- Nese: hekle 1-3. omg som på armene. Dytt litt fyll i den, og sy den litt under øynene.
+- Tenner: hekle 4 lm med hvitt, hopp over den siste, og hekle 3 fm tilbake.
+Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+
+Bust
+Dette gjør du til slutt, når alt annet er sydd på.
+- Surr beige garn 120 ganger rundt pappen, og klipp det opp langs den ene kanten.
+- Stikk heklenålen under en maske. Brett en tråd dobbel, og trekk løkken gjennom.
+- Trekk begge endene gjennom løkken og stram. Knyt dem med dobbel knute helt inntil.
+- Sett en tråd i hver 3. maske på hver 3. omg: på hodet, sidene og ryggen.
+- Ikke sett tråder rundt øynene eller på magen. Klipp trådene litt ulikt til slutt.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+Den har ikke ører. De er gjemt i busten.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del og i hver tråd. Ingenting skal løsne.$opp$ where id = 'bust' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 55 g rosa, 2 m rødt og 2 m svart
+- Fyllvatt, ca. 30 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8. omg: (6 fm, øk) x 6 (48)
+9. omg: (7 fm, øk) x 6 (54)
+10-11. omg: 1 fm i hver maske (54)
+12. omg: (8 fm, øk) x 6 (60)
+13-18. omg: 1 fm i hver maske (60)
+19. omg: (8 fm, fell) x 6 (54)
+20. omg: (7 fm, fell) x 6 (48)
+21-29. omg: 1 fm i hver maske (48)
+30. omg: (6 fm, fell) x 6 (42)
+31-32. omg: 1 fm i hver maske (42)
+33. omg: (5 fm, fell) x 6 (36)
+34. omg: (4 fm, fell) x 6 (30)
+35. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Rull fyllet til små baller, så blir hamsteren klumpete.
+Legg fyllet jevnt bak magen. Trykk bunnen flat. Fyll på mer før siste omg.
+36. omg: (2 fm, fell) x 6 (18)
+37. omg: (1 fm, fell) x 6 (12)
+38. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3-6. omg: 1 fm i hver maske (9)
+
+Føtter (hekle 2)
+Hekles som armene. Dytt litt fyll i armer og føtter.
+
+Ansikt
+Velg den peneste siden som forside.
+- Øyne: 6 svarte sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 3 cm mellom.
+- Nese: hekle den som et øre, men med rødt. Dytt fyll i den, så den blir rund.
+- Sy nesen fast midt mellom øynene, litt under dem.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 4 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'klump' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 20 g brunt, 20 g kremhvitt, 10 g grønt og 5 g rosa
+- Fyllvatt, ca. 20 g
+- 3 m svart og 2 m hvitt garn til ansiktet
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekle 1-15. omg med kremhvitt, 16-20. omg med grønt og resten med brunt.
+Klipp garnet når du bytter farge, og knyt de to endene sammen på innsiden.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8-9. omg: 1 fm i hver maske (42)
+10. omg: (6 fm, øk) x 6 (48)
+11-18. omg: 1 fm i hver maske (48)
+19. omg: (6 fm, fell) x 6 (42)
+20-30. omg: 1 fm i hver maske (42)
+31. omg: (5 fm, fell) x 6 (36)
+32. omg: (4 fm, fell) x 6 (30)
+33. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+34. omg: (2 fm, fell) x 6 (18)
+35. omg: (1 fm, fell) x 6 (12)
+36. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Med brunt:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: 1 fm i hver maske (12)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Hekle den ene med rosa og den andre med brunt.
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3-6. omg: 1 fm i hver maske (9)
+
+Føtter (hekle 2)
+Som armene, men den ene med rosa og den andre med kremhvitt. Dytt litt fyll i alle fire.
+
+Ansikt
+Velg den peneste siden som forside.
+- Øyne: 6 svarte sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 2,5 cm mellom.
+- Øyenbryn: ett skrått, svart sting over hvert øye.
+- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Munn: ett svart sting rett ned fra nesen, og ett på 1 cm til hver side.
+- Tann: 3 hvite sting tett i tett under munnen.
+
+Sett den sammen
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, ca. 6 cm over bordet.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'rest' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 55 g brunt, 15 g kremhvitt, 10 g rosa og 2 m hvitt
+- Fyllvatt, ca. 35 g, og 2 svarte sikkerhetsøyne på 8 mm
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 10 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8. omg: (6 fm, øk) x 6 (48)
+9. omg: (7 fm, øk) x 6 (54)
+10. omg: (8 fm, øk) x 6 (60)
+11. omg: (4 fm, øk) x 12 (72)
+12-22. omg: 1 fm i hver maske (72)
+23. omg: (4 fm, fell) x 12 (60)
+24-28. omg: 1 fm i hver maske (60)
+29. omg: (3 fm, fell) x 12 (48)
+30-32. omg: 1 fm i hver maske (48)
+33. omg: (2 fm, fell) x 12 (36)
+Øynene sitter på motsatt side av trådbiten, mellom 31. og 32. omg, med 7 masker mellom.
+Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
+34. omg: (4 fm, fell) x 6 (30)
+35. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+36. omg: (2 fm, fell) x 6 (18)
+37. omg: (1 fm, fell) x 6 (12)
+38. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Hekle 1-2. omg med rosa og 3. omg med brunt. Klipp alle delene med 80 cm garn igjen.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (3 fm, øk) x 3 (15)
+
+Armer (hekle 2)
+Armene er bare runde hender. Med rosa:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3-4. omg: 1 fm i hver maske (12)
+
+Føtter (hekle 2)
+Hekles som armene. Dytt litt fyll i hender og føtter.
+
+Ansikt
+- Nese: hekle 1-3. omg som på armene. Dytt litt fyll i den, og sy den litt under øynene.
+- Tenner: sy to hvite tenner tett sammen under nesen, 4 sting hver, 1 cm lange.
+- Kinn, med kremhvitt: hekle 1-4. omg som på kroppen og 1 omg uten å øke. Lag to.
+
+Sett den sammen
+- Mage: hekle 1-9. omg som på kroppen, med kremhvitt. Klipp med 1,5 m igjen.
+- Sy magen på foran, fra bunnen og opp, bare langs kanten. La 6 x 5 cm være helt fritt.
+- Kinn: dytt litt fyll i dem, og sy ett rett under hvert øye, litt bredere enn høyt.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, rett under kinnene. Hendene skal ikke dekke magen.
+- Føtter: foran, helt nederst, med 5 cm mellom. Hamsteren skal stå selv.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'feit' and recipe = '';
+update hh.hamsters set recipe = $opp$Dette trenger du
+- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 40 g kremhvitt, 5 g brunt, 10 g rosa og 2 m svart
+- Fyllvatt, ca. 20 g
+
+Forkortelser
+fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
+fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+(1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
+Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+
+Kropp og hode
+Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
+Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (1 fm, øk) x 6 (18)
+4. omg: (2 fm, øk) x 6 (24)
+5. omg: (3 fm, øk) x 6 (30)
+6. omg: (4 fm, øk) x 6 (36)
+Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+7. omg: (5 fm, øk) x 6 (42)
+8-9. omg: 1 fm i hver maske (42)
+10. omg: (6 fm, øk) x 6 (48)
+11-18. omg: 1 fm i hver maske (48)
+19. omg: (2 fm, fell) x 12 (36)
+20-21. omg: 1 fm i hver maske (36)
+22. omg: (5 fm, øk) x 6 (42)
+23-29. omg: 1 fm i hver maske (42)
+30. omg: (5 fm, fell) x 6 (36)
+31-32. omg: 1 fm i hver maske (36)
+33. omg: (4 fm, fell) x 6 (30)
+34. omg: (3 fm, fell) x 6 (24)
+Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+
+Ører (hekle 2)
+Med brunt:
+1. omg: 6 fm i magisk ring (6)
+2. omg: øk x 6 (12)
+3. omg: (3 fm, øk) x 3 (15)
+Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+
+Armer (hekle 2)
+Hekle 1-3. omg med rosa og resten med kremhvitt.
+1. omg: 6 fm i magisk ring (6)
+2. omg: (1 fm, øk) x 3 (9)
+3-8. omg: 1 fm i hver maske (9)
+
+Føtter (hekle 2)
+Hekle 1-6. omg som på armene, men bare med rosa. Dytt litt fyll i føttene.
+
+Ansikt
+Velg den peneste siden som forside.
+- Øyne: de er lukket. Sy 3 svarte sting oppå hverandre, 1 cm lange og litt skrå.
+- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 2 cm mellom.
+- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Munn: ett rosa sting rett ned fra nesen, og ett kort og skrått til hver side.
+
+Sett den sammen
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Hodet på skakke: bøy hodet ned mot den ene siden, og sy det fast der med 6 tette sting.
+- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
+- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
+- Armer: på sidene, rett under hodet, så de henger ned.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Dra i hver del. Ingenting skal løsne.$opp$ where id = 'trott' and recipe = '';
+
+revoke execute on all functions in schema hh from public;

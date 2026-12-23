@@ -8,6 +8,8 @@ Tre deler, samme selskap og samme hamstere:
 - **Den frekke nettsiden** (`frekk/`): noen har sendt en hamster anonymt, og siden er etterforskningen. Det spøkes aldri med dem som lager hamsterne.
 - **Verkstedet** (`verksted/`): der dere jobber. Ordre fra ny til sendt, meldinger, utskrift, hamstere, tekster og priser.
 
+Slik går en bestilling: **gjør klar** (les ordene, og skriv ut arket) → **lages** (den som hekler, har alt på arket, og skanner merkelappen når hamsteren er ferdig) → **pakk** (den som pakker, sjekker det samme en gang til) → **send**. Stemmer noe ikke, stopper det der.
+
 Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
 **Status:** Alt virker med prøvebestillinger. Betaling er slått av og kan ikke slås på fra Verkstedet. Prisen er 449 kr, alt inkludert.
@@ -27,6 +29,7 @@ Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.htm
 | `js/store.js` | Det eneste stedet nettsidene snakker med lageret |
 | `js/felles.js` | Legger inn det som er endret i Verkstedet |
 | `verksted/` | Verkstedet |
+| `verksted/lapp.html` | Det den som hekler ser når merkelappen skannes, uten innlogging |
 | `supabase/` | Databasen og serverfunksjonen |
 | `netlify/edge-functions/` | Porten (kodelås og veien inn til lageret) og innholdet fra Verkstedet |
 | `docs/backend.md` | **Slik henger det sammen bak nettsidene**, og hvordan det kjøres og legges ut |

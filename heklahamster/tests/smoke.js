@@ -347,7 +347,7 @@ async function run(label, contextOpts) {
   await g.goto(folg);
   await g.locator('.min').waitFor();
   const min = await g.locator('#minRoot').innerText();
-  check(/TEST-\d+/.test(min) && /Vi har fått bestillingen/.test(min) && await g.locator('.min-steg li').count() === 5 && await g.locator('.min-steg .er-naa').count() === 1, 'bestillingen viser hvor langt hamsteren er kommet');
+  check(/TEST-\d+/.test(min) && /Vi har fått bestillingen/.test(min) && await g.locator('.min-steg li').count() === 4 && await g.locator('.min-steg .er-naa').count() === 1, 'bestillingen viser hvor langt hamsteren er kommet');
   check(!/kari@example\.com|Jeg så denne/.test(await g.content()), 'e-posten og hilsenen vises ikke på bestillingssiden');
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på bestillingssiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-bestilling.png'), fullPage: true });
@@ -379,9 +379,9 @@ async function run(label, contextOpts) {
   await gjest.route('**/api/min', async r => { const s = await r.fetch(), j = await s.json(); if (steg) steg(j); await r.fulfill({ response: s, json: j }); });
   const vis = async f => { steg = f; await g.reload(); await g.locator('.min').waitFor(); return g.locator('#minRoot').innerText(); };
   const naa = new Date().toISOString();
-  let t = await vis(o => { o.steg = 'brodere'; o.gjort = { sjekk: naa, hekle: naa }; o.kanEndreOrd = false; });
-  check(/Nå broderes ordene/.test(t) && await g.locator('.er-gjort').count() === 2 && await g.locator('[data-aapne="ordSkjema"]').count() === 0 && await g.locator('[data-aapne="adrSkjema"]').count() === 1, 'når vi broderer kan ordene ikke endres lenger, men adressen kan');
-  t = await vis(o => { o.steg = 'sendt'; o.gjort = { sjekk: naa, hekle: naa, brodere: naa, pakke: naa, sende: naa }; o.sporing = 'AB 12&3"'; o.dittBilde = '/bilder/prove-stripe.webp'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
+  let t = await vis(o => { o.steg = 'hekle'; o.gjort = { sjekk: naa }; o.kanEndreOrd = false; });
+  check(/Nå lages den/.test(t) && await g.locator('.er-gjort').count() === 1 && await g.locator('[data-aapne="ordSkjema"]').count() === 0 && await g.locator('[data-aapne="adrSkjema"]').count() === 1, 'når vi broderer kan ordene ikke endres lenger, men adressen kan');
+  t = await vis(o => { o.steg = 'sendt'; o.gjort = { sjekk: naa, hekle: naa, pakke: naa, sende: naa }; o.sporing = 'AB 12&3"'; o.dittBilde = '/bilder/prove-stripe.webp'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
   check(/på vei til Ola/.test(t) && (await g.locator('.min-topp a').getAttribute('href')).endsWith('/sporing/AB%2012%263%22') && await g.locator('#endre').count() === 0, 'sendt: lenke til sporing, og ingenting å endre');
   check(await til(() => g.locator('#minRamme img').evaluate(i => i.naturalWidth > 0 && /prove-stripe/.test(i.src))) && /bare én av den/.test(t), 'kjøperen ser bildet av akkurat sin hamster');
   t = await vis(o => { o.steg = 'sjekk'; o.brodering = ''; o.kanEndreOrd = false; o.prove = false; o.frist = '2020-01-01'; });

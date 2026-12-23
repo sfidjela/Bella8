@@ -624,14 +624,13 @@ async function run(label, contextOpts) {
   await s.locator('#fAdr [type=submit]').click();
   check(await til(async () => /Lagret/.test(await tekst('#sakSi', s))) && (await ordre(nr)).address === 'Nyveien 7', 'rettet adresse blir lagret');
 
-  check(/Hekles nå/.test(await steg(`checked_at = now()`)) && await s.locator('.sak-steg .er-gjort').count() === 2, 'mens den hekles, er to steg krysset av');
-  check(/Broderes nå/.test(await steg(`made_at = now()`)), 'så broderes den');
-  // Vi rekker å brodere mens kunden skriver nye ord
+  // Arket skrives ut mens kunden skriver nye ord
   await s.locator('[data-apne="ord"]').click(); await s.locator('#bOrd').fill('For sent');
-  await db`update hh.orders set stitched_at = now() where no = ${nr}`;
+  await db`update hh.orders o set checked_at = now(), sheet_code = hh.sheet_for(o) where no = ${nr}`;
   await s.locator('#fOrd [type=submit]').click();
-  check(await til(async () => /kan ikke endres/.test(await tekst('#sakSi', s))) && /Pakkes nå/.test(await tekst('#sak', s)) && (await ordre(nr)).embroidery === 'Ok, du er grei', 'er det for sent å endre ordene, får kunden vite det');
-  check(await s.locator('[data-apne="ord"], [data-apne="avbestill"]').count() === 0 && await s.locator('[data-apne="adresse"]').count() === 1, 'da kan bare adressen rettes');
+  check(await til(async () => /begynt å lage den/.test(await tekst('#sakSi', s))) && /Lages nå/.test(await tekst('#sak', s)) && await s.locator('.sak-steg .er-gjort').count() === 2 && (await ordre(nr)).embroidery === 'Ok, du er grei', 'er det for sent å endre ordene, får kunden vite det');
+  check(await s.locator('[data-apne="ord"]').count() === 0 && await s.locator('[data-apne="avbestill"]').count() === 1 && await s.locator('[data-apne="adresse"]').count() === 1, 'men avbestille og rette adressen kan de fortsatt');
+  check(/Pakkes nå/.test(await steg(`made_at = now(), stitched_at = now(), tag_ok_at = now(), tag_ok_code = sheet_code`)) && await s.locator('[data-apne="ord"], [data-apne="avbestill"]').count() === 0 && await s.locator('[data-apne="adresse"]').count() === 1, 'er den ferdig, kan bare adressen rettes');
   await db`insert into hh.made (hamster_id, image_path, published, order_id) values ('skjev', 'laget/prove-min.webp', false, ${o1.id})`;
   await aapne(sakHref);
   check(await s.locator('#sakHam img').evaluate(i => /\/bilder\/laget\/prove-min\.webp$/.test(i.src) && i.decode().then(() => i.naturalWidth > 0)), 'bildet av akkurat denne hamsteren vises når det finnes');

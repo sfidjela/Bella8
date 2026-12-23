@@ -1,6 +1,10 @@
 # Produksjon og brodering
 
-Beslutninger så langt (16.11.2026):
+**Fra 23.12.2026 går vi ut fra at hamsterne hekles i Norge, én og én, etter hver bestilling.** Resten av dette dokumentet er fra før det, og står her i tilfelle det endres.
+
+Slik lages en hamster nå: Verkstedet skriver ut ett ark per bestilling. Foran står bildet, ordene, stegene og merkelappen med QR-koden. Bak står hekleoppskriften. Den som hekler, trenger ikke noe annet. Oppskriftene ligger under «I butikken» i Verkstedet og kan rettes der. **De er utkast: masketallene er regnet etter, men ingen har heklet etter dem ennå.** Prøv hver av dem før den brukes til en ekte bestilling, og rett den der den ikke stemmer.
+
+Beslutninger fra 16.11.2026:
 
 - Hamsterne produseres i utlandet, sannsynligvis Kina, og legges på lager.
 - Broderingen gjøres i Norge, etter hver bestilling.
@@ -39,6 +43,8 @@ Broderingstillegget er 79 kr. Løsning B spiser hele tillegget og mer. Løsning 
 **Anbefaling:** Start med A og en rimelig én-nåls maskin. Bruk B i perioder med mange ordre. Bruk C for en eventuell norsk variant.
 
 ## Arbeidsflyt for magelappen (besluttet)
+
+Ordene broderes når bestillingen gjøres klar. Under «Utskrift» i Verkstedet kan «Broderiliste» krysses av, så alle ordene kommer på ett ark. Den ferdige lappen legges ved arket til den som hekler. Hekler og broderer den samme personen, holder det med arket.
 
 1. Spenn fast stabilisator i rammen (riv-bort eller vannløselig). Legg en ark filt oppå.
 2. Maskinen syr en heftesøm som markerer lappens form, og deretter kundens tekst.

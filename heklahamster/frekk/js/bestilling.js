@@ -7,7 +7,7 @@
   var token = '', o = null, open = '';          // open: skjemaet som er åpent ('ord', 'adresse' eller 'avbestill')
 
   // [steget, når det er gjort, mens det pågår]
-  var STEPS = [['sjekk', 'Lest', 'Leses nå'], ['hekle', 'Heklet', 'Hekles nå'], ['brodere', 'Brodert', 'Broderes nå'], ['pakke', 'Pakket', 'Pakkes nå'], ['sende', 'Sendt', 'Skal av gårde']];
+  var STEPS = [['sjekk', 'Lest', 'Leses nå'], ['hekle', 'Laget', 'Lages nå'], ['pakke', 'Pakket', 'Pakkes nå'], ['sende', 'Sendt', 'Skal av gårde']];
   var first = function () { return o.mottaker.trim().split(/\s+/)[0]; };
   var day = function (iso) { return new Date(iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }); };
 
@@ -17,8 +17,7 @@
     return ({
       venter_betaling: ['Vi venter på betalingen.', 'Når den er på plass, begynner vi.'],
       sjekk: ['Saken er åpnet.', ord ? 'Vi leser ordene dine før vi hekler. ' + first() + ' vet ingenting.' : 'Vi leser gjennom bestillingen før vi hekler. ' + first() + ' vet ingenting.'],
-      hekle: ['Den hekles nå.', 'Den har ikke fått øyne ennå, så den har ikke sett noe.'],
-      brodere: ['Nå får den ordene på magen.', 'Angrer du på noe, er dette siste sjanse.'],
+      hekle: ['Den lages nå.', 'Den har ikke fått øyne ennå, så den har ikke sett noe.' + (ord ? ' Angrer du, er dette siste sjanse.' : '')],
       pakke: ord ? ['Ordene sitter.', 'Nå pakkes den. Det er for sent å ta noe tilbake.'] : ['Den er ferdig heklet.', 'Nå pakkes den, med hilsenen rundt halsen.'],
       sende: ['Den ligger i esken.', 'Der øver den på å se uskyldig ut.'],
       sendt: ['Den har forlatt åstedet.', o.slettet ? 'Det er en stund siden, så vi har slettet navnet, adressen og ordene. Nå vet vi heller ingenting.' : 'Når ' + first() + ' ringer, vet du ingenting.'],
@@ -42,9 +41,9 @@
       return '<li class="' + (now ? 'er-naa' : date ? 'er-gjort' : '') + '"' + (now ? ' aria-current="step"' : '') + '><span>' + text + '</span>' +
         (now ? '' : date ? ' <small>' + day(date) + '</small>' : ' <span class="visually-hidden">(ikke ennå)</span>') + '</li>';
     };
-    var steps = STEPS.filter(function (s) { return (s[0] !== 'brodere' || o.brodering) && (!henlagt || o.gjort[s[0]]); });
+    var steps = STEPS.filter(function (s) { return !henlagt || o.gjort[s[0]]; });
     var lines = line('Bestilt', o.bestilt) + steps.map(function (s) { var now = o.steg === s[0]; return line(now ? s[2] : s[1], o.gjort[s[0]], now); }).join('') + (henlagt ? line('Henlagt', '', true) : '');
-    for (var i = steps.length + (henlagt ? 2 : 1); i < 6; i++) if (henlagt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
+    for (var i = steps.length + (henlagt ? 2 : 1); i < 5; i++) if (henlagt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
     if (HH.safeImg(o.dittBilde)) fig = HH.polaroid(o.dittBilde, o.steg === 'sendt' ? 'Siste kjente bilde' : 'Dette er din', '', 'Bilde av hamsteren som er laget' + (first() ? ' til ' + first() : ''));
     else if (hidden && !p.cut) fig = HH.polaroid(HH.config.img(p.id), 'Ikke fremkalt ennå', HH.lapp(p.belly, o.brodering, p.id, 'cut-lapp'), p.name + ', ikke heklet ennå');
     else fig = HH.cutout(p, o.brodering, p.name + (hidden ? ', ikke heklet ennå' : ', heklet hamster'));
@@ -62,7 +61,7 @@
 
   function wordsRow() {
     if (open === 'ord') return inList('På magen', '<form class="form sak-skjema" id="fOrd" novalidate>' + input('bOrd', 'Hva skal det stå på magen?', o.brodering, 'class="er-ord" autocapitalize="sentences" spellcheck="false"') +
-      '<p class="field-meta"><span id="bHjelp" role="status"></span><span class="count" id="bCount"></span></p>' + (o.egneOrd ? '' : '<p class="note" id="bAngre">Finner du på noe selv, mister du angreretten. Avbestille kan du helt til det er brodert.</p>') + (o.brodering ? foot('Bruk de nye ordene', 'La det stå') : foot('Broder dette', 'La den være naken')));
+      '<p class="field-meta"><span id="bHjelp" role="status"></span><span class="count" id="bCount"></span></p>' + (o.egneOrd ? '' : '<p class="note" id="bAngre">Finner du på noe selv, mister du angreretten. Avbestille kan du helt til den er ferdig.</p>') + (o.brodering ? foot('Bruk de nye ordene', 'La det stå') : foot('Broder dette', 'La den være naken')));
     return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : o.slettet || o.ordSlettet ? 'Slettet' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">' + (o.brodering ? 'Endre ordene' : 'Skriv ord på magen') + '</button>' : '') + '</dd></div>';
   }
   /* Bare at den finnes og hva slags. Hva den sier, vet kunden, og ingen andre har noe med det. */

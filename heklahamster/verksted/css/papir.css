@@ -12,6 +12,9 @@
 .ut-merk li { margin-top: 10px; padding-left: 14px; border-left: 4px solid var(--baand); font-size: .98rem; line-height: 1.4; }
 .ut-valg .knapp { width: 100%; margin-top: 18px; min-height: 54px; font-size: 1.1rem; }
 .ut-valg .hjelp { margin-top: 12px; }
+.ut-neste { margin-top: 18px; padding: 14px 16px 16px; background: var(--lin); line-height: 1.4; }
+.ut-neste b { display: block; font-weight: 600; }
+.ut-valg .ut-neste .knapp { margin-top: 12px; }
 .ut-bord { container-type: inline-size; min-width: 0; }
 .ut-linjal { --mm: calc(100cqw / 210); display: flex; height: 18px; margin-top: -18px; overflow: hidden; color: var(--matte-svak); font-size: 11px; line-height: 1; }
 .ut-linjal i { flex: none; width: calc(10 * var(--mm)); padding-right: 3px; border-right: 1px solid currentColor; font-style: normal; text-align: right; }
@@ -23,7 +26,6 @@
 .ut-rad { display: flex; }                              /* fast venstrekant, så klippelinjene ligger under hverandre */
 .ut-rad-hals { padding-left: calc(22.5 * var(--mm)); }
 .ut-rad-adresse { padding-left: calc(8 * var(--mm)); }
-.ut-rad-gang { padding-left: calc(6 * var(--mm)); }
 .ut-lapp { position: relative; flex: none; overflow: hidden; outline: calc(.2 * var(--mm)) dashed #8a8a8a; outline-offset: calc(-.1 * var(--mm)); }
 .ut-qr { display: block; }
 .ut-prove { position: absolute; padding: 0 .3em; border: .1em solid #b0353a; color: #b0353a; font: 700 1em/1.35 var(--tekst); letter-spacing: .06em; transform: rotate(-7deg); }
@@ -37,9 +39,8 @@
 .ut-hals { width: calc(55 * var(--mm)); height: calc(85 * var(--mm)); }
 .ut-tegning { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .ut-hals .ut-qr { position: absolute; left: calc(9 * var(--mm)); top: calc(27 * var(--mm)); width: calc(37 * var(--mm)); height: calc(37 * var(--mm)); max-width: none; }
-.ut-venter { display: grid; place-items: center; padding: calc(5 * var(--mm)); border: calc(.3 * var(--mm)) dashed #8a8a8a; font-size: calc(3.7 * var(--mm)); text-align: center; color: #555; }
 .ut-hals-ord { position: absolute; left: calc(3 * var(--mm)); right: calc(3 * var(--mm)); top: calc(71.4 * var(--mm)); font-family: var(--tittel); font-size: calc(4.7 * var(--mm)); line-height: 1.16; text-align: center; text-wrap: balance; color: #22302a; }
-.ut-hals-nr { position: absolute; left: calc(3 * var(--mm)); top: calc(2.6 * var(--mm)); font-size: calc(2.1 * var(--mm)); line-height: 1; color: #555; }
+.ut-hals-nr { position: absolute; left: calc(3 * var(--mm)); top: calc(3 * var(--mm)); font-size: calc(3.3 * var(--mm)); font-weight: 700; line-height: 1; color: #22302a; }      /* skrives av når kameraet ikke vil */
 .ut-hals .ut-prove { right: calc(2 * var(--mm)); top: calc(2 * var(--mm)); font-size: calc(3.5 * var(--mm)); transform: rotate(6deg); background: #fff; }
 .er-frekk .ut-hals-ord { top: calc(67.4 * var(--mm)); font: 700 calc(3.75 * var(--mm))/1.2 'Familjen Grotesk', var(--tekst); color: #171717; }
 .er-frekk .ut-hals-ord b { display: block; font: 400 calc(7.4 * var(--mm))/1 'Bagel Fat One', 'Arial Rounded MT Bold', 'Arial Black', sans-serif; }
@@ -53,32 +54,55 @@
 .ut-til-navn { font-weight: 600; }
 .ut-til-gate { margin-top: calc(1 * var(--mm)); }
 .ut-til-sted { margin-top: calc(1 * var(--mm)); font-weight: 600; white-space: nowrap; }
-.ut-adresse-nr { position: absolute; right: calc(4 * var(--mm)); bottom: calc(3 * var(--mm)); font-size: calc(2.3 * var(--mm)); line-height: 1; color: #555; }
+/* Nummeret skrives av når pakken lukkes, så det må være lett å lese. */
+.ut-adresse-nr { position: absolute; right: calc(4 * var(--mm)); bottom: calc(3.4 * var(--mm)); font-size: calc(4.4 * var(--mm)); font-weight: 600; line-height: 1; }
 .ut-adresse .ut-prove { right: calc(6 * var(--mm)); top: calc(7 * var(--mm)); font-size: calc(7 * var(--mm)); }
 
-/* Verkstedlappen, 99 × 136 mm. Trekantene i kanten klippes bort, som hakkene i lappene på skjermen. */
-.ut-gang { display: flex; flex-direction: column; width: calc(99 * var(--mm)); height: calc(136 * var(--mm)); padding: 0 calc(6 * var(--mm)) calc(5 * var(--mm)); }
-.ut-hakk { display: flex; gap: calc(5 * var(--mm)); }
-.ut-hakk li { flex: 1; font-size: calc(4.2 * var(--mm)); font-weight: 600; text-align: center; }
-.ut-hakk svg { width: calc(14 * var(--mm)); height: calc(9 * var(--mm)); margin: 0 auto calc(.6 * var(--mm)); overflow: visible; fill: none; stroke: #171717; stroke-width: .3; stroke-dasharray: 1.1 .8; }
-.ut-hakk .er-gjort svg { fill: #171717; stroke-dasharray: none; }
-.ut-klipp { margin-top: calc(.8 * var(--mm)); font-size: calc(2.8 * var(--mm)); text-align: center; color: #555; }
-.ut-gang-topp { display: flex; justify-content: space-between; gap: calc(3 * var(--mm)); margin-top: calc(5 * var(--mm)); }
-.ut-gang-topp img { flex: none; width: calc(28 * var(--mm)); height: calc(35 * var(--mm)); object-fit: cover; }
-.ut-gang-nr { font-size: calc(3.8 * var(--mm)); font-weight: 600; }
-.ut-gang-navn { font-family: var(--tittel); font-size: calc(6.4 * var(--mm)); line-height: 1.1; overflow-wrap: anywhere; }
-.ut-gang-frist { margin-top: calc(2.4 * var(--mm)); font-size: calc(3.6 * var(--mm)); }
-.ut-gang-frist b { display: block; font-size: calc(4.8 * var(--mm)); font-weight: 600; line-height: 1.15; }
-.ut-gang-ord { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: calc(4 * var(--mm)) 0; }
-.ut-gang-ord > p:first-child { font-size: calc(3.4 * var(--mm)); color: #555; }
-.ut-gang-ord.er-tom > p { font-size: calc(5 * var(--mm)); color: #171717; }
-.ut-sydd { font-family: var(--tittel); line-height: 1.1; }
-.ut-gang-bunn { display: flex; align-items: center; gap: calc(3 * var(--mm)); margin-left: calc(-2 * var(--mm)); }
-.ut-gang-bunn .ut-qr { flex: none; width: calc(29 * var(--mm)); height: calc(29 * var(--mm)); }
-.ut-gang-bunn p { max-width: calc(34 * var(--mm)); font-size: calc(3.2 * var(--mm)); }
-.ut-gang .ut-prove { right: calc(5 * var(--mm)); bottom: calc(8 * var(--mm)); font-size: calc(6 * var(--mm)); }
+/* Arket til den som hekler, forsiden. Merkelappen ligger nederst til venstre, så hjørnet til høyre er ledig. */
+.uj { padding: calc(1 * var(--mm)) calc(14 * var(--mm)) 0; font-size: calc(4 * var(--mm)); line-height: 1.32; }
+.uj-topp { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(6 * var(--mm)); padding-bottom: calc(3 * var(--mm)); border-bottom: calc(.5 * var(--mm)) solid #171717; }
+.uj-nr { font: 400 calc(9 * var(--mm))/1 var(--tittel); }
+.uj-frist { text-align: right; line-height: 1.2; }
+.uj-frist b { display: block; font-size: calc(5.6 * var(--mm)); font-weight: 600; }
+.uj .ut-prove { left: calc(92 * var(--mm)); top: calc(13 * var(--mm)); font-size: calc(5 * var(--mm)); }
+.uj-hva { display: flex; gap: calc(8 * var(--mm)); height: calc(80 * var(--mm)); margin-top: calc(5 * var(--mm)); }
+.uj-hva img, .uj-uten { flex: none; width: calc(64 * var(--mm)); height: calc(80 * var(--mm)); object-fit: cover; background: #eee; }
+.uj-hva > div { flex: 1; min-width: 0; height: 100%; }
+.uj-over { font-size: calc(3.6 * var(--mm)); color: #555; }
+.uj-hva p + .uj-over { margin-top: calc(5.5 * var(--mm)); }
+.uj-navn { margin: 0 0 calc(1 * var(--mm)); font-size: calc(9 * var(--mm)); line-height: 1.08; overflow-wrap: anywhere; }
+.uj-ord { container-type: inline-size; margin: calc(1.6 * var(--mm)) 0 calc(1.6 * var(--mm)); }
+.uj-ord .ruter { --b: min(calc(var(--rute, 11) * var(--mm)), calc((100cqi - 4px) / var(--n))); gap: calc(2 * var(--mm)) calc(5 * var(--mm)); }
+.uj-ord .ruter i { border-color: #6f6f6f; }
+.uj-bar { font: 400 calc(6 * var(--mm))/1.2 var(--tittel); }
+.uj-steg { counter-reset: s; margin-top: calc(4.5 * var(--mm)); }
+.uj-steg li { counter-increment: s; position: relative; display: flex; align-items: baseline; gap: calc(4 * var(--mm)); padding: calc(2.4 * var(--mm)) 0 calc(2.4 * var(--mm)) calc(19 * var(--mm)); border-top: calc(.2 * var(--mm)) solid #8a8a8a; }
+.uj-steg li::before { content: ""; position: absolute; left: 0; top: calc(2 * var(--mm)); width: calc(6 * var(--mm)); height: calc(6 * var(--mm)); border: calc(.45 * var(--mm)) solid #171717; }
+.uj-steg li::after { content: counter(s); position: absolute; left: calc(10 * var(--mm)); top: calc(1.6 * var(--mm)); font: 400 calc(6.4 * var(--mm))/1.1 var(--tittel); }
+.uj-steg b { flex: none; width: calc(50 * var(--mm)); font-size: calc(4.4 * var(--mm)); font-weight: 600; }
+.uj-steg span { text-wrap: pretty; }
+.uj-bunn { position: absolute; left: calc(14 * var(--mm)); bottom: calc(14 * var(--mm)); display: flex; gap: calc(8 * var(--mm)); }
+.uj-ved { width: calc(74 * var(--mm)); padding-top: calc(6 * var(--mm)); font-size: calc(3.7 * var(--mm)); }
+.uj-ved p + p { margin-top: calc(6 * var(--mm)); }
+.uj-ved b { display: block; font-size: calc(4.2 * var(--mm)); font-weight: 600; }
+.uj-kryss { display: block; width: calc(9 * var(--mm)); height: calc(9 * var(--mm)); margin-top: calc(2.4 * var(--mm)); border: calc(.5 * var(--mm)) solid #171717; }
+/* Baksiden: oppskriften. Nederst til høyre er det tomt, for der ligger merkelappen på den andre siden. */
+.uo { padding: 0 calc(14 * var(--mm)); }
+.uo-topp { display: flex; flex-direction: row-reverse; align-items: flex-end; justify-content: space-between; gap: calc(6 * var(--mm)); height: calc(12 * var(--mm)); padding-bottom: calc(2 * var(--mm)); border-bottom: calc(.5 * var(--mm)) solid #171717; }
+.uo-topp .uj-navn { margin: 0; font-size: calc(7 * var(--mm)); white-space: nowrap; }
+.uo-tom { margin-top: calc(60 * var(--mm)); font-size: calc(5 * var(--mm)); text-align: center; color: #555; }
+.uo-spalter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: calc(7 * var(--mm)); margin-top: calc(4 * var(--mm)); font-size: calc(var(--fs, 3.2) * var(--mm)); line-height: 1.3; }
+.uo-spalter > div { height: calc(262 * var(--mm)); overflow: hidden; }
+.uo-spalter > div:last-child { height: calc(160 * var(--mm)); }
+.uo-spalter h4 { margin: 0; padding: .7em 0 .15em; font: 400 1.32em/1.2 var(--tittel); }
+.uo-spalter h4:first-child { padding-top: 0; }
+.uo-spalter .op-omg { position: relative; padding: .1em 0 .1em 1.5em; }
+.uo-spalter .op-omg::before { content: ""; position: absolute; left: 0; top: .28em; width: .85em; height: .85em; border: calc(.25 * var(--mm)) solid #171717; }
+.uo-spalter .op-punkt { position: relative; padding-left: 1em; }
+.uo-spalter .op-punkt::before { content: "–"; position: absolute; left: 0; }
 
 /* Broderilisten, et helt ark */
+.ut-sydd { font-family: var(--tittel); line-height: 1.1; }
 .ut-liste-topp { display: flex; align-items: flex-end; justify-content: space-between; margin: calc(3 * var(--mm)) calc(15 * var(--mm)) 0; }
 .ut-liste-topp h2 { font-size: calc(9 * var(--mm)); }
 .ut-liste-topp p { text-align: right; }
@@ -145,7 +169,7 @@ p.mel-tekst { padding: 16px 18px; }
 .monster th, .monster td { padding: 0; vertical-align: top; text-align: left; font-weight: 500; line-height: var(--s); }
 .monster th { width: 7.4rem; padding-right: 12px; }
 .monster th span, .monster .tall-n span { display: block; font-size: .92rem; font-weight: 400; color: var(--dempet); white-space: nowrap; }
-.monster .tall-n { width: 1%; padding-left: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.monster .tall-n { width: 1%; padding-left: 12px; font-weight: 600; text-align: right; font-variant-numeric: lining-nums tabular-nums !important; }
 .monster .kryss { border-right: 1px solid #d3ccb6; line-height: 0; background: 0 0 / calc(10 * var(--s)) var(--s) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none' viewBox='0 0 240 24' fill='none'%3E%3Cpath d='M0 .5H240M24.5 0V24M48.5 0V24M72.5 0V24M96.5 0V24M120.5 0V24M144.5 0V24M168.5 0V24M192.5 0V24M216.5 0V24' stroke='%23e2dbc8'/%3E%3Cpath d='M.75 0V24' stroke='%239d957d' stroke-width='1.5'/%3E%3C/svg%3E"); }
 .monster tr:last-child .kryss { border-bottom: 1px solid #d3ccb6; }
 .kryss i, .tall-garn i { display: inline-block; width: 24px; height: 24px; background: center/16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M2.6 13.4 13.4 2.6' stroke='%23203a30'/%3E%3Cpath d='M2.6 2.6l10.8 10.8' stroke='%23436650'/%3E%3C/svg%3E"); }
@@ -188,6 +212,7 @@ p.mel-tekst { padding: 16px 18px; }
   body[data-side=utskrift] .side-hode, .ut-valg, .ut-linjal, .boks { display: none; }
   .ut-side { display: block; }
   .ut-bord { container-type: normal; }
+  .uj, .uo { break-inside: avoid; }
   .ut-ark, .er-maalt .ut-ark { --mm: 1mm; box-shadow: none; break-after: page; break-inside: avoid; }
   .ut-ark + .ut-ark { margin-top: 0; }
   .ut-ark:last-child { break-after: auto; }
