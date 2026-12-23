@@ -104,7 +104,7 @@
       if (min !== skjerm) return;
       if (ventet && f.id !== ventet.id) return feilLapp(rot, ventet, o);
       var nei = hvorforIkke(o, f); if (nei) return stoppskilt(rot, nei, o, ventet);
-      return o.steg === 'pakke' ? pakk(rot, o, kode) : ferdig(rot, o, kode);
+      return o.steg === 'pakke' && V.meg.rolle !== 'hekler' ? pakk(rot, o, kode) : ferdig(rot, o, kode);
     });
   }
   /* [overskrift, hva man gjør, side, knapp] når lappen ikke kan brukes til noe nå. */
@@ -118,7 +118,7 @@
     if (o.vent) return ['Denne står på vent', o.vent];
     if (f.gammel) return ['Merkelappen gjelder ikke lenger', 'Noe er endret etter at den ble skrevet ut. ' + (hekler ? 'Spør den som ga deg arket, om et nytt.' : o.arkGammelt ? 'Skriv ut et nytt ark, og bytt merkelappen.' : 'Det er skrevet ut et nytt ark. Finn det, og bytt merkelappen.'), o.arkGammelt && ark, 'Skriv ut nytt ark'];
     if (s === 'sjekk' && f.treff !== 'lapp') return [o.arkGammelt ? 'Arket gjelder ikke lenger' : 'Arket er ikke skrevet ut ennå', hekler ? 'Spør den som ga deg arket.' : 'Skriv ut arket, og bruk merkelappen på det.', ark, 'Skriv ut arket'];
-    if (s === 'pakke' && hekler) return ['Denne er ferdig laget', 'La merkelappen henge på, og lever hamsteren til den som pakker.'];
+    if (s === 'pakke' && hekler && !o.lappFeil) return ['Denne er ferdig laget', 'La merkelappen henge på, og lever hamsteren til den som pakker.'];
     if (s === 'pakke' && !o.harAdresse) return ['Vent med å pakke denne', 'Hamsteren er ferdig, men vi mangler adressen. Den kommer frem under «I dag» når mottakeren har svart.'];
     return null;
   }
