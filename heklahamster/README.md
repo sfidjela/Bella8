@@ -60,7 +60,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 - Avsenderen får vite i steg 2 at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
 - Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet på en hemmelig avsender.
 - Den som hekler, ser ikke navn, adresse eller pris.
-- Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, ordene på magen, notater og meldinger. Ordrenummer, dato, pris og steg blir stående. Hilsenen har sin egen frist. Er ingen frist valgt, slettes ingenting.
+- Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, notater og meldinger. Hilsenen og ordene på magen har sin egen frist. Begge er ett år, regnet fra sending eller avbestilling, og nettsidene viser det som er valgt. Ordrenummer, dato, pris og steg blir stående.
 - Kartverket får det kunden skriver i adressefeltet, for å foreslå adresser. Ellers går ingenting til andre.
 
 ## Før dere åpner
@@ -68,7 +68,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 1. **Firma:** org.nr og kontaktopplysninger, under «Nettsidene» i Verkstedet. Da fylles de inn overalt.
 2. **Betaling:** avtale med Vipps, og koble den til etter `docs/betalingsplan.md`. Blir ikke slått på før den er godkjent.
 3. **CE-merking:** eierne har bestemt at hamsterne skal CE-merkes. Regn med test per modell (`docs/kostnadsoverslag.md`, del 5). Til det er gjort, står det «Pynt for voksne, ikke en leke» på nettsidene. Når merket er på plass, endres setningen i `index.html`, `vilkar.html`, `js/app.js` og `frekk/js/app.js`.
-4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det.
+4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det. Godta også databehandleravtalene hos Supabase og Netlify.
 5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).
 6. **Supabase Pro:** gratisversjonen settes på pause når den ikke brukes, og har ingen sikkerhetskopi.
 7. **Ekte bilder** av hamsterne som faktisk er heklet.

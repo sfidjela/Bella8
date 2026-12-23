@@ -330,6 +330,67 @@ await db`update hh.orders set shipped_at = now() - interval '40 days' where id =
 er('etter fristen er alt om personene borte', !/Aud|Berg|vei|Bergen|41234567|eksempel|Glad i deg/i.test(JSON.stringify(rest)) && rest.nr === p1.nr && rest.priser.sum === 449, JSON.stringify(rest));
 const g1 = (await db`select body, sender_name, media_path from hh.greetings where order_id = ${p1.id}`)[0]; lik('og hilsenen er borte', [g1.body, g1.sender_name, g1.media_path], ['', '', null]);
 const sl = (await gjest.api('min', { nokkel: p1.bestillingNokkel })).j; lik('kjøperens side sier at det er slettet', [sl.slettet, sl.steg, sl.mottaker, sl.brodering], [true, 'sendt', '', '']);
+const paaHylla = async (id) => (await db`select words from hh.made where from_order = ${id} and order_id is null`)[0]?.words, brukt = async (id) => (await db`select words from hh.made where order_id = ${id}`)[0]?.words;
+lik('ordene står også på hamsteren som ble avbestilt, og på den som gikk fra hylla til en kunde', [await paaHylla(q5.id), await brukt(p4.id)], ['Hylla', 'Glad i deg']);
+await db`update hh.orders set cancelled_at = now() - interval '40 days' where id = ${q5.id}`; await db`update hh.orders set shipped_at = now() - interval '40 days' where id = ${p4.id}`; await natt();
+lik('etter fristen er de borte begge steder, men den på hylla er ikke bar', [await paaHylla(q5.id), await brukt(p4.id)], ['Ordene er slettet', '']);
+// ---------- Angrerett og sletting ----------
+// Hvor i databasen noe står. Når noe er slettet, skal det ikke finnes igjen i noen tabell, heller ikke i logger og meldinger.
+const TABELLER = (await db`select table_name as n from information_schema.tables where table_schema = 'hh' and table_type = 'BASE TABLE'`).map((r) => r.n);
+const finnes = async (...ord) => { const treff = []; for (const n of TABELLER) for (const o of ord) if ((await db`select 1 from ${db('hh.' + n)} x where x::text ilike ${'%' + o + '%'} limit 1`).length) treff.push(n + ': ' + o); return treff; };
+const kvittering = async (o) => (await se(o)).meldinger.find((m) => m.type === 'bekreftelse')?.tekst || '', minSide = async (o) => (await gjest.api('min', { nokkel: o.bestillingNokkel })).j;
+const gammel = (o, kol, dager) => db`update hh.orders set ${db(kol)} = now() - ${dager} * interval '1 day' where id = ${o.id}`;
+await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 365, hilsenDager: 365 } });
+const bar = await nyordre({ brodering: '' }), valgt = await nyordre({ brodering: ' glad  I deg' }), egne = await nyordre({ brodering: 'Bare vår' });
+lik('angreretten gjelder uten ord og med våre forslag, ikke med egne ord', [(await minSide(bar)).egneOrd, (await minSide(valgt)).egneOrd, (await minSide(egne)).egneOrd, (await se(egne)).egneOrd], [false, false, true, true]);
+{ const a = await kvittering(bar), b = await kvittering(egne);
+  er('kvitteringen har angreretten og skjemaet i seg', /14 dagers angrerett/.test(a) && /Vi betaler returen/.test(a) && /Angreskjema/.test(a) && a.includes(bar.nr) && /vilkar\.html/.test(a), a);
+  er('med egne ord sier den at angreretten ikke gjelder', /Da gjelder ikke angreretten/.test(b) && !/Angreskjema|14 dagers/.test(b) && /Forbrukertilsynet/.test(b), b); }
+await gjest.api('min/endre', { nokkel: bar.bestillingNokkel, brodering: 'Vår egen' });
+er('egne ord skrevet etterpå tar angreretten, og kvitteringen følger med', (await minSide(bar)).egneOrd === true && /Da gjelder ikke angreretten/.test(await kvittering(bar)));
+await gjest.api('min/endre', { nokkel: bar.bestillingNokkel, brodering: 'Glad i deg' }); lik('bytter de til et forslag, er den tilbake', (await minSide(bar)).egneOrd, false);
+{ const for_ = (await db`select value from hh.settings where key = 'forslag_varm'`)[0].value; await db`update hh.settings set value = '["Noe nytt"]' where key = 'forslag_varm'`;
+  await eier.v('ordre_endre', { id: valgt.id, frist: null }); lik('bytter butikken forslag, mister ikke gamle kunder angreretten', (await minSide(valgt)).egneOrd, false); await db`update hh.settings set value = ${db.json(for_)} where key = 'forslag_varm'`; }
+er('ingen meldinger til andre har kjøpsvilkårene i seg', !(await db`select 1 from hh.messages where kind <> 'bekreftelse' and body like '%Angrerett:%'`).length);
+
+lik('adressene kan ikke ha kortere tid enn hilsenene, heller ikke rett på serveren', (await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 60, hilsenDager: 90 } })).j.feil?.felt, 'lagring');
+await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 365, hilsenDager: 30 } });
+const kort = await nyordre({ brodering: 'Kortvarig', mottaker: { navn: 'Fia Frist', modus: 'har', adresse: 'Fristveien 7', postnr: '5003', sted: 'Bergen' } }); await gammel(kort, 'shipped_at', 40);
+const tom = await nyordre({ brodering: '', hilsen: { type: 'tekst', tekst: '', visAvsender: false, avsender: '' } }); await gammel(tom, 'shipped_at', 40); await natt();
+{ const m = await minSide(kort); lik('hilsenen har egen frist: ordene er borte, adressen står', [m.brodering, m.ordSlettet, m.hilsenSlettet, m.slettet, m.adresse], ['', true, true, false, 'Fristveien 7']); }
+lik('ordene står ikke igjen noe sted', await finnes('Kortvarig'), []);
+lik('koden rundt halsen virker ikke lenger, heller ikke når hilsenen var tom', [(await gjest.api('hilsen', { nokkel: kort.hilsenNokkel })).s, (await gjest.api('hilsen', { nokkel: tom.hilsenNokkel })).s], [404, 404]);
+lik('en slettet hilsen kan ikke legges tilbake', (await eier.v('hilsen_skjul', { id: kort.id, skjul: false })).j.feil?.kode, 'slettet');
+lik('en gammel fane kan ikke klage på den', (await gjest.api('hilsen/meld', { nokkel: kort.hilsenNokkel, grunn: 'x' })).s, 404);
+
+// En klage ingen har sett på, holder alt til noen har det.
+await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 365, hilsenDager: 365 } });
+const klaget = await nyordre({ brodering: 'Klageord', mottaker: { navn: 'Klara Klage', modus: 'har', adresse: 'Klageveien 1', postnr: '5003', sted: 'Bergen' } });
+await gjest.api('hilsen/meld', { nokkel: klaget.hilsenNokkel, grunn: 'Ring meg på 98765432' }); await gammel(klaget, 'shipped_at', 400); await natt();
+lik('en klage ingen har sett på, sletter vi ikke', [(await se(klaget)).adresse, (await eier.v('hilsen_vis', { id: klaget.id })).j.grunn], ['Klageveien 1', 'Ring meg på 98765432']);
+await eier.v('hilsen_skjul', { id: klaget.id, skjul: false }); await natt(); lik('når en eier har sett på den, slettes alt', await finnes('Klageord', 'Klara', 'Klageveien', '98765432'), []);
+
+// Ble den aldri sendt, begynner ikke tiden å gå av seg selv. Da avbestilles den etter et år.
+const glemt = await nyordre({ brodering: 'Glemsomt', mottaker: { navn: 'Gro Glemt', modus: 'spor', mobil: '45454545' } }), fersk = await nyordre({ brodering: 'Fersking' });
+await gammel(glemt, 'created_at', 364); await natt(); lik('dagen før står den', (await se(glemt)).steg === 'avbestilt', false);
+await gammel(glemt, 'created_at', 366); await natt();
+{ const g = await se(glemt), sist = JSON.stringify(g.logg); lik('etter et år er den avbestilt, og alt er borte', [g.steg, g.slettet, await finnes('Glemsomt', 'Gro Glemt', '45454545')], ['avbestilt', true, []]); er('loggen sier hvorfor', /Avbestilt av seg selv/.test(sist), sist.slice(0, 400)); }
+lik('og ingen melding ligger klar om den', (await db`select 1 from hh.messages where order_id = ${glemt.id}`).length, 0); er('en ny bestilling er urørt', (await se(fersk)).brodering === 'Fersking');
+
+// Når noen ber om det, kan en eier slette før tiden.
+const fil2 = (await k.api('opplasting', { type: 'lyd', mime: 'audio/webm', storrelse: 5 })).j; await fetch(fil2.url, { method: 'PUT', headers: { 'content-type': 'audio/webm' }, body: 'hallo' });
+const hemm = await nyordre({ brodering: 'Slettemeg', epost: 'slett@meg.no', mottaker: { navn: 'Sletta Person', modus: 'har', adresse: 'Sletteveien 2', postnr: '5003', sted: 'Bergen' }, hilsen: { type: 'lyd', opplasting: fil2.id, tekst: '', visAvsender: true, avsender: 'Avsender Slett' } });
+const filer = async () => (await db`select count(*)::int as n from storage.objects where bucket_id = 'hilsener' and name = (select media_path from hh.greetings where order_id = ${hemm.id})`)[0].n; const for_ = await filer();
+await eier.v('notat', { id: hemm.id, tekst: 'Sletta ringte' });
+for (const [navn, hvem] of [['hekleren', hedda]]) lik(navn + ' kan ikke slette', (await hvem.v('ordre_slett', { id: hemm.id, hva: 'hilsen' })).s, 403);
+lik('en åpen bestilling må avbestilles først', (await eier.v('ordre_slett', { id: hemm.id, hva: 'alt' })).j.feil?.kode, 'rekkefolge'); lik('ukjent sletting', (await eier.v('ordre_slett', { id: hemm.id, hva: 'x' })).j.feil?.kode, 'ugyldig');
+const sti = (await db`select media_path from hh.greetings where order_id = ${hemm.id}`)[0].media_path, sletta = (await eier.v('ordre_slett', { id: hemm.id, hva: 'hilsen' })).j;
+lik('hilsenen er slettet med fil og avsender, resten står', [for_, (await db`select 1 from storage.objects where name = ${sti}`).length, sletta.hilsen.slettet !== null, sletta.brodering, 'slettFiler' in sletta, await finnes('Avsender Slett')], [1, 0, true, 'Slettemeg', false, []]);
+lik('koden viser ingenting', (await gjest.api('hilsen', { nokkel: hemm.hilsenNokkel })).s, 404); lik('kjøperen ser at hilsenen er slettet', (await minSide(hemm)).hilsenSlettet, true);
+await gjor(hemm, 'sjekk', 'hekle', 'brodere', 'pakke'); await eier.v('steg', { ids: [hemm.id], steg: 'sende', sporing: 'CS123456789NO' });
+er('før sletting står det flere steder', (await finnes('Slettemeg', 'slett@meg.no', 'Sletta', 'Sletteveien', 'CS123456789NO')).length > 6, await finnes('Slettemeg', 'slett@meg.no', 'Sletta', 'Sletteveien', 'CS123456789NO')); await eier.v('ordre_slett', { id: hemm.id, hva: 'alt' });
+lik('alt er borte fra alle tabeller', await finnes('Slettemeg', 'slett@meg.no', 'Sletta', 'Sletteveien', 'CS123456789NO'), []);
+{ const r = await se(hemm); lik('regnskapet står', [r.nr, r.priser.sum, r.steg, r.slettet], [hemm.nr, 449, 'sendt', true]); lik('to ganger går også bra', (await eier.v('ordre_slett', { id: hemm.id, hva: 'alt' })).s, 200); }
 await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: '', hilsenDager: '' } }); await db`delete from storage.objects where name = 'fersk/fil'`;
 lik('rydding uten nøkkel', (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}' })).status, 403);
 const plage = new Klient(); let sperret = 0; for (let i = 0; i < 18; i++) if ((await plage.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i })).s === 429) sperret++;

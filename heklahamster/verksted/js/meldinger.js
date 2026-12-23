@@ -23,8 +23,11 @@
   /* Åpner meldingsappen eller e-postprogrammet, ferdig utfylt. */
   function lenke(m) {
     if (m.kanal === 'sms') return 'sms:+47' + String(m.til).replace(/\D/g, '').slice(-8) + '?&body=' + encodeURIComponent(m.tekst);
-    return 'mailto:' + encodeURIComponent(m.til).replace('%40', '@') + '?subject=' + encodeURIComponent(m.emne) + '&body=' + encodeURIComponent(m.tekst.replace(/\r?\n/g, '\r\n'));
+    return 'mailto:' + encodeURIComponent(m.til).replace('%40', '@') + '?subject=' + encodeURIComponent(m.emne) + (limes(m) ? '' : innhold(m));
   }
+  function innhold(m) { return '&body=' + encodeURIComponent(m.tekst.replace(/\r?\n/g, '\r\n')); }
+  /* Nettlesere på Windows åpner ikke lenker over 2048 tegn, og sier ikke fra. Er teksten så lang, kopierer vi den i stedet. */
+  function limes(m) { return m.kanal !== 'sms' && /Windows/.test(navigator.userAgent) && innhold(m).length > 1700; }
   // Hvilke meldinger som er åpnet, men ikke bekreftet sendt. Må tåle at mobilen laster siden på nytt når man kommer tilbake.
   function apnet(id, verdi) {
     var a = {}; try { a = JSON.parse(sessionStorage.getItem(HUSK)) || {}; } catch (e) { /* privat modus */ }
@@ -48,7 +51,7 @@
       (m.feil ? '<p class="feil">Den skulle gått av seg selv, men kom ikke frem. Send den herfra.</p>' : '') + '</div>' +
       (sms ? '<p class="mel-tekst">' + esc(m.tekst) + '</p>' : '<details class="mel-tekst"><summary>Les den: <b>' + esc(m.emne) + '</b></summary><p>' + esc(m.tekst) + '</p></details>') +
       '<div class="mel-gjor">' + (spor ? '<div class="mel-spor"><p><b>Fikk du sendt den?</b></p><div class="knapper"><button type="button" class="knapp knapp-hoved" data-ja>Ja, den er sendt' + om + '</button><button type="button" class="knapp" data-nei>Nei, ikke ennå' + om + '</button></div></div>'
-        : '<div class="knapper"><a class="knapp knapp-hoved" href="' + esc(lenke(m)) + '" data-apne>Åpne i ' + app + om + '</a><button type="button" class="knapp" data-kopier="tekst">Kopier teksten' + om + '</button></div>') +
+        : '<div class="knapper"><a class="knapp knapp-hoved" href="' + esc(lenke(m)) + '" data-apne>Åpne i ' + app + om + '</a><button type="button" class="knapp" data-kopier="tekst">Kopier teksten' + om + '</button></div>' + (limes(m) ? '<p class="hjelp">Teksten blir kopiert når du åpner e-posten. Lim den inn der.</p>' : '')) +
       '<div class="mel-mer"><button type="button" class="lenke" data-kopier="til">Kopier ' + (sms ? 'nummeret' : 'e-postadressen') + om + '</button>' + (sms ? '' : '<button type="button" class="lenke" data-kopier="emne">Kopier emnet' + om + '</button>') + '<button type="button" class="lenke" data-dropp>Skal ikke sendes' + om + '</button></div></div></li>';
   }
   /* Bestillinger uten adresse der ingen melding ligger klar: enten har det gått to dager, eller så er ingen spurt. */
@@ -92,7 +95,7 @@
         var m = klare.find(function (x) { return x.id === li.dataset.id; }), d = k.dataset;
         // Spørsmålet kommer først når appen har fått åpne seg, så knappen ikke bytter plass under fingeren.
         var spor = function () { apnet(m.id, true); setTimeout(function () { if (!li.isConnected) return; li.outerHTML = lapp(m); var ny = rot.querySelector('[data-id="' + m.id + '"] [data-ja]'); if (ny) ny.focus({ preventScroll: true }); }, 900); };
-        if ('apne' in d) spor();
+        if ('apne' in d) { spor(); if (limes(m)) V.kopier(m.tekst).then(function () { V.si('Teksten er kopiert. Lim den inn i e-posten.'); }); }
         else if (d.kopier) V.kopier(d.kopier === 'til' && m.kanal === 'sms' ? mobil(m.til) : m[d.kopier], k).then(function () { if (d.kopier === 'tekst') spor(); });
         else if ('nei' in d) { apnet(m.id, false); li.outerHTML = lapp(m); rot.querySelector('[data-id="' + m.id + '"] [data-apne]').focus({ preventScroll: true }); }
         else if ('ja' in d) { k.disabled = true; marker(m, 'sendt', 'Merket som sendt.').catch(function (f) { k.disabled = false; V.siFeil(f); }); }
@@ -151,7 +154,7 @@
         '<div class="felt"><label for="mTekst">Tekst</label><textarea id="mTekst" name="tekst" rows="' + (epost ? 16 : 6) + '" maxlength="3000"></textarea><p class="feil" role="alert" hidden></p></div>' +
         '<div class="knapper"><button type="submit" class="knapp knapp-hoved">Lagre teksten</button><a class="knapp" href="#meldinger/tekster" data-forkast>Avbryt</a><button type="button" class="knapp" data-original hidden>Hent den opprinnelige teksten</button></div>' +
         '<h3 class="mal-felt">Det som fylles ut av seg selv</h3><p class="hjelp">Ordene i {{klammer}} byttes ut i hver melding. Trykk på en linje for å sette den inn der du skriver.</p><ul>' + felt(mal.type).map(function (f) { return '<li><button type="button" class="mal-sett" data-sett="' + f[0] + '"><b>{{' + f[0] + '}}</b> ' + f[1] + '</button></li>'; }).join('') + '</ul></form>' +
-        '<section class="lapp mal-vis" aria-label="Eksempel"><h2>Slik blir den</h2><div class="mel-tekst"><p data-emne></p><p data-tekst></p></div>' + (epost ? '<p class="hjelp">På prøvebestillinger står det øverst at det er en prøve.</p>' : '') + '</section></div>';
+        '<section class="lapp mal-vis" aria-label="Eksempel"><h2>Slik blir den</h2><div class="mel-tekst"><p data-emne></p><p data-tekst></p></div>' + (epost ? '<p class="hjelp">På prøvebestillinger står det øverst at det er en prøve.' + (mal.type === 'bekreftelse' ? ' Nederst legger vi til det loven krever: hvem som selger, angreretten, hva kunden gjør hvis noe er galt, og lenken til vilkårene.' : '') + '</p>' : '') + '</section></div>';
       kobleFaner(rot);
       var form = rot.querySelector('form'), el = form.elements, p = form.querySelector('.feil');
       if (epost) el.emne.value = naa.emne; el.tekst.value = naa.tekst;

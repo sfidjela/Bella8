@@ -713,7 +713,7 @@
       (cfg.allInclusive ? '<p class="summary-alt">Alt er med: hamsteren, ordene, hilsenen og frakten.</p>' : '') +
       '<p class="fineprint">' + (cfg.demo ? 'En ekte bestilling ville blitt sendt ' : 'Sendes ') +
         (state.addrMode === 'spor' ? 'innen ' + dager() + ' etter at vi har fått adressen' : cfg.shipLatest ? 'senest ' + HH.dateText(cfg.shipLatest) : 'innen ' + dager()) + '. ' +
-        (state.embroidery.trim() ? 'Du kan endre ordene eller avbestille helt til de er brodert. Etter det er det ingen angrerett, siden hamsteren er laget med dine ord.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke.</p>';
+        (HH.ownWords(state.embroidery) ? 'Du kan endre ordene eller avbestille helt til de er brodert. Etter det er det ingen angrerett, siden hamsteren er laget med dine egne ord.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke.</p>';
     HH.broder($('summary'));
     $('payNote').innerHTML = cfg.paymentEnabled ? '' :
       'Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster blir sendt. <span class="hel">E-post</span> og SMS går ikke av seg selv ennå. Bruk gjerne et oppdiktet navn og en oppdiktet adresse.';

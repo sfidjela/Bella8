@@ -31,7 +31,7 @@ Lenken «Første eier» lager brukeren din. `--behold` beholder databasen fra si
 | `POST bestilling` | `klientRef, forrigeRef[], side, hamster, brodering, visteSum, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
 | `POST hilsen`, `hilsen/meld` | `nokkel`, `grunn` | hilsenen, `medieUrl` virker i to timer |
 | `POST adresse`, `adresse/lagre` | `nokkel, adresse, postnr, sted` | `fornavn, ferdig` |
-| `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted,ventet` / `avbestill: true` | bestillingen slik kjøperen ser den. `slettet: true` når fristen for navn og adresse er ute |
+| `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted,ventet` / `avbestill: true` | bestillingen slik kjøperen ser den. `egneOrd: true` = kjøperen fant på ordene selv, og har ikke angrerett. `slettet`, `ordSlettet` og `hilsenSlettet` sier hva som er borte |
 
 `forrigeRef` er referansene til tidligere forsøk på den samme bestillingen. Kom et av dem frem likevel (svaret ble borte på veien), tar den rettede plassen, så det blir én hamster. Er noen alt i gang med den første, er det den som gjelder, og svaret har `forste: true`. `ventet: true` betyr at kjøperen trodde mottakeren ikke hadde svart. Har mottakeren svart i mellomtiden, blir svaret `besvart`, så ingen skriver over adressen uten å vite det.
 
@@ -51,6 +51,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `steg` | `ids[], steg` sjekk/hekle/brodere/pakke/sende, `rev{id: tall}`, `angre`, `sporing` (alle) eller `sporinger{id: nummer}` | `ordrer`, `varslet` (kjøpere som alt har fått beskjed), `sammeSpor` (andre pakker med samme nummer) |
 | `ordre_endre` | `id` + `mottaker, mobil, epost, adresse+postnr+sted, brodering, hamster, frist, sporing, tildelt, vent` (tom = ikke på vent) | ordren |
 | `avbestill` | `id, grunn` eller `angre` | ordren |
+| `ordre_slett` | `id, hva` hilsen (når som helst) / alt (bare sendt eller avbestilt) | ordren og `slettFiler`. Bare eier, og kan ikke angres |
 | `notat` | `id, tekst` | ordren |
 | `lapper` | `ids[]`, `rev`, `skrevetUt: true` når utskriften er gjort | `lapper` med adresse og `hilsenLenke` (til QR), og `endret` (numrene som ble endret mens man skrev ut, og må skrives ut på nytt). Uten `skrevetUt` merkes ingenting |
 | `finn` | `tekst` (skannet QR, lenke eller nummer, også «test 107») | `id, nr, steg, treff` hilsen/lenke/nummer |
@@ -96,7 +97,7 @@ insert into hh.invites (code_hash, name, role, expires_at) values ('<kontrollsum
 
 **E-post som går av seg selv:** legg `RESEND_API_KEY` og `EPOST_FRA` (`Heklahamster <hei@heklahamster.no>`) inn som hemmeligheter på serverfunksjonen. Da sendes e-postene med en gang, og SMS-ene sendes fortsatt for hånd.
 
-**Hver natt** kjører `hh-rydd` (pg_cron): sletter opplastinger som aldri ble brukt, personopplysninger som er eldre enn fristen, og prøver e-poster som ikke kom frem på nytt.
+**Hver natt** kjører `hh-rydd` (pg_cron): sletter opplastinger som aldri ble brukt, personopplysninger og hilsener som er eldre enn fristen (`lagring` i innstillingene), og prøver e-poster som ikke kom frem på nytt. En bestilling som aldri blir sendt, avbestilles og slettes når den lengste fristen er ute. Har mottakeren klaget på hilsenen, blir alt stående til en eier har svart på klagen.
 
 ## Prøve i samme miljø som når det er lagt ut
 

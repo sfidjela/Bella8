@@ -197,7 +197,7 @@
   function klokke(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function avspiller(root, el, fornyUrl) {
     var knapp = root.querySelector('[data-spill]'), traad = root.querySelector('[data-spol]'), tid = root.querySelector('[data-tid]'), feil = root.querySelector('[data-mediefeil]');
-    var fornyet = false, drar = false, maaler = false;
+    var fornyet = false, vil = false, drar = false, maaler = false;      // vil: noen har trykket, og venter på å få høre
     function lengde() { return isFinite(el.duration) && el.duration > 0 ? el.duration : 0; } 
     function tegn() {
       if (!knapp || maaler) return;
@@ -209,7 +209,7 @@
       traad.setAttribute('aria-valuetext', klokke(n) + (l ? ' av ' + klokke(l) : ''));
       tid.textContent = klokke(n) + (l ? ' / ' + klokke(l) : '');
     }
-    function spill() { if (maaler) { maaler = false; el.currentTime = 0; } var p = el.play(); if (p && p.catch) p.catch(function () { tegn(); }); }   // sier telefonen nei, står knappen der fortsatt
+    function spill() { vil = true; if (maaler) { maaler = false; el.currentTime = 0; } var p = el.play(); if (p && p.catch) p.catch(function () { tegn(); }); }   // sier telefonen nei, står knappen der fortsatt
     if (knapp) {
       knapp.addEventListener('click', function () { if (el.paused) spill(); else el.pause(); });
       traad.addEventListener('input', function () { drar = true; if (lengde()) el.currentTime = traad.value / 1000 * lengde(); tegn(); });
@@ -221,6 +221,7 @@
       tegn();
     }
     el.addEventListener('playing', function () { feil.hidden = true; fornyet = false; });
+    el.addEventListener('pause', function () { vil = false; });
     el.addEventListener('error', function () {
       var her = el.currentTime || 0, spilte = !el.paused;
       if (fornyet || !fornyUrl) {
@@ -232,7 +233,7 @@
         if (!url) throw new Error();
         el.src = url; el.load();
         el.addEventListener('loadedmetadata', function () { if (her) el.currentTime = her; }, { once: true });
-        if (spilte || her) spill();
+        if (spilte || her || vil) spill();      // trykket de mens vi hentet den nye lenken, starter den nå
       }).catch(function () { fornyet = false; feil.textContent = 'Vi får ikke hentet hilsenen akkurat nå. Sjekk nettet, og prøv igjen.'; feil.hidden = false; });
     });
     return spill;
@@ -282,6 +283,7 @@
           '<div class="gr-slutt"><p>Hamsteren din er heklet for hånd i Norge. Ingen andre har en helt lik.</p>' +
           '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
           '<p class="fineprint" data-lagring-om>Hilsenen kan åpnes i <span data-lagring="hilsen"></span> etter at hamsteren ble sendt. Hamsteren beholder du.</p>' +
+          (opts.prove ? '' : '<p class="fineprint"><a href="personvern.html">Slik tar vi vare på opplysninger om deg</a></p>') +
           (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. En av oss ser på saken.</p>' :
           '<details class="gr-report">' +
             '<summary>Ble du støtt eller krenket? Ta kontakt med oss</summary>' +

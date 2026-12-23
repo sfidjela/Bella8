@@ -30,46 +30,47 @@ if (/[?&]frekk\b/.test(location.search)) {
 <p data-uten-firma>Firmaopplysningene kommer her før vi åpner for ekte bestillinger.</p>
 <p class="jus-firma" data-med-firma hidden><span><span data-firma="navn"></span><i>, org.nr. <span data-firma="orgnr"></span></i></span><span><span data-firma="adresse"></span></span><span>E-post: <span data-firma="epost"></span></span><span>Telefon: <span data-firma="telefon"></span></span></p>
 <h2>Hva vi lagrer</h2>
-<p>Mens du fyller ut bestillingen, ligger alt bare i din egen nettleser. Når du sender den, lagrer vi dette. Det gjelder også prøvebestillinger.</p>
+<p>Mens du fyller ut bestillingen, lagrer vi ingenting. Det du skriver, ligger i din egen nettleser. Bare adressen går ut underveis, til Kartverket, så du får forslag å velge mellom. Når du sender bestillingen, lagrer vi dette. Det gjelder også prøvebestillinger.</p>
 <ul>
 <li>E-postadressen din, til kvittering og beskjed om sendingen. Vi bruker den også hvis mottakeren blir støtt eller krenket, og vi må ta det opp med deg.</li>
 <li>Navnet og adressen til mottakeren, eller mobilnummeret hvis vi skal spørre om adressen.</li>
 <li>Ordene på magen og hilsenen din, som tekst, lyd eller video.</li>
-<li>Navnet ditt, bare hvis du vil at mottakeren skal få vite hvem du er.</li>
+<li>Navnet ditt, hvis du vil at mottakeren skal få vite hvem du er. Ellers har vi bare e-postadressen din.</li>
 <li>Det mottakeren skriver til oss, hvis de tar kontakt om hilsenen.</li>
 </ul>
-<p>Grunnlaget er avtalen med deg som kjøper. Opplysninger om mottakeren bruker vi bare til å levere gaven, og til å svare hvis de tar kontakt. Når noen er støtt eller krenket, bygger vi på at vi har en berettiget interesse i å stoppe misbruk.</p>
+<p>For deg som kjøper, er grunnlaget avtalen med deg. Opplysninger om mottakeren bruker vi til å levere gaven, rette opp feil og svare hvis de tar kontakt. Der er grunnlaget at vi har en berettiget interesse i å få gaven frem og stoppe misbruk.</p>
 <h2>Hvor det ligger</h2>
 <p>Bestillinger og hilsener lagres hos Supabase, på servere i Stockholm. Nettsiden ligger hos Netlify, som sender bestillingen videre dit.</p>
+<p data-mangler="Avtalene med Supabase og Netlify for det som behandles utenfor EØS.">Begge er amerikanske selskaper, så noe kan bli behandlet utenfor EØS. Avtalene som gjelder da, står her før vi åpner.</p>
 <h2>Hvem som ser hva</h2>
 <dl class="jus-hvem">
 <div><dt>Den som hekler</dt><dd>Ser hvilken hamster som skal lages, og ordene som skal broderes. Ikke navn, adresse eller e-post.</dd></div>
 <div><dt>Vi som pakker og sender</dt><dd>Ser bestillingen, navnet og adressen. Vi ser at det ligger en hilsen der, men ikke hva den sier.</dd></div>
-<div><dt>Den som får hamsteren</dt><dd>Ser ordene og hilsenen. Ser ikke hvem du er hvis du har valgt å være hemmelig, og heller ikke prisen eller e-postadressen din. Men vi vet det, og mottakeren kan ta kontakt med oss hvis de blir støtt eller krenket. Vi gir ikke navnet ditt videre til dem.</dd></div>
+<div><dt>Den som får hamsteren</dt><dd>Ser ordene og hilsenen. Ser ikke prisen eller e-postadressen din, og heller ikke hvem du er hvis du har valgt å være hemmelig. Men vi har e-postadressen din. Blir de støtt eller krenket, kan de ta kontakt med oss, og vi kan ta det opp med deg. Vi sier ikke til dem hvem du er, med mindre loven krever det.</dd></div>
 <div><dt>Du som bestiller</dt><dd>Ser hvor langt hamsteren er kommet, på en egen side med en hemmelig lenke. Den som har lenken, kan endre bestillingen, så ta vare på den.</dd></div>
 </dl>
 <h2>Hilsenen er privat</h2>
 <p>Den åpnes bare med koden rundt halsen på hamsteren, og ligger ikke åpent på nettet. Alle som har koden, kan se hilsenen, så mottakeren bestemmer hvem som får skanne den. Den som pakker, har koden mellom hendene, men vi åpner ikke hilsener.</p>
 <p>Unntaket er når mottakeren sier fra om at noe er galt. Da kan en av eierne åpne den, og det skrives ned hvem som gjorde det og når.</p>
-<p>Første gang hilsenen åpnes etter at pakken er sendt, lagrer vi tidspunktet. Da vet vi at den kom frem. Vi lagrer ikke hvem som åpnet den.</p>
+<p>Første gang hilsenen åpnes etter at pakken er sendt, lagrer vi tidspunktet. Da vet vi at den kom frem. Vi lagrer ikke hvem som åpnet den, og tidspunktet slettes sammen med hilsenen.</p>
 <h2>Hvor lenge vi lagrer</h2>
 <p data-lagring-mangler hidden>Hvor lenge vi tar vare på adresser og hilsener, står her før vi åpner.</p>
 <dl class="jus-hvem">
 <div data-lagring-om><dt>Hilsenen og ordene på magen</dt><dd>Slettes <span data-lagring="hilsen">ett år</span> etter at hamsteren er sendt. Da virker ikke koden rundt halsen lenger.</dd></div>
-<div data-lagring-om><dt>Navn, adresse, mobilnummer, e-post og meldinger</dt><dd>Slettes <span data-lagring="adresse">ett år</span> etter at hamsteren er sendt. Vi beholder dem i tilfelle noe er galt med hamsteren, eller noen blir støtt eller krenket av en hilsen.</dd></div>
-<div><dt>Ordrenummer, dato og beløp</dt><dd>Blir stående i regnskapet. Bokføringsloven krever at vi tar vare på det i fem år etter at regnskapsåret er slutt.</dd></div>
+<div data-lagring-om><dt>Navn, adresse, mobilnummer, e-post og meldinger</dt><dd>Slettes <span data-lagring="adresse">ett år</span> etter at hamsteren er sendt. Vi beholder dem i tilfelle noe er galt med hamsteren, eller noen blir støtt eller krenket av en hilsen. SMS-er og e-poster vi har sendt eller fått, sletter vi for hånd.</dd></div>
+<div><dt>Ordrenummer, dato og beløp</dt><dd>Blir stående i regnskapet, uten navnet ditt. Bokføringsloven krever at vi tar vare på det i fem år etter at regnskapsåret er slutt.</dd></div>
 </dl>
-<p>Avbestiller du, regnes tiden fra den dagen. Vil du ha noe slettet før, skriver du til <span data-firma="epost">oss. Adressen kommer øverst på siden før vi åpner</span>.</p>
+<p>Avbestiller du, regnes tiden fra den dagen. <span data-lagring-om>Blir hamsteren aldri sendt, slettes alt <span data-lagring="usendt">ett år</span> etter at du bestilte. Har mottakeren klaget på hilsenen, venter vi til vi har sett på klagen.</span> Vil du ha noe slettet før, skriver du til <span data-firma="epost">oss. Adressen kommer øverst på siden før vi åpner</span>.</p>
 <h2>Andre som får vite noe</h2>
 <ul>
 <li>Posten får navnet og adressen som står på pakken.</li>
 <li>Når du skriver en adresse, sendes det du skriver til Kartverket, så du kan velge fra en liste.</li>
-<li>For å stoppe misbruk lagrer vi et avtrykk av IP-adressen din i to dager. Selve adressen lagrer vi ikke.</li>
+<li>For å stoppe misbruk lagrer vi et avtrykk av IP-adressen din i opptil tre dager. Selve adressen lagrer vi ikke.</li>
 </ul>
 <p data-mangler="Hvem som leverer betaling, e-post og SMS.">Hvem som leverer betaling, e-post og SMS, står her før vi åpner.</p>
 <p>Vi har ingen reklame på nettsiden, og ingen som måler hva du gjør her.</p>
 <h2>Dine rettigheter</h2>
-<p>Du kan be om å få se, rette eller slette det vi har lagret om deg. Det gjelder også deg som har fått en hamster. Er du ikke fornøyd med svaret, kan du klage til <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.</p>
+<p>Du kan be om å få se, rette, slette eller få med deg det vi har lagret om deg, og be oss begrense bruken. Bruker vi opplysninger fordi vi har en berettiget interesse i det, kan du protestere. Alt dette gjelder også deg som har fått en hamster. Er du ikke fornøyd med svaret, kan du klage til <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.</p>
 </main>
 <script src="js/innhold.js?side=varm"></script>
 <script src="js/config.js"></script>

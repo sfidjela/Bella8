@@ -333,6 +333,7 @@ async function run(label, contextOpts) {
   check(await page.locator('.pay-terms a[href*="vilkar.html"]').isVisible() && await page.locator('.pay-terms a[href*="personvern.html"]').isVisible(), 'vilkår og personvern er lenket ved betalingen');
   const sum = await tekst('#summary');
   check(/Skjevehamsteren/.test(sum) && /Din lille idiot/.test(sum) && /Tante Bjørg/.test(sum) && /449 kr/.test(sum), 'oppsummeringen viser valgene');
+  check(/14 dagers angrerett/.test(sum), 'et av forslagene våre tar ikke angreretten');
   check(/Ordene på magen\s*er med/.test(sum) && /Hilsenen\s*er med/.test(sum) && /Frakt i Norge\s*er med/.test(sum) && /I alt\s*449 kr/.test(sum), 'ordene, hilsenen og frakten er med: 449 kr');
   check(/prøve/i.test(await tekst('#payNote')), 'steg 3 sier at det er en prøve');
   await shot('steg3');
@@ -433,6 +434,7 @@ async function run(label, contextOpts) {
   const g = await ctx.newPage();
   await g.goto(href);
   await g.locator('#grOpen').click();
+  check(await g.locator('a[href="../personvern.html?frekk"]').isVisible(), 'mottakeren finner personvernet');
   check(await g.locator('.gr-hamster img').evaluate(i => i.complete && i.naturalWidth > 0), 'hilsen.html viser hamsterbildet');
   check((await g.locator('.gr-hamster [data-stitch]').textContent()) === 'Din lille idiot', 'hilsen.html viser broderingen');
   const html = await g.content();
@@ -476,6 +478,9 @@ async function run(label, contextOpts) {
   check((await page.locator('#toName').inputValue()) === '', 'forrige mottaker er ikke lagret videre');
   check(/Naken mage/.test(await page.locator('#summary').innerText()) && /I alt\s*449 kr/.test(await tekst('#summary')), 'uten brodering koster den det samme: 449 kr');
   check(/14 dagers angrerett/.test(await page.locator('#summary').innerText()), 'uten brodering opplyses det om angrerett');
+  await page.locator('#flowBack').click(); await page.locator('#emb').fill('Fant på selv'); await page.locator('#flowNext').click();
+  check(/Med dine egne ord på magen har du ikke angrerett/.test(await page.locator('#summary').innerText()), 'med egne ord opplyses det om at angreretten faller bort');
+  await page.locator('#flowBack').click(); await page.locator('#emb').fill(''); await page.locator('#flowNext').click();
   await page.locator('#toName').fill('Per ' + 'Maximilianus'.repeat(6));   // langt navn uten mellomrom
   await page.locator('#toZip').pressSequentially('5003');
   await page.waitForFunction(() => document.getElementById('toCity').value === 'Bergen', null, { timeout: 5000 }).catch(() => {});
@@ -590,6 +595,7 @@ async function run(label, contextOpts) {
 
   await s.locator('[data-apne="ord"]').click();
   check(await fokus(s) === 'bOrd', '«Endre ordene» åpner feltet, klart til å skrive');
+  check(/Angrerett\s*14 dager fra pakken er kommet frem\. Vi betaler returen/.test(sak) && /mister du angreretten/.test(await tekst('#bAngre', s)), 'saken sier at kunden har angrerett, og hva som tar den bort');
   await s.locator('#bOrd').fill('');
   await s.locator('#fOrd [type=submit]').click();
   check(await til(async () => s.locator('#bOrdErr').isVisible()), 'tomme ord stoppes, med feilen ved feltet');
@@ -601,6 +607,7 @@ async function run(label, contextOpts) {
   await shot('sak-ord', s, true);
   await s.locator('#fOrd [type=submit]').click();
   check(await til(async () => /Lagret/.test(await tekst('#sakSi', s))) && (await ordre(nr)).embroidery === 'Ok, du er grei', 'nye ord blir lagret');
+  check(/Det fant du på selv, så angreretten gjelder ikke lenger/.test(await tekst('#sakSi', s)) && /Angrerett\s*Nei\. Ordene fant du på selv/.test(await tekst('#sak', s)), 'og saken sier at angreretten er borte');
 
   await s.locator('[data-apne="adresse"]').click();
   await s.locator('#bAdr').fill(''); await s.locator('#fAdr [type=submit]').click();

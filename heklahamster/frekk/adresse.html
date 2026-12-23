@@ -92,7 +92,7 @@
     root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Takk. Da finner den fram.</h1>' +
       '<p class="gr-lead">' + (test ? 'Dette var en prøve, så det kommer ingen pakke. Øv gjerne på å se overrasket ut.' : 'Prøv å se overrasket ut når den kommer.') + '</p>' +
       (canFix ? '<p><button class="link" type="button" id="askFix">Rett adressen</button></p>' : '') +
-      '<div class="ask-spor"><p>Alt vi har på avsenderen:</p><div aria-hidden="true">' + HH.yarnPrint('avtrykk0', 'var(--penn)') + '</div></div>';
+      '<div class="ask-spor"><p>Alt vi sier om avsenderen:</p><div aria-hidden="true">' + HH.yarnPrint('avtrykk0', 'var(--penn)') + '</div></div>';
     if (canFix) $('askFix').addEventListener('click', function () { form(true); });
     root.querySelector('h1').focus();
   }
@@ -102,7 +102,7 @@
     root.querySelector('h1').focus();
   }
   function unknown() {
-    root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Denne lenken virker ikke.</h1><p class="gr-lead">Den er feil, eller pakken er avlyst. Åpne lenken i SMS-en en gang til, og få med hele.</p>';
+    root.innerHTML = HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Denne lenken virker ikke.</h1><p class="gr-lead">Den er feil eller for gammel, eller pakken er avlyst. Åpne lenken i SMS-en en gang til, og få med hele.</p>';
     root.querySelector('h1').focus();
   }
 
