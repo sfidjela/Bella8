@@ -12,18 +12,13 @@
   var sett = null;           // hamsteren som alt er sjekket mens man skriver ut adresselappen: { id, rev, svar, kode, tid }
 
   // ---------- Kameraet ----------
-  function lastJsQR() {
-    return new Promise(function (ok, nei) {
-      var s = document.createElement('script'); s.src = '../js/vendor/jsqr.js'; s.onload = ok; s.onerror = function () { s.remove(); nei({ egen: 'Fikk ikke hentet QR-leseren. Sjekk nettet, eller skriv nummeret i stedet.' }); }; document.head.appendChild(s);
-    });
-  }
   /* Gir en funksjon som leser ett bilde fra videoen og svarer med teksten i QR-koden, eller ''. */
   function hentLeser() {
     if (leser) return Promise.resolve(leser);
     var innebygd = 'BarcodeDetector' in window ? BarcodeDetector.getSupportedFormats().then(function (f) { return f.indexOf('qr_code') >= 0; }, function () { return false; }) : Promise.resolve(false);
     return innebygd.then(function (kan) {
       if (kan) { var d = new BarcodeDetector({ formats: ['qr_code'] }); return (leser = function (v) { return d.detect(v).then(function (r) { return r.length ? r[0].rawValue : ''; }, function () { return ''; }); }); }
-      return (window.jsQR ? Promise.resolve() : lastJsQR()).then(function () {
+      return V.qrLeser().catch(function (e) { throw { egen: e.message }; }).then(function () {
         var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
         return (leser = function (v) {
           var side = Math.min(v.videoWidth, v.videoHeight), maal = Math.min(side, 600);       // midten av bildet holder, og går fort nok på gamle telefoner

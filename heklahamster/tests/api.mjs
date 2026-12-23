@@ -163,6 +163,10 @@ lik('merkelappen viser hva som skal lages', [m1.tilstand, m1.nr, m1.hamster.id, 
 er('men aldri hvem den er til, hvem den er fra eller hva hilsenen sier', !/Nordmann|\bOla\b|Storgata|0155|Oslo|\bKari\b|Kjersti|eksempel|Jeg tenker på deg/i.test(JSON.stringify(m1)) && !JSON.stringify(m1).includes(r1.j.hilsenNokkel), JSON.stringify(m1).slice(0, 500));
 er('tre hamstere og tre tekster å velge mellom, og de riktige er med', m1.valg.hamstere.length === 3 && new Set(m1.valg.hamstere.map((h) => h.id)).size === 3 && m1.valg.hamstere.every((h) => h.bilde && h.navn) && m1.valg.hamstere.some((h) => h.id === 'skjev') && m1.valg.ord.length === 3 && m1.valg.ord.includes('Glad i deg'), JSON.stringify(m1.valg));
 lik('i samme rekkefølge hver gang', (await skann()).j.lapp.valg, m1.valg);
+{ const v = (await db`select hh.tag_choices(o, 'x' || i) v from hh.orders o, generate_series(1, 300) i where o.id = ${a.id}`).map((x) => x.v), plasser = (finn) => [0, 1, 2].map((p) => v.filter((x) => finn(x) === p).length), p = [plasser((x) => x.hamstere.findIndex((h) => h.id === 'skjev')), plasser((x) => x.ord.indexOf('Glad i deg'))];
+  er('det riktige svaret står like ofte på hver plass', p.flat().every((n) => n > 65 && n < 135), JSON.stringify(p));
+  const byttet = (t) => t.length === 'Glad i deg'.length ? [...t].filter((c, i) => c !== 'Glad i deg'[i]).length : 99; er('ett av svarene er de samme ordene med én bokstav byttet ut', v.every((x) => x.ord.length === 3 && x.ord.filter((t) => byttet(t) === 1).length === 1), JSON.stringify(v.find((x) => x.ord.filter((t) => byttet(t) === 1).length !== 1)?.ord)); }
+lik('alle bokstaver og tall blir til noe annet, og bare tegn gir ingenting', (await db`select (select count(*)::int from regexp_split_to_table('aeiouyæøåbdfgkmnprtvlAEIOUYÆØÅBDFGKMNPRTVL0123456789', '') c where hh.almost(c, 'x') is distinct from c and char_length(hh.almost(c, 'x')) = 1) n, hh.almost('?! :)', 'x') t, hh.almost('', 'x') u`)[0], { n: 52, t: null, u: null });
 lik('halve koden virker ikke', [(await skann(merkelapp.slice(0, 32))).s, (await svar({ svar: {} }, merkelapp.slice(0, 32))).s, (await svar({ svar: {} }, 'f'.repeat(38))).s, (await svar({ svar: {} }, r1.j.bestillingNokkel)).s], [404, 404, 404, 404]);
 for (const [navn, s, galt] of [['feil ord', { hamster: 'skjev', ord: 'Savner deg' }, ['ord']], ['feil hamster', { hamster: 'polse', ord: 'Glad i deg' }, ['hamster']], ['«ingen av disse» og «noe annet»', {}, ['hamster', 'ord']], ['nesten riktige ord', { hamster: 'skjev', ord: 'glad i deg' }, ['ord']]]) {
   const r = (await svar({ svar: s })).j; lik('stopper ved ' + navn, [r.stemmer, r.galt, r.lapp.tilstand, (await naa()).steg], [false, galt, 'lages', 'hekle']); }
@@ -187,6 +191,8 @@ await skriv('adresse', a.id);
 for (const nr of ['', andre.nr, '1']) { const f = (await pakk(a.id, { adresselapp: nr })).j.feil; lik('feil nummer på adresselappen: «' + nr + '»', [f?.kode, f?.felt, f?.melding.includes(a.nr)], ['feil_adresselapp', 'adresselapp', false]); }
 lik('feil postnummer på lappen fra Posten', (await pakk(a.id, { postnr: '0001' })).j.feil?.kode, 'feil_adresselapp');
 { const r = (await eier.v('lapp_svar', { id: a.id, pakke: true, svar: { hamster: 'glis', ord: 'Glad i deg' } })).j; lik('den som pakker, sier at hamsteren er en annen', [r.stemmer, r.galt, (await naa()).steg, (await naa()).lappFeil !== null, /da den skulle pakkes: det var en annen hamster/.test(JSON.stringify((await naa()).logg))], [false, ['hamster'], 'pakke', true, true]); }
+lik('da sier ikke merkelappen at alt stemte, men spør på nytt', [(await skann()).j.lapp.tilstand, (await skann()).j.lapp.valg.ord.length], ['lages', 3]);
+lik('og hilsenen kan ikke meldes før pakken er lukket', (await gjest.api('hilsen/meld', { nokkel: merkelapp, grunn: 'Nei' })).s, 404);
 er('den som pakker, får andre svar å velge mellom enn den som heklet', JSON.stringify((await eier.v('lapp', { id: a.id, pakke: true })).j.lapp.valg) !== JSON.stringify(m1.valg));
 lik('merkelappen åpner ikke hilsenen før pakken er lukket', 'tekst' in (await skann()).j, false);
 lik('pakket, med nummeret skrevet uten bokstavene', (({ steg, lappFeil }) => [steg, lappFeil])((await pakk(a.id, { adresselapp: a.nr.replace(/\D/g, '') })).j.ordrer?.[0] || {}), ['sende', null]);
@@ -236,6 +242,7 @@ await hekler.api('invitasjon/bruk', { kode: lenke.kode, epost: 'hanne@eksempel.n
 lik('hekleren er inne', (await hekler.api('meg')).j, { ...(await hekler.api('meg')).j, navn: 'Hanne Hekler', rolle: 'hekler' });
 const hi = await hekler.v('idag'); er('hekleren ser ikke personopplysninger', hi.s === 200 && !/Nordmann|Hansen|eksempel\.no|Storgata|Bryggen|"sum"/.test(JSON.stringify(hi.j)), JSON.stringify(hi.j).slice(0, 300));
 for (const h of ['ordrer', 'lapper', 'innstillinger', 'folk', 'meldinger', 'tall', 'eksport', 'ordre_endre', 'avbestill', 'hilsen_vis', 'inviter', 'rydd_prove']) lik('hekleren får ikke: ' + h, (await hekler.v(h, { id: a.id, ids: [a.id] })).s, 403);
+{ const r = await hekler.v('ordre', { id: a.id }), t = JSON.stringify(r.j.logg); er('hekleren ser i loggen at den er sendt, men ikke sporingsnummeret', r.s === 200 && /"Sendt"/.test(t) && !/7035/.test(t), t.slice(0, 400)); }
 lik('hekleren får ikke sende', (await hekler.v('steg', { ids: [a.id], steg: 'sende' })).s, 403);
 { const o = (await k.api('bestilling', ordre({ hamster: 'glis', brodering: 'Takk for deg' }))).j, id = (await db`select id from hh.orders where no = ${o.nr}`)[0].id, ser = async () => (await hekler.v('idag')).j.ordrer.some((x) => x.id === id);
   lik('hekleren ser den ikke før arket er skrevet ut', await ser(), false); await TRINN.sjekk(id); lik('men da ser de den', await ser(), true);
@@ -340,9 +347,11 @@ await eier.v('steg', { ids: [retur.id], steg: 'sende', angre: true }); const til
 lik('i retur: på hylla, uten ord', [hjemme?.ord, hjemme?.hamster, hjemme?.ordre], ['', 'skjev', null]);
 lik('og hilsenen kan ikke åpnes lenger', (await gjest.api('hilsen', { nokkel: retur.hilsenNokkel })).s, 404);
 const nesteKunde = await nyordre({ brodering: '' }); lik('hamsteren kan brukes til neste kunde', (await eier.v('laget_lagre', { id: hjemme.id, ordre: nesteKunde.id })).s, 200);
-await gjor(p3, 'sjekk', 'hekle'); const foer = (await hylla()).length; await eier.v('ordre_endre', { id: p3.id, hamster: 'polse' });
+await gjor(p3, 'sjekk', 'hekle'); const foer = (await hylla()).length, byttetTil = (await eier.v('ordre_endre', { id: p3.id, hamster: 'polse' })).j;
+lik('svaret sier hvilket nummer den gamle fikk på hylla', byttetTil.paaHylla, Math.max(...(await hylla()).map((m) => m.nr)));
 lik('byttet hamster: den gamle på hylla, og en ny må hekles', [(await hylla()).length - foer, (await se(p3)).erHeklet, (await se(p3)).steg], [1, false, 'sjekk']);
 await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); lik('byttet tilbake: den som var heklet, er der ennå, men lappen må skannes igjen', [(await se(p3)).erHeklet, (await se(p3)).steg], [true, 'hekle']);
+await gjor(p3, 'sjekk', 'hekle'); { const kode = (await papir(p3.id))[0].lappLenke.split('#')[1]; lik('angres skanningen, er den fortsatt heklet', [(await svar({ angre: true }, kode)).j.lapp.tilstand, (await se(p3)).erHeklet, (await se(p3)).steg], ['lages', true, 'hekle']); }
 
 // ---------- Lappen fra Posten: flere pakker til det samme postnummeret ----------
 { const til = (navn) => nyordre({ mottaker: { navn, modus: 'har', adresse: 'Fabrikken 1', postnr: '9170', sted: 'Longyearbyen' } }), o = await til('Berit Berg'); await gjor(o, 'sjekk', 'hekle');
@@ -364,7 +373,9 @@ await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); lik('byttet tilbak
   er('siden viser arbeidet, og røper ingenting', (await skann(kode)).j.lapp.tilstand === 'lages' && !/Anne|Lie|Bare til deg/.test(JSON.stringify((await skann(kode)).j)));
   lik('feil postnummer, tomt felt og navnet på magen åpner ingenting', [(await jeg('5004')).j, (await jeg(' ')).j, (await jeg('Anne-Grethe')).j], [{ gave: false }, { gave: false }, { gave: false }]);
   { const r = (await jeg(' 5003 ')).j; lik('postnummeret på esken åpner hilsenen', [r.gave, r.side, r.nokkel === o.hilsenNokkel], [true, 'varm', true]); } er('loggen sier at den ikke var merket som pakket', /ikke merket som pakket/.test(JSON.stringify((await se(o)).logg)));
-  await jeg('0001'); lik('og så er det slutt på forsøkene', (await jeg('5003')).j, { gave: false, forMange: true });
+  lik('riktig svar bruker ikke opp forsøkene', [(await jeg('5003')).j.gave, (await jeg('5003')).j.gave, (await jeg('5003')).j.gave], [true, true, true]);
+  for (const nr of ['0001', '0002', '0003', '0004', '0005']) await jeg(nr); lik('men etter fem gale er det slutt', (await jeg('5003')).j, { gave: false, forMange: true });
+  lik('at den ble åpnet, slettes sammen med hilsenen', (await db`select kind, count(*)::int n from hh.events where order_id = ${o.id} and text like 'Mottakeren har hamsteren%' group by 1`)[0], { kind: 'apnet', n: 4 });
   await gjor(o, 'hekle', 'pakke'); lik('mottakeren kan melde fra med koden på lappen', [(await gjest.api('hilsen/meld', { nokkel: kode, grunn: 'Ekkel' })).s, (await se(o)).meldt], [200, true]); }
 
 // ---------- Tapt svar, og meldinger ----------

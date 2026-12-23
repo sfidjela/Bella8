@@ -65,7 +65,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 - Hilsenen er privat. I Verkstedet ser dere bare at den finnes. En eier kan åpne den hvis mottakeren har tatt kontakt, og det blir loggført.
 - Kjøperen må skrive for- og etternavn i steg 3. Det navnet ser bare eiere og medarbeidere i Verkstedet. I steg 2 får de vite at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
 - Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet kjøperen bestilte med. Den viser bare det kjøperen selv har valgt å fortelle mottakeren.
-- Den som hekler, ser ikke navn, adresse eller pris.
+- Den som hekler, ser ikke navn, adresse eller pris. Notater og grunnen til at noe står på vent, ser de, så ikke skriv navn eller adresse der.
 - Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, notater og meldinger. Hilsenen og ordene på magen har sin egen frist. Begge er ett år, regnet fra sending eller avbestilling, og nettsidene viser det som er valgt. Ordrenummer, dato, pris og steg blir stående.
 - Kartverket får det kunden skriver i adressefeltet, for å foreslå adresser. Ellers går ingenting til andre.
 

@@ -81,23 +81,31 @@ create or replace function hh.tag_state(o hh.orders, p_code text) returns text l
     when right(p_code, 6) <> hh.sheet_for(o) then 'gammel'
     when o.packed_at is not null or o.shipped_at is not null then 'pakket'
     when o.hold is not null then 'vent'
-    when hh.tag_ok(o) then 'ferdig'
+    when hh.tag_ok(o) and o.tag_wrong_at is null then 'ferdig'      -- stemte den ikke sist, må den sjekkes på nytt
     else 'lages' end
 $$;
 -- Tre hamstere og tre tekster å velge mellom, i fast rekkefølge. De som ikke er riktige, er helst av samme slag som de andre som lages nå, for det er de som kan være byttet om.
 -- Ordene er bare forslag fra butikken, og aldri noe andre kunder har skrevet.
+-- Ett av de gale svarene er de riktige ordene med én bokstav byttet ut. Da må den som svarer, lese hver bokstav, og «Takk, Anna» blir ikke tatt for «Takk, Anne».
+-- Det lages av ordene selv, så ingen får se hva andre kunder har skrevet. Tomt når det ikke er noe å bytte.
+create or replace function hh.almost(p_ord text, p_seed text) returns text language sql immutable as $$
+  select overlay(p_ord placing translate(substr(p_ord, i, 1), 'aeiouyæøåbdfgkmnprtvlAEIOUYÆØÅBDFGKMNPRTVL0123456789', 'eaeaoieoaptvkgnmbldfrEAEAOIEOAPTVKGNMBLDFR1032547698') from i for 1)
+  from generate_series(1, char_length(p_ord)) i where substr(p_ord, i, 1) ~ '[aeiouyæøåbdfgkmnprtvlAEIOUYÆØÅBDFGKMNPRTVL0-9]' order by md5(p_seed || i) limit 1
+$$;
 create or replace function hh.tag_choices(o hh.orders, p_seed text) returns jsonb language sql stable as $$
   select jsonb_build_object(
-    'hamstere', (select jsonb_agg(jsonb_build_object('id', x.id, 'navn', x.name, 'bilde', x.bilde) order by md5(p_seed || x.id)) from (
+    'hamstere', (select jsonb_agg(jsonb_build_object('id', x.id, 'navn', x.name, 'bilde', x.bilde) order by md5('plass' || p_seed || x.id)) from (
       select h.id, h.name, hh.image_url(h) bilde from hh.hamsters h where h.id = o.hamster_id
       union all
       (select h.id, h.name, hh.image_url(h) from hh.hamsters h where h.id <> o.hamster_id and hh.image_url(h) is not null
         order by exists (select 1 from hh.orders y where y.hamster_id = h.id and y.shipped_at is null and y.cancelled_at is null) desc, h.active desc, md5(p_seed || h.id) limit 2)) x),
-    'ord', coalesce((select jsonb_agg(x.t order by md5(p_seed || x.t)) from (
+    'ord', coalesce((select jsonb_agg(x.t order by md5('plass' || p_seed || x.t)) from (
       select o.embroidery t where o.embroidery <> ''
       union
+      select hh.almost(o.embroidery, p_seed) where hh.almost(o.embroidery, p_seed) <> ''
+      union
       (select f from jsonb_array_elements_text(coalesce(hh.setting('forslag_' || o.brand), '[]')) f where lower(hh.line(f)) <> lower(o.embroidery)
-        order by md5(p_seed || f) limit case when o.embroidery = '' then 3 else 2 end)) x), '[]'))
+        order by md5(p_seed || f) limit case when o.embroidery = '' then 3 when hh.almost(o.embroidery, p_seed) is null then 2 else 1 end)) x), '[]'))
 $$;
 -- Det den som hekler, får se: hamsteren, ordene, dagen og oppskriften. Aldri hvem den er til, hvem den er fra, eller hva hilsenen sier.
 create or replace function hh.tag_json(o hh.orders, p_state text, p_seed text) returns jsonb language sql stable as $$
@@ -124,8 +132,8 @@ begin
   if o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er alt pakket.'); end if;
   if coalesce((p ->> 'angre')::boolean, false) then
     if hh.tag_ok(o) then
-      -- En hamster fra hylla er fortsatt heklet. Er den laget til denne bestillingen, er den det ikke likevel.
-      update hh.orders x set tag_ok_code = null, tag_ok_at = null, made_at = case when m.id is not null then x.made_at end, stitched_at = case when m.words <> '' then x.stitched_at end
+      -- En hamster fra hylla er fortsatt heklet, og det er også en som var heklet før den ble skannet denne gangen. Ellers er den det ikke likevel.
+      update hh.orders x set tag_ok_code = null, tag_ok_at = null, made_at = case when m.id is not null or x.made_at < x.tag_ok_at then x.made_at end, stitched_at = case when m.words <> '' then x.stitched_at end
         from (select 1) en left join hh.made m on m.order_id = o.id where x.id = o.id;
       perform hh.log(o.id, p_staff, 'lapp', 'Angret: hamsteren er ikke ferdig likevel');
     end if;
@@ -161,7 +169,8 @@ begin
     if o.cancelled_at is not null or o.payment = 'venter' or g.hidden_at is not null then return '{"gave": false}'; end if;
     if not hh.hit('gave:' || o.id, 5, 86400) then return '{"gave": false, "forMange": true}'; end if;
     if coalesce(o.zip, '') !~ '^\d{4}$' or btrim(coalesce(p ->> 'gave', '')) <> o.zip then return '{"gave": false}'; end if;
-    perform hh.log(o.id, null, 'lapp', 'Mottakeren har hamsteren og åpnet hilsenen' || case when o.packed_at is null and o.shipped_at is null then '. Den var ikke merket som pakket' else '' end);
+    delete from hh.hits where key = 'gave:' || o.id;      -- bare feil teller
+    perform hh.log(o.id, null, 'apnet', 'Mottakeren har hamsteren og åpnet hilsenen' || case when o.packed_at is null and o.shipped_at is null then '. Den var ikke merket som pakket' else '' end);
     return jsonb_build_object('gave', true, 'side', o.brand, 'nokkel', g.token);
   end if;
   st := hh.tag_state(o, p_code);
@@ -195,12 +204,14 @@ begin
     'type', g.kind, 'tekst', g.body, 'mediePath', g.media_path, 'medieType', g.media_type,
     'visAvsender', g.reveal_sender, 'avsender', case when g.reveal_sender then g.sender_name else '' end, 'meldt', g.reported_at is not null);
 end $$;
--- Som i 07, også med koden fra merkelappen.
+-- Som i 07, også med koden fra merkelappen når pakken er lukket. Før det har ingen fått hilsenen.
 create or replace function hh.report_greeting(p_token text, p_grunn text) returns boolean language plpgsql as $$
 declare v uuid;
 begin
   update hh.greetings set reported_at = coalesce(reported_at, now()), report_reason = left(hh.lines(p_grunn), 500)
-    where (token = p_token or p_token ~ '^[0-9a-f]{38}$' and tag_token = left(p_token, 32)) and hidden_at is null returning order_id into v;
+    where (token = p_token or p_token ~ '^[0-9a-f]{38}$' and tag_token = left(p_token, 32)
+        and exists (select 1 from hh.orders o where o.id = order_id and (o.packed_at is not null or o.shipped_at is not null) and (o.words_deleted_at is not null or hh.sheet_for(o) = right(p_token, 6))))
+      and hidden_at is null returning order_id into v;
   if v is null then return false; end if;
   perform hh.log(v, null, 'meldt', 'Mottakeren har meldt fra om hilsenen');
   return true;
@@ -308,7 +319,7 @@ create or replace function hh.order_brief(o hh.orders, p_skjul boolean default f
       'skrevetUt', o.printed_at,
       'adresselappGammel', hh.label_old(o),
       'notat', (select jsonb_build_object('tekst', e.text, 'hvem', (select name from hh.staff where user_id = e.staff_id), 'tid', e.at) from hh.events e where e.order_id = o.id and e.kind = 'notat' order by e.id desc limit 1),
-      'paaHylla', case when o.cancelled_at is not null then (select m.no from hh.made m where m.from_order = o.id and m.order_id is null order by m.no desc limit 1) end,
+      'paaHylla', case when o.cancelled_at is not null or o.made_at is null then (select m.no from hh.made m where m.from_order = o.id and m.order_id is null order by m.no desc limit 1) end,
       'tildelt', (select jsonb_build_object('id', s.user_id, 'navn', s.name) from hh.staff s where s.user_id = o.assigned_to),
       'laget', (select jsonb_build_object('id', m.id, 'nr', m.no, 'navn', m.name, 'ord', m.words, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end) from hh.made m where m.order_id = o.id),
       'meldt', g.reported_at is not null and g.hidden_at is null)
@@ -326,8 +337,8 @@ begin
   select * into o from hh.orders where id::text = p ->> 'id' or no = upper(p ->> 'id');
   if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den bestillingen.'); end if;
   if skjul then
-    return hh.order_brief(o, true) || jsonb_build_object('logg', coalesce((select jsonb_agg(jsonb_build_object('tid', e.at, 'type', e.kind, 'tekst', e.text,
-      'hvem', (select name from hh.staff where user_id = e.staff_id)) order by e.at desc, e.id desc) from hh.events e where e.order_id = o.id and e.kind in ('steg', 'notat', 'ark', 'lapp')), '[]'));
+    return hh.order_brief(o, true) || jsonb_build_object('logg', coalesce((select jsonb_agg(jsonb_build_object('tid', e.at, 'type', e.kind, 'tekst', regexp_replace(e.text, '^Sendt \(.*', 'Sendt'),      -- sporingsnummeret viser hvor pakken skal
+      'hvem', (select name from hh.staff where user_id = e.staff_id)) order by e.at desc, e.id desc) from hh.events e where e.order_id = o.id and e.kind in ('steg', 'notat', 'ark', 'lapp') and e.text not like 'Sporingsnummeret%'), '[]'));
   end if;
   select * into g from hh.greetings where order_id = o.id;
   return hh.order_brief(o) || jsonb_build_object(

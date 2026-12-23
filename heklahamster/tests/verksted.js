@@ -101,7 +101,7 @@ async function run(label, vis) {
   await lapp(o.nr, 'sjekk').getByText('Skriv ut arket').click();
   check(await til(async () => await page.locator('.ut-ark').count() === 2), 'ett ark til den som hekler, med to sider');
   { const foran = (await page.locator('.ut-ark').nth(0).innerText()).replace(/\u00ad/g, ''), bak = (await page.locator('.ut-ark').nth(1).innerText()).replace(/\u00ad/g, '');
-    check(foran.includes(o.nr) && /Stripehamsteren/.test(foran) && /Du er savnet/.test(foran) && /12 tegn/.test(foran) && /Ferdig senest/.test(foran), 'foran står nummeret, hamsteren, ordene og når den skal være ferdig');
+    check(foran.includes(o.nr) && /Stripehamsteren/.test(foran) && /Du er savnet/.test(foran) && /10 tegn/.test(foran) && /Ferdig senest/.test(foran), 'foran står nummeret, hamsteren, ordene og når den skal være ferdig');
     check(/Hekle hamsteren[\s\S]*Sett på ordene[\s\S]*Knyt på merkelappen[\s\S]*Skann merkelappen[\s\S]*Lever hamsteren/.test(foran) && await page.locator('.ut-ark').nth(0).locator('.ut-hals .ut-qr').count() === 1, 'og stegene og merkelappen med QR-koden');
     check(/Kropp og hode/.test(bak) && /1\. omg/.test(bak) && /Sett den sammen/.test(bak) && await page.locator('.uo-spalter > div').evaluateAll(d => d.every(s => s.scrollHeight <= s.clientHeight + 1)), 'oppskriften står bak, og hele får plass');
     check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr/.test(foran + bak), 'arket sier ikke hvem den er til, hvem den er fra eller hva hilsenen sier'); }
@@ -111,9 +111,9 @@ async function run(label, vis) {
   const koden = await page.locator('.ut-hals .ut-qr').first().evaluate(async svg => {      // leser koden av arket, slik et kamera gjør
     await new Promise(ok => { const s = document.createElement('script'); s.src = '../js/vendor/jsqr.js'; s.onload = ok; document.head.appendChild(s); });
     const i = new Image(), c = document.createElement('canvas'), g = c.getContext('2d'); svg = svg.cloneNode(true); svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', 400); svg.setAttribute('height', 400);
-    i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.outerHTML); await i.decode(); c.width = c.height = 400; g.drawImage(i, 0, 0, 400, 400); const r = window.jsQR(g.getImageData(0, 0, 400, 400).data, 400, 400); return r ? r.data : '';
+    window.qr = svg.outerHTML; i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.outerHTML); await i.decode(); c.width = c.height = 400; g.drawImage(i, 0, 0, 400, 400); const r = window.jsQR(g.getImageData(0, 0, 400, 400).data, 400, 400); return r ? r.data : '';
   });
-  check(/\/hilsen\.html#[0-9a-f]{38}$/.test(koden), 'QR-koden på arket kan leses', koden); const her = u => u.replace(/^https?:\/\/[^/]+/, BASE);
+  const qr = await page.evaluate(() => window.qr); check(/\/hilsen\.html#[0-9a-f]{38}$/.test(koden), 'QR-koden på arket kan leses', koden); const her = u => u.replace(/^https?:\/\/[^/]+/, BASE);
   await page.locator('.ut-neste a').click(); check(await til(() => lapp(o.nr, 'hekle').isVisible()), 'da ligger den under «Lages»');
 
   // ---------- Lages: den som hekler, skanner merkelappen med mobilkameraet, uten å være logget inn ----------
@@ -121,7 +121,7 @@ async function run(label, vis) {
   await apne(heklers, her(koden)); check(await tilTittel(/Er hamsteren ferdig/, 6000, heklers) && /\/verksted\/lapp\.html#[0-9a-f]{38}$/.test(heklers.url()), 'merkelappen åpner arbeidet, uten innlogging og uten koden til nettsiden', heklers.url());
   await smal('merkelappen', heklers); page = [heklers, heklers = page][0]; await shot('5-lapp', true);
   await page.click('#hva'); { const alt = (await page.locator('body').innerText()).replace(/\u00ad/g, '');
-    check(/Stripehamsteren/.test(alt) && /12 tegn/.test(alt) && /Slik gjør du/.test(alt) && /Kropp og hode/.test(alt) && /1\. omg/.test(alt), 'der står det samme som på arket');
+    check(/Stripehamsteren/.test(alt) && /10 tegn/.test(alt) && /Slik gjør du/.test(alt) && /Kropp og hode/.test(alt) && /1\. omg/.test(alt), 'der står det samme som på arket');
     check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr/.test(alt), 'og heller ikke der hvem den er til'); }
   await smal('arket på mobilen'); await shot('6-lapp-arket', true);
   await page.click('#ferdig'); await page.locator('.ml-bilder').waitFor();
@@ -189,7 +189,8 @@ async function run(label, vis) {
 
   // ---------- Lukket pakke: nå åpner merkelappen hilsenen ----------
   { const m = await lagSide(browser); await apne(m, her(koden)); await m.waitForTimeout(700); check(/\/hilsen\.html#/.test(m.url()), 'når pakken er lukket, åpner den samme koden hilsenen', m.url()); await m.getByText('Åpne hilsenen').first().click(); check(await til(async () => /Dette er en privat hilsen/.test(await m.locator('body').innerText())), 'og mottakeren får lese den'); await m.context().close();
-    await apne(heklers, her(koden)); check(await tilTittel(/^Denne er pakket$/, 6000, heklers) && !/privat hilsen/.test(await heklers.locator('body').innerText()), 'men ikke mobilen til den som laget hamsteren'); await heklers.context().close(); }
+    await apne(heklers, her(koden)); check(await tilTittel(/^Denne er pakket$/, 6000, heklers) && !/privat hilsen/.test(await heklers.locator('body').innerText()), 'men ikke mobilen til den som laget hamsteren'); await heklers.context().close();
+    const jobb = await page.context().newPage(); await jobb.goto(her(koden)); check(await tilTittel(/^Denne er pakket$/, 6000, jobb) && /logget inn i Verkstedet på denne mobilen/.test(await jobb.locator('body').innerText()) && !/privat hilsen/.test(await jobb.locator('body').innerText()), 'og ikke en mobil som er logget inn i Verkstedet'); await jobb.close(); }
 
   // ---------- Sende ----------
   await ga('#idag/sende'); await til(() => lapp(o.nr, 'sende').isVisible());
@@ -236,6 +237,15 @@ async function run(label, vis) {
   await page.locator('[data-gjor=avbestill]').click(); await shot('9-avbestill'); await boks().locator('[type=submit]').click();
   check(await til(async () => /Avbestilt/.test(await page.locator('.neste h2').innerText())), 'avbestilt');
   await page.locator('#beskjed button').click(); check(await til(async () => /^Skal gjøres klar$/.test(await page.locator('.neste h2').innerText())), 'avbestillingen kan angres');
+
+  // ---------- Bilder til hylla: koden på merkelappen må ikke være med, for den åpner hilsenen ----------
+  { const foto = (kode) => page.evaluate(async ([k, svg]) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1500; c.height = 2000; g.fillStyle = '#b9835a'; g.fillRect(0, 0, 1500, 2000); g.fillStyle = '#e8d9b8'; g.beginPath(); g.arc(750, 900, 520, 0, 7); g.fill();
+      if (k) { const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await i.decode(); g.fillStyle = '#fff'; g.translate(880, 1300); g.rotate(.18); g.fillRect(-20, -20, 340, 340); g.drawImage(i, 0, 0, 300, 300); } return c.toDataURL('image/jpeg', .8).split(',')[1]; }, [kode, qr]).then(b => ({ name: 'hamster.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b, 'base64') }));
+    await ga('#laget'); await page.locator('.hylle').waitFor(); const foer = await page.locator('.hylle > li').count(); await page.locator('[data-nye]').first().setInputFiles(await foto(true));
+    check(await til(async () => /Dette bildet kan ikke brukes/.test(await boks().locator('h2').innerText())) && /åpner hilsenen/.test(await boks().innerText()), 'er koden på merkelappen med på bildet, sier siden nei'); await shot('16b-koden-paa-bildet');
+    await boks().locator('[data-nye]').setInputFiles(await foto(false)); await boks().locator('[data-type=stripe]').click(); check(await til(async () => /Den fikk nummer \d+/.test(await boks().locator('h2').innerText())), 'et nytt bilde uten koden går bra', await boks().innerText().catch(() => '')); await boks().locator('[data-lukk]').click(); check(await til(async () => await page.locator('.hylle > li').count() === foer + 1), 'og bare det kom på hylla');
+    await page.evaluate(async () => { for (const m of (await V.api('laget')).laget.filter(m => !m.ordre)) await V.api('laget_slett', { id: m.id }); });
+    check(await page.evaluate(() => V.nettfiler().then(f => f.frekk.hamsterTexts.stripe.line !== f.varm.hamsterTexts.stripe.line)), 'Verkstedet kjenner tekstene på begge nettsidene'); }
 
   // ---------- Flere om gangen, og en ferdig fra hylla ----------
   await page.evaluate(async () => { for (const h of ['stripe', 'glis']) await V.api('laget_lagre', { hamster: h, lagetAv: 'Test' }); });
@@ -335,7 +345,7 @@ async function run(label, vis) {
   await rettKjoper('kjoper', 'Kjersti Rettetsen'); check(await til(async () => /Kjersti Rettetsen/.test(await kjop())), 'men det kan rettes');
   await page.locator('#beskjed button').click(); check(await til(async () => /Kjersti Kjøpersen/.test(await kjop()) && /rettet@eksempel\.no/.test(await kjop())), 'og angres'); await smal('kjøperen');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id }); }, nye[1]);
-  await ga('#idag'); check(await til(async () => new RegExp(nye[1] + ' er avbestilt\\. Hamsteren er nr\\. \\d+ på hylla').test((await page.locator('.idag').innerText()).replace(/\s+/g, ' '))), '«I dag» sier hvor hamsteren til en avbestilt ligger'); await shot('19-avbestilt-i-dag');
+  await ga('#idag'); check(await til(async () => new RegExp(nye[1] + ' er avbestilt\\. Hamsteren er nr\\. (\\d+) på hylla nå\\..*Fest en lapp med tallet \\1 på hamsteren').test((await page.locator('.idag').innerText()).replace(/\s+/g, ' '))), '«I dag» sier hvor hamsteren til en avbestilt ligger'); await shot('19-avbestilt-i-dag');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id, angre: true }); }, nye[1]); check((await hent(nye[1])).steg === 'sjekk', 'tas den opp igjen, må arket skrives ut på nytt');
   await ga('#utskrift/' + encodeURIComponent('ark/' + (await hent(nye[1])).id)); await page.locator('.ut-bord .ut-ark').first().waitFor(); check(!/er skrevet ut før/.test(await page.locator('.ut-merk').innerText()), 'er arket ikke skrevet ut, sies det ingenting om det');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }), l = (await V.api('lapper', { ids: [o.id] })).lapper[0]; await V.api('lapper', { ids: [o.id], skrevetUt: 'ark', koder: { [o.id]: l.kode } }); }, nye[1]);

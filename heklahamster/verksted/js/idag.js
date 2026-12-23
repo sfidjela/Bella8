@@ -86,7 +86,7 @@
     feil.forEach(function (o) { ut.push('<li class="rad"><p><b>' + esc(o.nr) + ' stemte ikke</b> da merkelappen ble skannet ' + V.tid(o.lappFeil) + '. Se på hamsteren, og skann den på nytt.</p><a class="knapp knapp-liten" href="' + til(o) + '">Se på den' + V.hvem(o.nr) + '</a></li>'); });
     (D.meldt || []).forEach(function (o) { ut.push('<li class="rad"><p><b>Hilsenen i ' + esc(o.nr) + ' er meldt</b> av den som fikk den.</p><a class="knapp knapp-liten" href="' + til(o) + '">Se på den' + V.hvem(o.nr) + '</a></li>'); });
     (D.stoppet || []).forEach(function (s) {
-      ut.push('<li class="rad"><p><b>' + esc(s.nr) + ' er avbestilt.</b> ' + (s.hylle ? 'Hamsteren er nr. ' + s.hylle + ' på hylla nå. Ta av merkelappen, og adresselappen hvis den er pakket.' : 'Arket er skrevet ut. Ta det tilbake, og kast det.') + '</p>' +
+      ut.push('<li class="rad"><p><b>' + esc(s.nr) + ' er avbestilt.</b> ' + (s.hylle ? 'Hamsteren er nr. ' + s.hylle + ' på hylla nå. ' + V.tilHylla(s.hylle) : 'Arket er skrevet ut. Ta det tilbake, og kast det.') + '</p>' +
         (s.hylle ? '<a class="knapp knapp-liten" href="#laget/' + s.hylle + '">Se på den' + V.hvem('nr. ' + s.hylle) + '</a>' : '<a class="knapp knapp-liten" href="#ordre/' + encodeURIComponent(s.nr) + '">Åpne' + V.hvem(s.nr) + '</a>') + '</li>');
     });
     if (haster.length) ut.push('<li class="hast"><p class="haster">Dette haster</p>' + haster.slice(0, 5).map(function (o) { return '<a href="' + til(o) + '"><b>' + esc(o.nr) + '</b><span>' + V.frist(o).tekst + '</span><span>' + V.steg[o.steg].skal + '</span></a>'; }).join('') + (haster.length > 5 ? '<p>Og ' + (haster.length - 5) + ' til. De ligger først i bunkene under.</p>' : '') + '</li>');

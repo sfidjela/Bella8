@@ -7,6 +7,8 @@
   var esc = M.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   /* Synlige tegn, så æ, é og hjerter teller som ett. */
   M.tegn = function (t) { return window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(t || ''), function (s) { return s.segment; }) : Array.from(t || ''); };
+  /* Så mange ruter er det å telle. Mellomrommene er ikke noe man ser på magen. */
+  M.antall = function (ord) { return M.tegn(String(ord || '').replace(/\s/g, '')).length; };
   /* Ordene rute for rute, som på et ruteark. Da er det lett å se om noe er feil. */
   M.ruter = function (ord) {
     var deler = String(ord).split(' '), lengst = Math.max.apply(null, deler.map(function (d) { return M.tegn(d).length; }));
@@ -20,10 +22,10 @@
      l: { brodering, laget, erHeklet }, slik de kommer fra «lapp» og «lapper». */
   M.steg = function (l, papir) {
     var h = l.laget, ut = [];
-    ut.push(h ? ['Finn hamster nr. ' + h.nr, 'Den er ferdig heklet og står på hylla. Henger det en gammel merkelapp på den, tar du den av.']
-      : l.erHeklet ? ['Finn hamsteren', 'Den er alt heklet. Ta av den gamle merkelappen' + (l.brodering ? ', og ordene hvis de er andre enn disse.' : ', og ordene på magen.')]
+    ut.push(h ? ['Finn hamster nr. ' + h.nr, 'Den er ferdig heklet og står på hylla. Ta av lappen med tallet, og den gamle merkelappen hvis det henger en på den.']
+      : l.erHeklet ? ['Finn hamsteren', 'Den er alt heklet, og det står ' + esc(l.nr) + ' på merkelappen. Ta av den gamle merkelappen' + (l.brodering ? ', og ordene hvis de er andre enn disse.' : ', og ordene på magen.')]
       : ['Hekle hamsteren', 'Oppskriften står ' + (papir ? 'på neste side.' : 'lenger ned.')]);
-    if (l.brodering) ut.push(h && h.ord ? ['Les ordene på magen', 'De skal være helt like disse.'] : ['Sett på ordene', 'Sy lappen med ordene midt på magen. Fikk du ingen lapp, broderer du ordene rett på.']);
+    if (l.brodering) ut.push(h && h.ord ? ['Les ordene på magen', 'De skal være helt like disse.'] : ['Sett på ordene', 'Fikk du et ferdig broderi? Sy det midt på magen. Hvis ikke, broderer du ordene rett på magen.']);
     ut.push(['Knyt på merkelappen', 'Klipp den ut' + (papir ? ' her nede' : ' av arket') + ', lag hull i ringen, og knyt den rundt halsen.']);
     ut.push(['Skann merkelappen', 'Pek mobilkameraet på koden, og svar på to spørsmål. Da får du vite om alt stemmer.']);
     ut.push(['Lever hamsteren', 'Gi hamsteren og arket til den som ga deg det.']);
@@ -72,7 +74,7 @@
         ta(function (i) { svar.hamster = i === '' ? null : v.hamstere[i].id; to(); });
       }
       function to() {
-        vis(rot, '<section class="ml-spor"><p class="ml-nr">Spørsmål 2 av 2</p><h1>Hva står det på magen?</h1><p>Les det som er sydd på hamsteren, bokstav for bokstav.</p>' +
+        vis(rot, '<section class="ml-spor"><p class="ml-nr">Spørsmål 2 av 2</p><h1>Hva står det på magen?</h1><p>Les det som er sydd på hamsteren, bokstav for bokstav. Svarene kan være nesten like.</p>' +
           '<ul class="ml-ord">' + v.ord.map(function (o, i) { return '<li>' + knapp('ml-ordet', i, esc(o)) + '</li>'; }).join('') + '</ul><div class="knapper">' + knapp('knapp', 'bar', 'Ingenting, magen er bar') + knapp('knapp', '', 'Noe annet') + '</div>' +
           '<p><button type="button" class="lenke" data-tilbake>Tilbake til bildene</button></p></section>');
         ta(function (i) { svar.ord = i === '' ? null : i === 'bar' ? '' : v.ord[i]; vis(rot, '<section class="ml-spor"><h1>Sjekker …</h1></section>'); ferdig(svar); });
