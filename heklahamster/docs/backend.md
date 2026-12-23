@@ -28,12 +28,16 @@ Lenken «Første eier» lager brukeren din. `--behold` beholder databasen fra si
 |---|---|---|
 | `GET innhold?side=varm\|frekk` | | priser, levering, butikk, firma, forslag, tekster, hamstere, laget |
 | `POST opplasting` | `type` lyd/video, `mime`, `storrelse` | `id`, `url` (PUT filen dit), `mime` |
-| `POST bestilling` | `klientRef, side, hamster, brodering, visteSum, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
+| `POST bestilling` | `klientRef, forrigeRef[], side, hamster, brodering, visteSum, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
 | `POST hilsen`, `hilsen/meld` | `nokkel`, `grunn` | hilsenen, `medieUrl` virker i to timer |
 | `POST adresse`, `adresse/lagre` | `nokkel, adresse, postnr, sted` | `fornavn, ferdig` |
-| `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted` / `avbestill: true` | bestillingen slik kjøperen ser den |
+| `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted,ventet` / `avbestill: true` | bestillingen slik kjøperen ser den. `slettet: true` når fristen for navn og adresse er ute |
 
-Feil: `{"feil": {"kode", "melding", "felt"}}`. Meldingen er skrevet for den som leser den. Koder å kjenne: `pris_endret` (409, `felt` = ny sum), `stengt` (409), `for_sent` (409), `lenke` (404), `opplasting`, `mangler`, `for_mange` (429), `kode` (401: kodelåsen).
+`forrigeRef` er referansene til tidligere forsøk på den samme bestillingen. Kom et av dem frem likevel (svaret ble borte på veien), tar den rettede plassen, så det blir én hamster. Er noen alt i gang med den første, er det den som gjelder, og svaret har `forste: true`. `ventet: true` betyr at kjøperen trodde mottakeren ikke hadde svart. Har mottakeren svart i mellomtiden, blir svaret `besvart`, så ingen skriver over adressen uten å vite det.
+
+Feil: `{"feil": {"kode", "melding", "felt"}}`. Meldingen er skrevet for den som leser den. Koder å kjenne: `pris_endret` (409, `felt` = ny sum), `stengt` (409), `for_sent` (409), `lenke` (404), `opplasting`, `mangler`, `for_mange` (429), `kode` (401: kodelåsen), `besvart`, `endret` (noen andre endret den imens), `opptatt` (hamsteren på hylla er brukt), `emoji` (den kan ikke broderes).
+
+Døra (kodelåsen) svarer 200 på vanlige sider, så lenken får bilde og tekst når noen deler den. API-et svarer 401 uten kode.
 
 ## Det verkstedet bruker: `POST verksted/<handling>`
 
@@ -41,34 +45,42 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 
 | Handling | Inn | Ut |
 |---|---|---|
-| `idag` | | `ordrer` (alle åpne, sortert på frist), `hylla`, `meldinger` (klare), `meldt`, `butikk`, `sendtUka`, `nyeUka`, `idag`, `erVirkedag` |
+| `idag` | | `ordrer` (alle åpne, sortert på frist), `hylla`, `meldinger` (klare), `meldt`, `stoppet` (avbestilt de siste to dagene, med nummeret på hylla), `butikk`, `sendtUka`, `nyeUka`, `idag`, `erVirkedag` |
 | `ordrer` | `filter` aktive/alle/vent/adresse/sjekk/hekle/brodere/pakke/sende/sendt/avbestilt, `sok, fra, antall` | `antall, ordrer` |
 | `ordre` | `id` (id eller nummer) | alt om én |
-| `steg` | `ids[], steg` sjekk/hekle/brodere/pakke/sende, `angre`, `sporing` | `ordrer` |
+| `steg` | `ids[], steg` sjekk/hekle/brodere/pakke/sende, `rev{id: tall}`, `angre`, `sporing` (alle) eller `sporinger{id: nummer}` | `ordrer`, `varslet` (kjøpere som alt har fått beskjed), `sammeSpor` (andre pakker med samme nummer) |
 | `ordre_endre` | `id` + `mottaker, mobil, epost, adresse+postnr+sted, brodering, hamster, frist, sporing, tildelt, vent` (tom = ikke på vent) | ordren |
 | `avbestill` | `id, grunn` eller `angre` | ordren |
 | `notat` | `id, tekst` | ordren |
-| `lapper` | `ids[]`, `skrevetUt: true` når utskriften er gjort | `lapper` med adresse og `hilsenLenke` (til QR). Uten `skrevetUt` merkes ingenting |
-| `finn` | `tekst` (skannet QR, lenke eller nummer) | `id, nr, steg, treff` hilsen/lenke/nummer |
+| `lapper` | `ids[]`, `rev`, `skrevetUt: true` når utskriften er gjort | `lapper` med adresse og `hilsenLenke` (til QR), og `endret` (numrene som ble endret mens man skrev ut, og må skrives ut på nytt). Uten `skrevetUt` merkes ingenting |
+| `finn` | `tekst` (skannet QR, lenke eller nummer, også «test 107») | `id, nr, steg, treff` hilsen/lenke/nummer |
 | `meldinger`, `melding` | `status` / `id, status` klar/sendt/droppet | |
 | `melding_ny` | `id, type` bekreftelse/spor_adresse/purring_adresse/sendt/avbestilt | meldingen, klar til å sendes |
 | `maler`, `mal_lagre` | `type, side, emne, tekst` | `maler` med `originalEmne` og `originalTekst`. En ny mal gjelder også det som ligger klart. Felter: `{{mottaker}} {{fornavn}} {{ordre}} {{hamster}} {{ord}} {{sum}} {{sendes}} {{sporing}} {{adresselenke}} {{bestillingslenke}}` |
 | `hamstere`, `hamster_lagre`, `hamster_rekkefolge`, `hamster_slett` | `id` (tom = ny), `navn, bildePath, utklippPath, mage{x,y,w} (prosent), bred, farge, tekster{varm{line},frekk{line,mark,alibi}}, aktiv` / `ids[]` / `id` | `hamstere` |
-| `laget`, `laget_lagre`, `laget_slett` | `id` (tom = ny), `hamster, navn, lagetAv, notat, bildePath, publisert, ordre` (id, eller tom = tilbake på hylla, og da må bestillingen hekles igjen) | `laget` |
+| `laget`, `laget_lagre`, `laget_slett` | `id` (tom = ny), `hamster, navn, lagetAv, notat, bildePath, publisert, ordre` (id, eller tom = tilbake på hylla, og da må bestillingen hekles igjen) | `laget`. Den som hekler, kan bare slette sine egne fra i dag |
 | `bilde` | `mime` | `path, url` (PUT), `bilde` |
 | `innstillinger`, `innstilling_lagre` | `nokkel, verdi`: priser, levering, butikk, firma, forslag_varm, forslag_frekk, storrelse_cm, lagring | |
 | `tekster`, `tekst_lagre` | `side, tekster{nøkkel: tekst, eller null = originalen}` | |
 | `folk`, `inviter`, `folk_endre` | `navn, rolle` eller `bruker` (nytt passord) / `id, rolle, aktiv, navn, slettInvitasjon` | `lenke` virker én gang, i sju dager |
 | `tall`, `eksport`, `rydd_prove` | `prove` true/false, `fra, til` | |
-| `hilsen_vis`, `hilsen_skjul` | `id` / `id, skjul` | bare meldte hilsener, bare eier |
+| `hilsen_vis`, `hilsen_skjul` | `id` / `id, skjul`, `tilbake: true` (angre: den er fortsatt meldt) | bare meldte hilsener, bare eier |
 
-En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt). Meldinger som ligger klare, skrives om når ordren endres.
+En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt), `notat` (det nyeste), `lappGammel` (skrevet ut, men endret etterpå) og `paaHylla` (nummeret til hamsteren når ordren er avbestilt). Meldinger som ligger klare, skrives om når ordren endres.
+
+**To som jobber samtidig.** `rev` er stempelet på ordren. Det øker med 1000 når hamsteren eller ordene endres, og med 1 når adressen gjør det. Sender siden med `rev` og noe er endret imens, blir svaret `endret`. Den som hekler, stoppes bare av nye ord eller ny hamster. Den som pakker og sender, stoppes også av ny adresse.
+
+**Lappene.** Endres adressen, ordene eller hamsteren etter utskrift, kan ordren ikke pakkes eller sendes før lappene er skrevet ut på nytt. Den som aldri skriver ut lapper, merker ingenting til dette.
+
+**Hylla.** En heklet hamster forsvinner aldri. Avbestilles ordren, eller byttes hamsteren, går den til hylla med ordene på. Den tilbys bare til ordrer med samme hamster og samme ord. Tas ordren opp igjen, får den hamsteren tilbake hvis den fortsatt ligger der.
+
+**Innlogging.** Økta varer i 30 dager fra den sist ble brukt. Mange feil passord gir et kvarters pause (429). Feil passord fra andre steder kan ikke stenge en ansatt ute der de pleier å logge inn. `meg` svarer med `epostGaarSelv`, så tekstene stemmer enten e-posten går av seg selv eller ikke.
 
 Stegene: `sjekk` (er ordene greie?) → `hekle` → `brodere` (bare med ord) → `pakke` → `sende` → `sendt`. `steg` på en ordre er alltid det neste som skal gjøres.
 
 ## Legge ut
 
-**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. Endringer etterpå legges i en ny fil (`06_…sql`), aldri i de gamle. Etterpå:
+**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 06 er inne hos Supabase. Endringer etterpå legges i en ny fil (`07_…sql`), aldri i de gamle. Etterpå:
 
 ```sql
 -- kontrollsummen (SHA-256) av HH_DOR hos Netlify, og adressen lenkene i meldingene skal ha
