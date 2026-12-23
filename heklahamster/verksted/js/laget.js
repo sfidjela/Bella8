@@ -50,7 +50,7 @@
     var navn = m.navn || m.hamsterNavn || 'Helt sin egen';
     return '<li class="hy" style="--b:' + bredde(m) + '">' +
       '<button type="button" class="hy-bilde" data-apne="' + esc(m.id) + '" aria-label="Åpne nummer ' + m.nr + ', ' + esc(navn) + '">' + (m.bilde ? '<img src="' + esc(m.bilde) + '" alt="" loading="lazy">' : '<span>Uten bilde</span>') + '</button>' +
-      '<p class="hy-kant"><b>' + m.nr + '</b><span>' + V.delbart(navn) + (m.ordre ? '<br>Til ' + esc(m.ordre.nr) : '') + '</span></p>' +
+      '<p class="hy-kant"><b>' + m.nr + '</b><span>' + V.delbart(navn) + (m.ordre ? '<br>Til ' + esc(m.ordre.nr) : m.ord ? '<br>«' + esc(m.ord) + '»' : '') + '</span></p>' +
       (kanPublisere() && m.bilde ? '<button type="button" class="hy-vis" data-vis="' + esc(m.id) + '" aria-pressed="' + m.publisert + '" aria-label="' + (m.publisert ? 'Nummer ' + m.nr + ' vises på nettsiden. Ta den bort' : 'Vis nummer ' + m.nr + ' på nettsiden') + '">' + (m.publisert ? 'På nettsiden' : 'Vis på nett<span>siden</span>') + '</button>' : '') + '</li>';
   }
   function kamera(tekst, klasse) { return '<label class="' + klasse + '">' + tekst + '<input class="kun-lest" type="file" accept="image/*" capture="environment" data-nye></label>'; }
@@ -166,8 +166,9 @@
   function apne(m) {
     var d = document.createElement('dialog'), sjef = kanPublisere(); d.className = 'boks hy-en';
     d.innerHTML = '<form method="dialog" novalidate>' + (m.bilde ? '<img src="' + esc(m.bilde) + '" alt="Bilde av nummer ' + m.nr + '">' : '') + '<div class="hy-en-felt"><h2>Nummer ' + m.nr + '</h2>' +
-      '<p>' + (m.ordre ? 'Brukt til bestilling <a href="#ordre/' + esc(m.ordre.id) + '" data-lukk>' + esc(m.ordre.nr) + '</a>.' : 'Står på hylla. Når noen bestiller en som ligner, får dere tilbud om å bruke den.') + '</p>' +
+      '<p>' + (m.ordre ? 'Brukt til bestilling <a href="#ordre/' + esc(m.ordre.id) + '" data-lukk>' + esc(m.ordre.nr) + '</a>.' : 'Står på hylla. Når noen bestiller en som ligner' + (m.ord ? ', med akkurat de samme ordene' : '') + ', får dere tilbud om å bruke den.') + '</p>' +
       '<div class="felt"><label for="heType">Ligner mest på</label><select id="heType" name="hamster"><option value="">Ingen av dem</option>' + typer.map(function (h) { return '<option value="' + esc(h.id) + '"' + (h.id === m.hamster ? ' selected' : '') + '>' + esc(h.navn) + '</option>'; }).join('') + '</select></div>' +
+      (m.ordre ? '' : '<div class="felt"><label for="heOrd">Står det noe på magen?</label><input id="heOrd" name="ord" maxlength="40" autocomplete="off" spellcheck="false" value="' + esc(m.ord) + '"><p class="hjelp">Skriv ordene akkurat slik de er brodert. La det stå tomt hvis magen er bar.</p></div>') +
       '<div class="felt"><label for="heNavn">Navn (valgfritt)</label><input id="heNavn" name="navn" maxlength="40" autocomplete="off" value="' + esc(m.navn) + '"><p class="hjelp">Står under bildet på nettsiden.</p></div>' +
       '<div class="felt"><label for="heAv">Laget av (valgfritt)</label><input id="heAv" name="lagetAv" maxlength="40" autocomplete="off" value="' + esc(m.lagetAv) + '"><p class="hjelp">Vises bare her i verkstedet.</p></div>' +
       '<div class="felt"><label for="heNotat">Notat (valgfritt)</label><textarea id="heNotat" name="notat" rows="2" maxlength="500">' + esc(m.notat) + '</textarea></div>' +
@@ -194,7 +195,7 @@
       else if (t.hasAttribute('data-tilbake')) { var gammel = m.ordre.id; send({ ordre: '' }).then(function (ny) { if (ny) V.si('Nummer ' + m.nr + ' står på hylla igjen.', { angre: function () { V.api('laget_lagre', { id: m.id, ordre: gammel }).then(bytt, V.siFeil); } }); }); }
       else V.api('laget_slett', { id: m.id }).then(function (r) {
         laget = r.laget; tegnHylle(); d.close();
-        V.si('Nummer ' + m.nr + ' er slettet.', { angre: function () { V.api('laget_lagre', { hamster: m.hamster, navn: m.navn, lagetAv: m.lagetAv, notat: m.notat, bildePath: m.bildePath }).then(function (ny) { laget.unshift(ny); tegnHylle(); V.si('Den er tilbake, nå som nummer ' + ny.nr + '.'); }, V.siFeil); } });
+        V.si('Nummer ' + m.nr + ' er slettet.', { angre: function () { V.api('laget_lagre', { hamster: m.hamster, navn: m.navn, ord: m.ord, lagetAv: m.lagetAv, notat: m.notat, bildePath: m.bildePath }).then(function (ny) { laget.unshift(ny); tegnHylle(); V.si('Den er tilbake, nå som nummer ' + ny.nr + '.'); }, V.siFeil); } });
       }, function (e) { if (e.status === 401) return d.close(); feil.textContent = e.message; feil.hidden = false; });
     });
     f.querySelector('[data-bytt]').addEventListener('change', function (e) {

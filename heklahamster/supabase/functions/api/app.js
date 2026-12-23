@@ -17,26 +17,37 @@ const svar = (data, status = 200, hoder = {}) => new Response(JSON.stringify(dat
 // Synlige tegn: «ø» og 🐹 teller som ett. Samme grense som i nettsidenes config.js.
 const ORD_MAKS = 20;
 const tegn = (t) => [...new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(String(t ?? '').trim())].length;
-const sjekkOrd = (inn) => { if (tegn(inn.brodering) > ORD_MAKS) throw new Feil(400, 'for_langt', `Det er plass til ${ORD_MAKS} tegn på magen.`, 'brodering'); };
-const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409 };
+// Nålen kan bokstaver, tall og vanlige tegn. Samme regel som HH.stitchable i js/felles.js.
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\u200D\uFE0F\u20E3]/u;
+const sjekkOrd = (inn) => {
+  if (EMOJI.test(String(inn.brodering ?? ''))) throw new Feil(400, 'emoji', 'Nålen kan bokstaver, tall og tegn, men ikke emoji. Legg dem i hilsenen.', 'brodering');
+  if (tegn(inn.brodering) > ORD_MAKS) throw new Feil(400, 'for_langt', `Det er plass til ${ORD_MAKS} tegn på magen.`, 'brodering');
+};
+const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409, endret: 409, opptatt: 409, besvart: 409 };
 
 /** sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til.
  * @param {{ sql: any, lager: any, auth: any, epost?: ((m: any) => Promise<void>) | null, senere?: (p: Promise<unknown>) => Promise<unknown> }} deler */
 export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
   const kall = async (rad) => { const r = await rad; return r[0]?.r ?? null; };
-  const brems = async (ip, hva, maks, sekunder) => {
+  // To som tar i de samme bestillingene samtidig, kan låse hverandre. Da stopper databasen den ene uten å endre noe, og den kan prøves på nytt.
+  const igjen = (jobb) => jobb().catch((e) => { if (e.code !== '40P01') throw e; return jobb(); });
+  const brems = async (ip, hva, maks, sekunder, melding = 'Det gikk litt fort. Vent et par minutter og prøv igjen.') => {
     const ok = await kall(sql`select hh.hit(${hva + ':' + ip}, ${maks}, ${sekunder}) as r`);
-    if (!ok) throw new Feil(429, 'for_mange', 'Det gikk litt fort. Vent et par minutter og prøv igjen.');
+    if (!ok) throw new Feil(429, 'for_mange', melding);
   };
+  // Et sted noen av oss har vært innlogget fra de siste dagene. Der teller ikke det andre har gjettet på e-posten, ellers kunne hvem som helst stengt oss ute.
+  const huskSted = (ip) => sql`select hh.hit(${'kjent:' + ip}, 1, 86400)`;
+  const kjentSted = (ip) => kall(sql`select exists (select 1 from hh.hits where key = ${'kjent:' + ip}) as r`);
 
   async function sendEpost() {
     if (!epost) return;
     for (const m of await kall(sql`select hh.mail_take() as r`) || []) {
       const feil = await epost(m).then(() => null, (e) => String(e?.message || e));
-      await sql`select hh.mail_done(${m.id}::uuid, ${feil})`;
+      await sql`select hh.mail_done(${m.id}::uuid, ${feil})`.catch((e) => console.error('epost', e.message));      // én som feiler, skal ikke stoppe de andre
     }
   }
-  async function slettFiler(stier) { if (stier?.length) await lager.slett('hilsener', stier); }
+  // Går det galt, prøver nattens rydding igjen: hh.tidy() finner alle filer ingen bestilling peker på.
+  async function slettFiler(stier) { if (stier?.length) await lager.slett('hilsener', stier).catch((e) => console.error('filer', e.message)); }
   const medFil = async (h) => {
     if (h.mediePath) h.medieUrl = await lager.les('hilsener', h.mediePath, 2 * 3600);
     delete h.mediePath;
@@ -48,7 +59,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     'GET innhold': async ({ url }) => svar(await kall(sql`select hh.public_content(${url.searchParams.get('side') === 'frekk' ? 'frekk' : 'varm'}) as r`)),
 
     'POST opplasting': async ({ ip, inn }) => {
-      await brems(ip, 'fil', 20, 600);
+      await brems(ip, 'fil', 60, 600);
       const mime = String(inn.mime || '').split(';')[0].trim().toLowerCase(), type = inn.type === 'video' ? 'video' : 'lyd';
       if (!MIME[type].test(mime)) throw new Feil(400, 'filtype', type === 'lyd' ? 'Dette er ikke en lydfil. Prøv en annen.' : 'Dette er ikke en video. Prøv en annen.', 'hilsen');
       if (!(inn.storrelse > 0) || inn.storrelse > MAKS[type]) throw new Feil(400, 'for_stor', 'Filen er for stor.', 'hilsen');
@@ -57,16 +68,17 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       return svar({ id, url: await lager.skriv('hilsener', sti), mime });
     },
     'POST bestilling': async ({ ip, inn }) => {
-      await brems(ip, 'bestill', 15, 600);
+      // Romslig: en hel gjeng kan sitte på samme nett.
+      await brems(ip, 'bestill', 60, 600, 'Det er mange som bestiller fra dette nettet akkurat nå. Vent ti minutter, eller bruk mobilnettet.');
       sjekkOrd(inn);
-      const r = await kall(sql`select hh.create_order(${sql.json(inn)}) as r`);
+      const r = await kall(sql`select hh.place_order(${sql.json(inn)}) as r`);
       senere(sendEpost());
       return svar(r, 201);
     },
 
     // ---------- Mottakeren. Nøkkelen sendes i kroppen, aldri i adressen, så den ikke havner i logger. ----------
     'POST hilsen': async ({ ip, inn }) => {
-      await brems(ip, 'les', 120, 600);
+      await brems(ip, 'les', 600, 600);
       const h = await kall(sql`select hh.open_greeting(${String(inn.nokkel || '')}) as r`);
       if (!h) throw new Feil(404, 'lenke', 'Vi fant ikke denne hilsenen.');
       return svar(await medFil(h));
@@ -77,7 +89,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       return svar({ ok: true });
     },
     'POST adresse': async ({ ip, inn }) => {
-      await brems(ip, 'les', 120, 600);
+      await brems(ip, 'les', 600, 600);
       const r = await kall(sql`select hh.address_request(${String(inn.nokkel || '')}) as r`);
       if (!r) throw new Feil(404, 'lenke', 'Denne lenken virker ikke.');
       return svar(r);
@@ -90,7 +102,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
 
     // ---------- Kjøperen ----------
     'POST min': async ({ ip, inn }) => {
-      await brems(ip, 'les', 120, 600);
+      await brems(ip, 'les', 600, 600);
       const r = await kall(sql`select hh.buyer_view(${String(inn.nokkel || '')}) as r`);
       if (!r) throw new Feil(404, 'lenke', 'Vi fant ikke bestillingen.');
       return svar(r);
@@ -99,26 +111,28 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       await brems(ip, 'skriv', 30, 600);
       const { nokkel, ...endring } = inn;
       sjekkOrd(endring);
-      const r = await kall(sql`select hh.buyer_change(${String(nokkel || '')}, ${sql.json(endring)}) as r`);
+      const r = await igjen(() => kall(sql`select hh.buyer_change(${String(nokkel || '')}, ${sql.json(endring)}) as r`));
       senere(sendEpost());
       return svar(r);
     },
 
     // ---------- Inn og ut av verkstedet ----------
     'POST inn': async ({ ip, inn }) => {
-      const e = String(inn.epost || '').trim().toLowerCase();
-      await brems(ip, 'inn', 15, 900);
-      await brems(await spor(e), 'inn-epost', 20, 900);
+      const e = String(inn.epost || '').trim().toLowerCase(), hvem = await spor(e), vent = 'Det ble for mange forsøk. Vent et kvarter, eller be en av eierne om en ny lenke under «Folk».';
+      await brems(ip + hvem, 'inn', 15, 900, vent);      // per person og sted, så kolleger på samme nett ikke stenger hverandre ute
+      await brems(ip, 'inn-sted', 60, 900, vent);
+      if (!await kjentSted(ip)) await brems(hvem, 'inn-epost', 20, 900, vent);
       const kjent = await kall(sql`select hh.login_name(${e}) as r`);
       const bruker = await auth.sjekk(e, String(inn.passord || ''));
       if (!kjent || bruker !== kjent) throw new Feil(401, 'feil_passord', 'E-posten eller passordet stemmer ikke.');
-      return start(bruker);
+      return start(bruker, ip);
     },
     'POST ut': async ({ okt }) => { await sql`select hh.session_end(${okt})`; return svar({ ok: true }, 200, { 'x-hh-okt': 'slett' }); },
-    'GET meg': async ({ okt }) => {
+    'GET meg': async ({ ip, okt }) => {
       const r = okt && await kall(sql`select hh.me(${okt}) as r`);
       if (!r) throw new Feil(401, 'logg_inn', 'Logg inn for å fortsette.');
-      return svar(r);
+      await huskSted(ip);
+      return svar(r, 200, { 'x-hh-okt': okt });      // kaken varer i 30 dager fra sist den ble brukt, akkurat som økta
     },
     'POST invitasjon': async ({ ip, inn }) => {
       await brems(ip, 'inv', 20, 900);
@@ -133,7 +147,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       if (b.bruker) await auth.nyttPassord(b.bruker, passord);
       else b.bruker = await auth.opprett(b.epost, passord);
       await kall(sql`select hh.invite_finish(${kode}, ${b.bruker}::uuid, ${String(inn.navn || '')}, ${b.epost}) as r`);
-      return start(b.bruker);
+      return start(b.bruker, ip);
     },
 
     'POST rydd': async ({ req }) => {
@@ -146,7 +160,8 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     }
   };
 
-  async function start(bruker) {
+  async function start(bruker, ip) {
+    await huskSted(ip);
     const okt = await kall(sql`select hh.session_start(${bruker}::uuid) as r`);
     return svar(await kall(sql`select hh.me(${okt}) as r`), 200, { 'x-hh-okt': okt });
   }
@@ -161,7 +176,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       return svar({ path: sti, url: await lager.skriv('bilder', sti), bilde: '/bilder/' + sti });
     }
     if (handling === 'ordre_endre') sjekkOrd(inn);
-    const r = await kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`);
+    const r = await igjen(() => kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`));
     if (handling === 'innstillinger') r.epostGaarSelv = !!epost;
     if (r?.mediePath !== undefined) return svar(await medFil(r));
     if (r?.slettFiler) { await slettFiler(r.slettFiler); delete r.slettFiler; }
@@ -192,7 +207,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       if (e?.code === 'P0001' && e.hint) return svar({ feil: { kode: e.hint, melding: e.message, felt: e.detail || '' } }, STATUS[e.hint] || 400);
       if (/^(22|23)/.test(e?.code || '')) { console.error(sti, e.code, e.message); return svar({ feil: { kode: 'ugyldig', melding: 'Noe av det som ble sendt var feil. Se over og prøv igjen.', felt: '' } }, 400); }
       console.error(sti, e?.code || '', e?.message || e);
-      return svar({ feil: { kode: 'server', melding: 'Noe gikk galt hos oss. Det du har skrevet er trygt. Prøv en gang til.', felt: '' } }, 500);
+      return svar({ feil: { kode: 'server', melding: 'Noe gikk galt hos oss. Det du har skrevet, er trygt. Prøv en gang til.', felt: '' } }, 500);
     }
   };
 }

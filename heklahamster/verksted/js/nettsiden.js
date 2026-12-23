@@ -181,7 +181,7 @@
       };
       return {
         tittel: 'Hvor lenge vi lagrer', om: 'Tiden regnes fra hamsteren er sendt eller bestillingen er avbestilt. Etterpå slettes det av seg selv. Så lenge det ikke er bestemt, slettes ingenting.',
-        felt: velg('adresseDager', 'Adresser', l.adresseDager, 'Navnet, mobilnummeret og adressen til mottakeren, og meldingene dere har sendt. Dere trenger dem til pakken har kommet frem og en stund til, i tilfelle noe er galt.') +
+        felt: velg('adresseDager', 'Adresser', l.adresseDager, 'Navnet, mobilnummeret og adressen til mottakeren, e-posten til kjøperen, ordene på magen, notatene og meldingene. Dere trenger dem til pakken har kommet frem og en stund til, i tilfelle noe er galt. Ordrenummer, dato og pris blir stående til regnskapet.') +
           velg('hilsenDager', 'Hilsener', l.hilsenDager, 'Teksten, lyden eller videoen. Når hilsenen er slettet, kan ikke mottakeren åpne den lenger, selv om koden fortsatt henger rundt halsen.'),
         lagre: function (v) { return { lagring: { adresseDager: v.adresseDager || '', hilsenDager: v.hilsenDager || '' } }; },
         spor: function (ny) {

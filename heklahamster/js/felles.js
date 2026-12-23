@@ -99,6 +99,10 @@ HH.chars = function (text) {
   }
   return Array.from(text);
 };
+/* Nålen kan bokstaver, tall og vanlige tegn, men ikke emoji. De tas bort mens kunden skriver, og serveren sier også nei til dem. */
+var EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\u200D\uFE0F\u20E3]/gu;
+HH.hasEmoji = function (text) { return String(text).search(EMOJI) >= 0; };
+HH.stitchable = function (text, max) { return HH.clampChars(String(text).replace(EMOJI, ''), max); };
 HH.clampChars = function (text, max) {
   var c = HH.chars(text.replace(/[\r\n]+/g, ' '));
   return c.length > max ? c.slice(0, max).join('') : c.join('');

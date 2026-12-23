@@ -131,6 +131,7 @@
           '<h2>' + esc(o.hamster.navn) + (o.laget ? ', nr. ' + o.laget.nr : '') + '</h2>' + (o.brodering ? '<p class="lin">' + esc(o.brodering) + '</p>' : '<p class="uten-ord">Uten ord på magen</p>') +
           '<p class="hjelp">Dette skal stå på pakken:</p><address class="adresse"><b>' + esc(o.mottaker) + '</b>' + (o.harAdresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : '<br>Vi mangler adressen. Pakk den gjerne, men vent med å sende.') + '</address>' +
           (o.meldt ? '<p class="feil">Hilsenen er meldt av den som fikk den. Se på den før pakken sendes.</p>' : '') +
+          (o.harAdresse && !o.skrevetUt && V.kan('utskrift') ? '<p class="feil">Det er ikke skrevet ut lapp til denne adressen. <a href="#utskrift/' + esc(o.id) + '">Skriv den ut</a></p>' : '') +
           (hilsenSett ? '<p class="stemmer">Hilsenlappen hører til ' + esc(o.nr) + '</p>' : '<p class="feil">Hilsenlappen er ikke skannet. Se at det står ' + esc(o.nr) + ' på papirene, eller skann QR-koden på hamsteren.</p>') +
           '<div class="knapper"><button type="button" class="knapp knapp-hoved" id="riktig">Riktig hamster, riktig ord, riktig navn</button>' + (hilsenSett ? '' : '<button type="button" class="knapp" id="skannHilsen">Skann hilsenlappen</button>') + '<a class="knapp" href="#ordre/' + encodeURIComponent(o.nr) + '">Noe er feil</a></div></div></div></div>';
       window.scrollTo(0, 0);
@@ -139,12 +140,15 @@
       if (!hilsenSett) rot.querySelector('#skannHilsen').onclick = function () { pakkeskanner(rot, o); };
       rot.querySelector('#riktig').onclick = function (e) {
         var b = e.target; b.disabled = true;
-        V.api('steg', { ids: [o.id], steg: 'pakke' }).then(function () { return V.api('idag'); }).then(function (d) {
+        V.api('steg', { ids: [o.id], steg: 'pakke', rev: V.rev([o]) }).then(function () { return V.api('idag'); }).then(function (d) {
           var igjen = d.ordrer.filter(function (x) { return x.steg === 'pakke' && !x.vent && x.harAdresse; }).length, her = location.hash === '#skann/pakke';
           nettopp = kode || '';
           if (min === skjerm) { if (!igjen) V.ga('idag', 'sende'); else if (her) pakkeskanner(rot); else V.ga('skann', 'pakke'); }
           V.si(o.nr + ' er pakket.' + (igjen ? ' ' + igjen + ' igjen.' : ' Det var den siste.'), { angre: function () { V.api('steg', { ids: [o.id], steg: 'pakke', angre: true }).then(function () { nettopp = ''; V.si('Angret. ' + o.nr + ' skal pakkes.'); }).catch(V.siFeil); } });
-        }).catch(function (err) { b.disabled = false; V.siFeil(err); });
+        }).catch(function (err) {
+          b.disabled = false; V.siFeil(err);
+          if (V.utdatert(err)) V.api('ordre', { id: o.id }).then(function (ny) { if (min === skjerm) return kontroll(rot, ny, hilsenSett, kode); }).catch(V.siFeil);      // vis det som gjelder nå
+        });
       };
     });
   }

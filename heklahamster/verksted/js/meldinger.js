@@ -115,7 +115,7 @@
       }).join('') + '</ul>' : '<div class="tomt"><h2>Ingen er sendt ennå</h2><p>Her ligger meldingene når de er sendt.</p></div>');
       kobleFaner(rot);
       [].forEach.call(rot.querySelectorAll('[data-tilbake]'), function (b) {
-        b.onclick = function () { b.disabled = true; V.api('melding', { id: b.dataset.tilbake, status: 'klar' }).then(function () { V.si('Den ligger klar til å sendes igjen.'); return V.oppdater(); }).catch(V.siFeil); };
+        b.onclick = function () { b.disabled = true; V.api('melding', { id: b.dataset.tilbake, status: 'klar' }).then(function () { V.si('Den ligger klar til å sendes igjen.'); return V.oppdater(); }).catch(function (f) { b.disabled = false; V.siFeil(f); }); };
       });
     });
   }
@@ -175,6 +175,7 @@
         var ny = { emne: epost ? el.emne.value : '', tekst: el.tekst.value }, ukjent = ((ny.emne + ny.tekst).match(/\{\{[^}]*\}\}/g) || []).filter(function (x) { return !felt(mal.type).some(function (f) { return '{{' + f[0] + '}}' === x; }); });
         var si = function (t) { p.textContent = t; p.hidden = false; el.tekst.focus(); };
         if (ukjent.length) return si(ukjent[0] + ' kan ikke brukes i denne meldingen' + (OM_ADRESSE.test(mal.type) && FELT.some(function (f) { return '{{' + f[0] + '}}' === ukjent[0]; }) ? ', for da røper vi hva som er i pakken' : '') + '. Ta det bort, eller velg en av linjene under.');
+        if (/[{}]/.test((ny.emne + ny.tekst).replace(/\{\{[^{}]*\}\}/g, ''))) return si('Et av feltene med klammer er ikke skrevet riktig. Ta det bort, og velg det fra linjene under.');
         if (MAA[mal.type] && ny.tekst.indexOf('{{' + MAA[mal.type] + '}}') < 0) return si('Lenken mangler. Sett inn {{' + MAA[mal.type] + '}}, ellers kommer ikke den som får meldingen videre.');
         if (epost && !ny.emne.trim()) return si('Skriv et emne.');
         var lagre = function (v) { return V.api('mal_lagre', { type: mal.type, side: mal.side, emne: v.emne, tekst: v.tekst }); };

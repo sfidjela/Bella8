@@ -150,7 +150,7 @@
     function spor() {
       if (spurt || !nye.length || !bord.isConnected) return; spurt = true;
       V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: 'Da merker vi ' + (nye.length === 1 ? nye[0].nr : V.flertall(nye.length, 'bestilling', 'bestillinger')) + ' som skrevet ut.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå',
-        utfor: function () { return V.api('lapper', { ids: nye.map(function (o) { return o.id; }), skrevetUt: true }); } }).then(function (r) {
+        utfor: function () { return V.api('lapper', { ids: nye.map(function (o) { return o.id; }), rev: V.rev(nye), skrevetUt: true }); } }).then(function (r) {
         if (r) { nye.forEach(function (o) { o.skrevetUt = true; }); V.si('Merket som skrevet ut.'); }
       });
     }

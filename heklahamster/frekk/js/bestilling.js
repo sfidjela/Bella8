@@ -21,13 +21,14 @@
       brodere: ['Nå får den ordene på magen.', 'Angrer du på noe, er dette siste sjanse.'],
       pakke: ord ? ['Ordene sitter.', 'Nå pakkes den. Det er for sent å ta noe tilbake.'] : ['Den er ferdig heklet.', 'Nå pakkes den, med hilsenen rundt halsen.'],
       sende: ['Den ligger i esken.', 'Der øver den på å se uskyldig ut.'],
-      sendt: ['Den har forlatt åstedet.', 'Når ' + first() + ' ringer, vet du ingenting.'],
-      avbestilt: ['Saken er henlagt.', 'Ingen hamster blir sendt til ' + first() + '. Den går fri.']
+      sendt: ['Den har forlatt åstedet.', o.slettet ? 'Det er en stund siden, så vi har slettet navnet, adressen og ordene. Nå vet vi heller ingenting.' : 'Når ' + first() + ' ringer, vet du ingenting.'],
+      avbestilt: ['Saken er henlagt.', 'Ingen hamster blir sendt' + (first() ? ' til ' + first() : '') + '. Den går fri.']
     })[o.steg] || ['Saken er i gang.', ''];
   }
   function when() {
     if (o.steg === 'avbestilt') return '';
     if (o.steg === 'sendt') return 'Sendt ' + HH.dateText(o.gjort.sende) + '.';
+    if (o.prove) return o.frist ? 'Var den ekte, ville vi sendt den senest ' + HH.dateText(o.frist) + '.' : '';
     if (!o.frist) return 'Vi sender den innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
     var late = new Date(o.frist + 'T23:59:59') < new Date();
     return late ? 'Vi er forsinket. Den skulle vært sendt ' + HH.dateText(o.frist) + '. Beklager.' : 'Den sendes senest ' + HH.dateText(o.frist) + '.';
@@ -43,7 +44,7 @@
     var steps = STEPS.filter(function (s) { return (s[0] !== 'brodere' || o.brodering) && (!henlagt || o.gjort[s[0]]); });
     var lines = line('Bestilt', o.bestilt) + steps.map(function (s) { var now = o.steg === s[0]; return line(now ? s[2] : s[1], o.gjort[s[0]], now); }).join('') + (henlagt ? line('Henlagt', '', true) : '');
     for (var i = steps.length + (henlagt ? 2 : 1); i < 6; i++) if (henlagt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
-    if (HH.safeImg(o.dittBilde)) fig = HH.polaroid(o.dittBilde, o.steg === 'sendt' ? 'Siste kjente bilde' : 'Dette er din', '', 'Bilde av hamsteren som er laget til ' + first());
+    if (HH.safeImg(o.dittBilde)) fig = HH.polaroid(o.dittBilde, o.steg === 'sendt' ? 'Siste kjente bilde' : 'Dette er din', '', 'Bilde av hamsteren som er laget' + (first() ? ' til ' + first() : ''));
     else if (hidden && !p.cut) fig = HH.polaroid(HH.config.img(p.id), 'Ikke fremkalt ennå', HH.lapp(p.belly, o.brodering, p.id, 'cut-lapp'), p.name + ', ikke heklet ennå');
     else fig = HH.cutout(p, o.brodering, p.name + (hidden ? ', ikke heklet ennå' : ', heklet hamster'));
     return '<div class="gr-wall sak-vegg">' + HH.brandLine() + '<ol class="sak-steg">' + lines + '</ol>' +
@@ -58,12 +59,12 @@
   function wordsRow() {
     if (open === 'ord') return '<form class="form sak-skjema" id="fOrd" novalidate>' + input('bOrd', 'Hva skal det stå på magen?', o.brodering, 'class="er-ord" autocapitalize="sentences" spellcheck="false"') +
       '<p class="field-meta"><span>Du ser det på hamsteren mens du skriver.</span><span class="count" id="bCount"></span></p>' + foot('Bruk de nye ordene', 'La det stå');
-    return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">Endre ordene</button>' : '') + '</dd></div>';
+    return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : o.slettet ? 'Slettet' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">Endre ordene</button>' : '') + '</dd></div>';
   }
   function addressRow() {
     if (open === 'adresse') return '<form class="form sak-skjema" id="fAdr" novalidate>' + input('bNavn', 'Hvem skal ha den?', o.mottaker, 'maxlength="80"') + input('bAdr', 'Gateadresse', o.adresse, 'maxlength="120"') +
       '<div class="field-row">' + input('bPostnr', 'Postnr.', o.postnr, 'maxlength="4" inputmode="numeric"') + input('bSted', 'Sted', o.sted, 'maxlength="60"') + '</div>' + foot('Send den hit', 'Ikke endre noe');
-    return '<div class="sak-rad"><dt>Skal til</dt><dd>' + esc(o.mottaker) + '<br>' + (o.adresse ? esc(o.adresse) + '<br>' + esc(o.postnr + ' ' + o.sted) : o.venterAdresse ? 'Adressen mangler' : 'Adressen er skrevet av ' + esc(first()) + ', så den viser vi ikke her') +
+    return '<div class="sak-rad"><dt>Skal til</dt><dd>' + (o.slettet ? 'Slettet' : esc(o.mottaker) + '<br>') + (o.slettet ? '' : o.adresse ? esc(o.adresse) + '<br>' + esc(o.postnr + ' ' + o.sted) : o.venterAdresse ? 'Adressen mangler' : 'Adressen er skrevet av ' + esc(first()) + ', så den viser vi ikke her') +
       (o.kanEndreAdresse && o.adresse ? '<button class="link" type="button" data-apne="adresse">Rett adressen</button>' : '') + '</dd></div>';
   }
   function missing() {
@@ -113,7 +114,7 @@
       });
       $('fAdr').addEventListener('submit', function (e) {
         e.preventDefault();
-        change({ navn: $('bNavn').value, adresse: $('bAdr').value, postnr: $('bPostnr').value, sted: $('bSted').value }, { navn: 'bNavn', adresse: 'bAdr', postnr: 'bPostnr', sted: 'bSted' }, function () { return 'Lagret. Den skal til ' + o.adresse + '.'; });
+        change({ navn: $('bNavn').value, adresse: $('bAdr').value, postnr: $('bPostnr').value, sted: $('bSted').value, ventet: o.venterAdresse }, { navn: 'bNavn', adresse: 'bAdr', postnr: 'bPostnr', sted: 'bSted' }, function () { return 'Lagret. Den skal til ' + o.adresse + '.'; });
       });
       $(o.adresse ? 'bNavn' : 'bAdr').focus();
     }
@@ -134,7 +135,7 @@
       o = r; open = ''; draw(done() || undefined);
       if (what.avbestill) { $('sakTittel').focus(); window.scrollTo({ top: 0 }); }
     }, function (e) {
-      if (e.kode === 'for_sent') return HH.store.getOrder(token).then(function (r) { o = r || o; open = ''; draw(e.message); }, function () { stay(e); });
+      if (e.kode === 'for_sent' || e.kode === 'besvart') return HH.store.getOrder(token).then(function (r) { o = r || o; open = ''; draw(e.message); }, function () { stay(e); });
       stay(e);
     });
     function stay(e) {

@@ -22,6 +22,12 @@
   function sitat(o) { return o.brodering ? '«' + esc(o.brodering) + '»' : 'Uten ord'; }
   function lenke(o, tekst) { return '<a href="#ordre/' + encodeURIComponent(o.nr) + '">' + esc(tekst || o.nr) + '</a>'; }
 
+  /* En hamster som alt har ord på magen, passer bare til en bestilling med de samme ordene. Er det en slik, er det den som skal brukes. */
+  function fraHylla(hylla, o) {
+    var passer = hylla.filter(function (h) { return h.hamster === o.hamster.id && (!h.ord || h.ord === o.brodering); });
+    return passer.filter(function (h) { return h.ord; })[0] || passer[0] || null;
+  }
+
   // ---------- Lappene ----------
   /* Ordene rute for rute, så det er lett å se om noe er feil. */
   V.rutetekst = function (ord) {
@@ -43,13 +49,13 @@
     hekle: function (o, tilbud) {
       return '<div class="slip-kropp">' + bilde(o) + '<div><h3>' + esc(o.hamster.navn) + '</h3><p>' + (o.brodering ? 'Får ' + sitat(o) + ' på magen' : 'Uten ord på magen') + '</p></div></div>' +
         (tilbud ? '<div class="hylletilbud">' + (tilbud.bilde ? '<img src="' + esc(tilbud.bilde) + '" alt="" width="56" height="56" loading="lazy">' : '') +
-          '<p>Nr. ' + tilbud.nr + (tilbud.navn ? ', ' + esc(tilbud.navn) + ',' : '') + ' ligger ferdig på hylla.</p><button type="button" class="knapp knapp-liten" data-hylle="' + esc(tilbud.id) + '">Bruk nr. ' + tilbud.nr + '</button></div>' : '');
+          '<p>Nr. ' + tilbud.nr + (tilbud.navn ? ', ' + esc(tilbud.navn) + ',' : '') + ' ligger ferdig på hylla' + (tilbud.ord ? ', med de samme ordene på magen' : '') + '.</p><button type="button" class="knapp knapp-liten" data-hylle="' + esc(tilbud.id) + '">Bruk nr. ' + tilbud.nr + '</button></div>' : '');
     },
     brodere: function (o) {
       return '<p class="lin">' + esc(o.brodering) + '</p><div class="slip-under"><p class="hjelp">Til ' + esc(o.hamster.navn) + '</p><button type="button" class="knapp knapp-liten" data-kopier>Kopier ordene</button></div>';
     },
     pakke: function (o) {
-      return '<div class="slip-kropp">' + bilde(o) + '<div><h3>Til ' + esc(o.mottaker) + '</h3><p>' + esc(o.hamster.navn) + '<br>' + sitat(o) + '</p><p class="hjelp">' + (o.skrevetUt ? 'Lappene er skrevet ut' : 'Lappene er ikke skrevet ut ennå') + '</p></div></div>';
+      return '<div class="slip-kropp">' + bilde(o) + '<div><h3>Til ' + esc(o.mottaker) + '</h3><p>' + esc(o.hamster.navn) + '<br>' + sitat(o) + '</p><p class="hjelp">' + (o.skrevetUt ? 'Lappene er skrevet ut' : 'Lappene er ikke skrevet ut ennå. ' + (V.kan('utskrift') ? '<a href="#utskrift/' + esc(o.id) + '">Skriv dem ut</a>' : '')) + '</p></div></div>';
     },
     sende: function (o) {
       return '<h3>Til ' + esc(o.mottaker) + ', ' + esc(o.sted) + '</h3>' + (o.meldt
@@ -65,7 +71,7 @@
     var n = o.id + ' ' + steg, f = V.frist(o), merke = '<b>' + lenke(o) + '</b>' + (D.blandet && o.prove ? ' <span class="prove">Prøve</span>' : '');
     if (ferdig[n]) return '<li class="lapp slip er-ferdig" data-id="' + esc(o.id) + '" data-steg="' + steg + '" tabindex="-1" style="min-height:' + (hoyde[n] || 0) + 'px"><p>' + merke + '</p><p class="slip-gjort">' + V.steg[steg].gjort + '</p><button type="button" class="lenke" data-angre>Angre</button></li>';
     var topp = '<div class="slip-topp"><p>' + merke + '</p><p class="frist' + (f.haster ? ' haster' : '') + '">' + f.tekst + '</p></div>';
-    if (velger === steg) return '<li class="lapp slip"><label class="slip-velg"><input type="checkbox" data-velg="' + esc(o.id) + '"' + (valgt[o.id] ? ' checked' : '') + '><span class="kun-lest">Velg ' + esc(o.nr) + '</span></label>' + topp + INNHOLD[steg](o).replace(/<button[\s\S]*?<\/button>/g, '').replace(/<div class="felt">[\s\S]*?<\/div>/g, '') + '</li>';
+    if (velger === steg) return '<li class="lapp slip"><label class="slip-velg"><input type="checkbox" data-velg="' + esc(o.id) + '"' + (valgt[o.id] ? ' checked' : '') + '><span class="kun-lest">Velg ' + esc(o.nr) + '</span></label>' + topp + INNHOLD[steg](o).replace(/<button[\s\S]*?<\/button>/g, '').replace(/<div class="felt">[\s\S]*?<\/div>/g, '').replace(/<a [\s\S]*?<\/a>/g, '') + '</li>';
     return '<li class="lapp slip" data-id="' + esc(o.id) + '" data-steg="' + steg + '" tabindex="-1">' + topp + INNHOLD[steg](o, tilbud) +
       '<div class="slip-bunn">' + (KNAPP[steg] ? KNAPP[steg](o) : o.meldt && steg === 'sende' ? '' : '<button type="button" class="knapp knapp-hoved" data-gjor>' + V.steg[steg].knapp + '</button>') + '</div></li>';
   }
@@ -98,7 +104,7 @@
     return '<section class="stasjon" aria-labelledby="h-' + steg + '"><div class="stasjon-hode"><h2 id="h-' + steg + '">' + V.steg[steg].gjor + '</h2><div class="stasjon-knapper">' + knapper + '</div></div>' +
       '<ul class="bunke">' + vis.map(function (o) {
         var t = null;
-        if (steg === 'hekle' && !ferdig[o.id + ' hekle']) hylla = hylla.filter(function (h) { if (!t && h.hamster === o.hamster.id) { t = h; return false; } return true; });
+        if (steg === 'hekle' && !ferdig[o.id + ' hekle']) { t = fraHylla(hylla, o); hylla = hylla.filter(function (h) { return h !== t; }); }
         return slip(o, steg, t);
       }).join('') + '</ul>' + (b.length > vis.length && velger !== steg ? '<p class="flere"><a class="knapp" href="#idag/' + steg + '">Vis alle ' + b.length + '</a></p>' : '') + '</section>';
   }
@@ -144,7 +150,7 @@
     var hentResten = function () { return V.api('idag').then(function (d) { D.meldinger = d.meldinger; D.hylla = d.hylla; D.sendtUka = d.sendtUka; V.teller('meldinger', (d.meldinger || []).length); }).catch(function () {}); };
 
     function gjor(ids, steg, mer) {
-      var data = Object.assign({ ids: ids, steg: steg }, mer);
+      var data = Object.assign({ ids: ids, steg: steg, rev: V.rev(ids.map(finn)) }, mer);
       ids.forEach(function (id) { var l = lapp(id, steg); if (l) hoyde[id + ' ' + steg] = l.offsetHeight; });
       return V.api('steg', data).then(function (r) {
         oppdatert(r.ordrer); ids.forEach(function (id) { ferdig[id + ' ' + steg] = true; });
@@ -159,11 +165,11 @@
       return Promise.all(hylle.map(function (o) { return V.api('laget_lagre', { id: o.laget.id, ordre: '' }); })).then(function () { return V.api('steg', { ids: ids, steg: steg, angre: true }); }).then(function (r) {
         ids.forEach(function (id) { delete ferdig[id + ' ' + steg]; });
         if (!el.isConnected && !rot.querySelector('.idag')) return V.si('Angret');     // man har gått videre til en annen side
-        oppdatert(r.ordrer); tegn(ids[0], steg); V.si('Angret. ' + (ids.length === 1 ? r.ordrer[0].nr : 'Bestillingene') + ' ligger der igjen.');
-        if (steg === 'sende' || hylle.length) hentResten();
+        oppdatert(r.ordrer); tegn(ids[0], steg); V.si('Angret. ' + (ids.length === 1 ? r.ordrer[0].nr : 'Bestillingene') + ' ligger der igjen.' + V.varslet(r.varslet));
+        if (steg === 'sende' || steg === 'hekle') hentResten();
       }).catch(V.siFeil);
     }
-    var feilet = function (b) { return function (e) { if (b.isConnected) b.disabled = false; V.siFeil(e); if (/^(rekkefolge|avbestilt|sendt|vent|finnes_ikke)$/.test(e.kode)) V.oppdater(); }; };
+    var feilet = function (b) { return function (e) { if (b.isConnected) b.disabled = false; V.siFeil(e); if (V.utdatert(e)) V.oppdater(); }; };
     var skriv = function (ordrer) { V.ga('utskrift', ordrer.map(function (o) { return o.id; }).join(',')); };
 
     el.addEventListener('input', function (e) { if (e.target.hasAttribute('data-sporing')) sporing[e.target.closest('.slip').dataset.id] = e.target.value; });
@@ -192,7 +198,7 @@
       else if ('skrivvalgte' in d) skriv(D.ordrer.filter(function (o) { return valgt[o.id]; }));
       else if (d.skriv) skriv(D.ordrer.filter(function (o) { return iKo(o) && o.steg === d.skriv; }));
       else if ('gjorvalgte' in d) {
-        var ids = Object.keys(valgt), s = velger, gaa = function () { return gjor(ids, s); };
+        var ids = Object.keys(valgt), s = velger, gaa = function () { return gjor(ids, s).catch(function (f) { if (!V.utdatert(f)) throw f; feilet(b)(f); }); };
         if (s === 'pakke') V.sporr({ tittel: 'Er alle ' + ids.length + ' pakket?', tekst: 'Har du sett at riktig lapp henger på riktig hamster, og at navnet på pakken stemmer? Er du i tvil, bruk «Skann for å pakke».', ja: 'Ja, alle er pakket', utfor: gaa });
         else { b.disabled = true; gaa().catch(feilet(b)); }
       }

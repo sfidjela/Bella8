@@ -57,6 +57,10 @@
   V.api = function (handling, data) {
     return V.kall('verksted/' + handling, data || {}).catch(function (e) { if (e.status === 401) V.loggInn(); throw e; });
   };
+  /* Stempelet på bestillingene slik de vises her. Er en av dem endret i mellomtiden, svarer API-et «endret», og den må ses over på nytt. */
+  V.rev = function (ordrer) { var r = {}; ordrer.forEach(function (o) { if (o) r[o.id] = o.rev; }); return r; };
+  /* Feil som betyr at skjermen viser noe gammelt. Da hentes siden på nytt. */
+  V.utdatert = function (e) { return /^(endret|rekkefolge|avbestilt|sendt|vent|opptatt|finnes_ikke|ikke_betalt|meldt)$/.test(e.kode); };
   /* Bilde fra kamera eller filer → krympet til maks `kant` piksler, uten sted og annen skjult informasjon → lagret. Gir {path, bilde}. */
   V.lagreBilde = function (fil, kant) {
     return createImageBitmap(fil, { imageOrientation: 'from-image' }).catch(function () { throw feil('filtype', 'Dette bildet klarte vi ikke å åpne. Prøv et vanlig bilde (JPG eller PNG).'); }).then(function (b) {
@@ -110,6 +114,7 @@
         [].forEach.call(form.querySelectorAll('.feil'), function (p) { p.hidden = true; });
         hoved.disabled = true;
         Promise.resolve().then(function () { return o.utfor ? o.utfor(v) : v; }).then(function (r) { svar = r === undefined ? v : r; d.close(); }, function (err) {
+          if (err.kode === 'endret') { d.close(); V.siFeil(err); return V.oppdater(); }      // det man svarte på, gjelder ikke lenger
           hoved.disabled = false;
           var inn = err.felt && form.elements[err.felt], p = inn ? inn.parentNode.querySelector('.feil') : form.querySelector('[data-feil]');
           p.textContent = err.message; p.hidden = false; if (inn) { inn.setAttribute('aria-invalid', 'true'); inn.focus(); }

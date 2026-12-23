@@ -332,7 +332,7 @@ async function run(label, contextOpts) {
   check(/Ingen penger er trukket/.test(kvitt) && /ingen hamster blir sendt/.test(kvitt), 'bekreftelsen sier tydelig at det er en prøve');
   const nr = (kvitt.match(/TEST-\d+/) || [])[0], o1 = await ordre(nr);
   check(o1 && o1.recipient_name === 'Ola Nordmann' && o1.address === 'Storgata 1' && o1.price_total === 449 && o1.brand === 'frekk', 'bestillingen ' + nr + ' ligger hos oss, med riktig mottaker og sum');
-  check(/Den sendes senest [a-zø]+dag \d+\. [a-z]+\./.test(kvitt), 'kvitteringen sier når den sendes', (kvitt.match(/Den sendes[^.]*\.[^.]*\./) || [])[0]);
+  check(/ville vi sendt den senest [a-zø]+dag \d+\. [a-z]+\./.test(kvitt), 'kvitteringen sier når den ville blitt sendt', (kvitt.match(/ville vi sendt[^.]*\.[^.]*\./) || [])[0]);
   const qrDark = await page.evaluate(() => {
     const c = document.getElementById('qrCanvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 80) dark++; return dark / (d.length / 4);

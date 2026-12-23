@@ -63,7 +63,9 @@ for (const [navn, mer, felt] of [
   ['navn mangler når det skal vises', { hilsen: { type: 'tekst', visAvsender: true, avsender: '' } }, 'avsender'], ['lyd uten fil', { hilsen: { type: 'lyd' } }, 'hilsen'], ['for lang brodering', { brodering: 'x'.repeat(21) }, 'brodering']
 ]) { const r = await k.api('bestilling', ordre(mer)); lik(navn, [r.s, r.j.feil?.felt], [400, felt]); k.ip = '10.0.1.' + (++ipNr); }
 const styre = await k.api('bestilling', ordre({ brodering: ' Hei\u202e\n\tdu ', epost: 'a@b.no' })); lik('styretegn fjernes fra magen', styre.j.brodering, 'Hei du');
-er('20 tegn med æøå og emoji går', (await k.api('bestilling', ordre({ brodering: 'æøå🐹👩‍👩‍👧 blåbærsyltetøy' }))).s === 201);
+er('20 tegn med æøå og vanlige tegn går', (await k.api('bestilling', ordre({ brodering: 'æøå é #1! *100 & Ø?' }))).s === 201);
+for (const t of ['Hei 🐹', 'Hei ♥', '👩‍👩‍👧', '🇳🇴']) lik('emoji kan ikke broderes: ' + t, (await k.api('bestilling', ordre({ brodering: t }))).j.feil?.kode, 'emoji');
+er('i hilsenen går de fint', (await k.api('bestilling', ordre({ hilsen: { type: 'tekst', tekst: 'Klem 👩‍👩‍👧 ♥', visAvsender: false } }))).j.hilsen?.tekst === 'Klem 👩‍👩‍👧 ♥');
 const uten = await k.api('bestilling', ordre({ brodering: '' })); lik('uten ord koster det samme', uten.j.pris.sum, 449);
 
 // ---------- Lyd ----------
@@ -95,7 +97,17 @@ lik('mottakeren retter en skrivefeil', (await gjest.api('adresse/lagre', { nokke
 lik('da må lappene skrives ut på nytt', (({ address: a, printed_at: b }) => [a, b])((await db`select address, printed_at from hh.orders where no = ${o2.nr}`)[0]), ['Bryggen 15', null]);
 await db`update hh.orders set packed_at = now() where no = ${o2.nr}`;
 lik('men ikke når pakken er lukket', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Ond vei 9', postnr: '0001', sted: 'Oslo' })).j.feil?.kode, 'for_sent');
+lik('og svaret røper ikke om adressen er riktig', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Bryggen 15', postnr: '5003', sted: 'Bergen' })).j.feil?.kode, 'for_sent');
 lik('og da står adressen', (await db`update hh.orders set packed_at = null where no = ${o2.nr} returning address`)[0].address, 'Bryggen 15');
+// Verkstedet kan pakke mens de venter på adressen. Da må den kunne skrives etterpå, av mottakeren eller av kjøperen.
+for (const [hvem, skriv] of [['mottakeren', (o) => gjest.api('adresse/lagre', { nokkel: o.adresseNokkel, adresse: 'Fjellveien 2', postnr: '5700', sted: 'Voss' })], ['kjøperen', (o) => gjest.api('min/endre', { nokkel: o.bestillingNokkel, navn: 'Kari Lie', adresse: 'Fjellveien 2', postnr: '5700', sted: 'Voss', ventet: true })]]) {
+  const o = (await k.api('bestilling', ordre({ mottaker: { navn: 'Kari Lie', modus: 'spor', mobil: '41234567' } }))).j; await db`update hh.orders set packed_at = now(), printed_at = now() where no = ${o.nr}`;
+  lik('pakket uten adresse: siden lar ' + hvem + ' skrive den', [(await gjest.api('adresse', { nokkel: o.adresseNokkel })).j.kanEndre, (await gjest.api('min', { nokkel: o.bestillingNokkel })).j.kanEndreAdresse], [true, true]);
+  lik('pakket uten adresse: ' + hvem + ' skriver den', [(await skriv(o)).s, ...Object.values((await db`select address, printed_at from hh.orders where no = ${o.nr}`)[0])], [200, 'Fjellveien 2', null]);
+  lik('så er den låst', (await gjest.api('min', { nokkel: o.bestillingNokkel })).j.kanEndreAdresse, false);
+}
+for (const side of ['varm', 'frekk']) { const o = (await k.api('bestilling', ordre({ side, mottaker: { navn: 'Christopher Lie', modus: 'spor', mobil: '41234567' } }))).j, t = (await db`select m.body from hh.messages m join hh.orders o on o.id = m.order_id where o.no = ${o.nr} and m.kind = 'spor_adresse'`)[0].body;
+  er('spørsmålet om adressen er én SMS, og sier at det er en prøve: ' + side, t.startsWith('Prøve: Hei Christopher! ') && t.replace('Prøve: ', '').replace(BASE, 'https://heklahamster.no').length <= 160, t); }
 lik('kjøperen ser adressen de skrev selv', (await gjest.api('min', { nokkel: r1.j.bestillingNokkel })).j.adresse, 'Storgata 1');
 
 // ---------- Første eier ----------
@@ -111,6 +123,7 @@ er('ingen kan registrere seg selv', await db`insert into auth.users (email) valu
 const inn2 = new Klient();
 lik('feil passord', (await inn2.api('inn', { epost: 'eier@eksempel.no', passord: 'feil' })).s, 401);
 lik('logge inn', (await inn2.api('inn', { epost: ' EIER@eksempel.no ', passord: 'garn-og-tre-nøster' })).j.navn, 'Eva Eier');
+er('innloggingen varer i 30 dager fra sist den ble brukt', (await inn2.api('meg')).s === 200 && /hh_okt=.{64}; .*Max-Age=\d{7}/i.test(inn2.satt[0] || ''), inn2.satt[0]);
 await inn2.api('ut', {}); lik('logget ut', (await inn2.api('meg')).s, 401);
 
 // ---------- Fra ny til sendt ----------
@@ -146,10 +159,14 @@ lik('søk med prosenttegn', (await eier.v('ordrer', { filter: 'alle', sok: '%' }
 
 // ---------- Kjøperen ----------
 const min = uten.j.bestillingNokkel, min2 = styre.j.bestillingNokkel;
+lik('en tom mage kan få ord', [(await gjest.api('min', { nokkel: min })).j.kanEndreOrd, (await gjest.api('min/endre', { nokkel: min, brodering: 'Hei' })).j.brodering], [true, 'Hei']);
+lik('emoji stoppes også når ordene endres', (await gjest.api('min/endre', { nokkel: min, brodering: 'Hei 🐹' })).j.feil?.felt, 'brodering');
+lik('siden sier hva slags hilsen som ble med, men ikke hva som står der', (({ hilsen: h, ...r }) => [h, /tenker på deg/.test(JSON.stringify(r))])((await gjest.api('min', { nokkel: min2 })).j), ['tekst', false]);
 er('min bestilling', (await gjest.api('min', { nokkel: min2 })).j.kanEndreOrd === true);
 lik('endre ordene', (await gjest.api('min/endre', { nokkel: min2, brodering: 'Unnskyld' })).j.brodering, 'Unnskyld');
 const mid = (await db`select id from hh.orders where no = ${styre.j.nr}`)[0].id;
-await eier.v('steg', { ids: [mid], steg: 'hekle' }); await eier.v('steg', { ids: [mid], steg: 'brodere' });
+lik('nye ord må sjekkes før de broderes', (await eier.v('steg', { ids: [mid], steg: 'hekle' }), await eier.v('steg', { ids: [mid], steg: 'brodere' })).j.feil?.kode, 'rekkefolge');
+await eier.v('steg', { ids: [mid], steg: 'sjekk' }); await eier.v('steg', { ids: [mid], steg: 'brodere' });
 lik('for sent å endre ordene', (await gjest.api('min/endre', { nokkel: min2, brodering: 'Nei' })).s, 409);
 const melding = async (nr, type) => (await eier.v('ordre', { id: nr })).j.meldinger.find((m) => m.type === type);
 await eier.v('ordre_endre', { id: mid, brodering: 'Sett deg', epost: 'ny@eksempel.no' });
@@ -182,7 +199,7 @@ lik('ikke bilde', (await eier.v('bilde', { mime: 'image/svg+xml' })).s, 400);
 lik('hamster uten bilde kan ikke vises', (await eier.v('hamster_lagre', { navn: 'Rarehamsteren', aktiv: true })).j.feil?.felt, 'bilde');
 const ny = (await eier.v('hamster_lagre', { navn: 'Rarehamsteren', bildePath: bilde.path, mage: { x: 50, y: 60, w: 40 }, aktiv: true, tekster: { varm: { line: 'Er litt rar.' }, frekk: { line: 'Rar.', mark: 'x' } } })).j;
 er('ny hamster i butikken', (await k.api('innhold?side=varm')).j.hamstere.some((h) => h.id === ny.id && h.tekst.line === 'Er litt rar.' && h.bilde === bilde.bilde));
-const laget = (await eier.v('laget_lagre', { hamster: 'skjev', bildePath: bilde.path, publisert: true, lagetAv: 'Hanne' })).j, vist = (await k.api('innhold?side=frekk')).j;
+const laget = (await eier.v('laget_lagre', { hamster: 'polse', bildePath: bilde.path, publisert: true, lagetAv: 'Hanne' })).j, vist = (await k.api('innhold?side=frekk')).j;
 er('laget hamster vises på nettsiden, uten navn på den som laget den', vist.laget.length === 1 && !JSON.stringify(vist).includes('Hanne'));
 await eier.v('laget_lagre', { id: laget.id, ordre: (await db`select id from hh.orders where no = ${o2.nr}`)[0].id });
 lik('fra hylla til bestilling', (await eier.v('ordre', { id: o2.nr })).j.laget?.nr, laget.nr);
@@ -199,7 +216,7 @@ const mal = (await eier.v('maler')).j.maler.find((m) => m.type === 'spor_adresse
 const spor = await k.api('bestilling', ordre({ mottaker: { modus: 'spor', navn: 'Liv Hansen', mobil: '900 00 000' } }));
 lik('adressen: skrevet, ikke spurt ennå', (({ adresseMeldingKlar: a, adresseSpurt: b }) => [a, b])((await eier.v('ordre', { id: spor.j.nr })).j), [true, null]);
 const etter = (await eier.v('mal_lagre', { type: 'spor_adresse', side: 'varm', emne: '', tekst: 'Hei {{fornavn}}! {{adresselenke}}' })).j.maler.find((m) => m.type === 'spor_adresse' && m.side === 'varm');
-er('ny mal gjelder også det som ligger klart, og originalen huskes', /^Hei Liv! http/.test((await melding(spor.j.nr, 'spor_adresse')).tekst) && etter.originalTekst === mal.tekst);
+er('ny mal gjelder også det som ligger klart, og originalen huskes', /^Prøve: Hei Liv! http/.test((await melding(spor.j.nr, 'spor_adresse')).tekst) && etter.originalTekst === mal.tekst);
 await eier.v('melding', { id: (await melding(spor.j.nr, 'spor_adresse')).id, status: 'sendt' });
 er('adressen: spurt', (await eier.v('ordre', { id: spor.j.nr })).j.adresseSpurt !== null);
 const lur = await k.api('bestilling', ordre({ brodering: '{{adresselenke}}' })); er('kunden kan ikke skrive felter inn i meldingene', !/adresse\.html/.test((await melding(lur.j.nr, 'bekreftelse')).tekst));
@@ -207,15 +224,76 @@ er('ingen hemmeligheter i innstillingene', !/"dor"|"rydd"/.test(JSON.stringify((
 er('tall', (await eier.v('tall', { prove: true })).j.bestillinger > 3); er('eksport', (await eier.v('eksport', { prove: true })).j.rader.every((r) => /hamsteren$/.test(r.type) && r.hamster === 449));
 lik('ukjent handling', (await eier.v('finnes_ikke')).s, 400);
 
+// ---------- To som jobber samtidig ----------
+const nyordre = async (mer) => { k.ip = '10.0.2.' + (++ipNr); const r = (await k.api('bestilling', ordre(mer))).j; return { ...r, id: (await db`select id from hh.orders where no = ${r.nr}`)[0].id }; };
+const se = async (o) => (await eier.v('ordre', { id: o.id })).j, gjor = async (o, ...s) => { let r; for (const x of s) r = await eier.v('steg', { ids: [o.id], steg: x }); return r; };
+const p1 = await nyordre({ mottaker: { navn: 'Aud Berg', modus: 'spor', mobil: '41234567' } }), forst = await se(p1);
+await gjest.api('adresse/lagre', { nokkel: p1.adresseNokkel, adresse: 'Rett vei 1', postnr: '5003', sted: 'Bergen' });
+lik('siden sto åpen: steget stoppes når adressen er ny', (await eier.v('steg', { ids: [p1.id], steg: 'sjekk', rev: { [p1.id]: forst.rev } })).j.feil?.kode, 'endret');
+lik('og kjøperen skriver ikke over det mottakeren svarte', (await gjest.api('min/endre', { nokkel: p1.bestillingNokkel, navn: 'Aud Berg', adresse: 'Feil vei 9', postnr: '0155', sted: 'Oslo', ventet: true })).j.feil?.kode, 'besvart');
+lik('adressen er mottakerens', (await se(p1)).adresse, 'Rett vei 1');
+const lest = await se(p1); lik('med riktig stempel går det', (await eier.v('steg', { ids: [p1.id], steg: 'sjekk', rev: { [p1.id]: lest.rev } })).s, 200);
+await gjor(p1, 'hekle', 'brodere'); await eier.v('lapper', { ids: [p1.id], skrevetUt: true, rev: { [p1.id]: lest.rev } }); await gjor(p1, 'pakke');
+await eier.v('ordre_endre', { id: p1.id, adresse: 'Ny vei 2', postnr: '5003', sted: 'Bergen' }); const flyttet = await se(p1);
+lik('ny adresse etter pakking: ny lapp og pakkes på nytt', [flyttet.steg, flyttet.skrevetUt], ['pakke', null]);
+er('den gamle adressen står i loggen', flyttet.logg.some((l) => /før: Aud Berg, Rett vei 1, 5003 Bergen/.test(l.tekst)));
+lik('gamle lapper kan ikke merkes som skrevet ut', (await eier.v('lapper', { ids: [p1.id], skrevetUt: true, rev: { [p1.id]: lest.rev } })).j.feil?.kode, 'endret');
+await gjor(p1, 'pakke', 'sende'); lik('en sendt pakke kan ikke få ny adresse', (await eier.v('ordre_endre', { id: p1.id, adresse: 'X', postnr: '0155', sted: 'Oslo' })).j.feil?.kode, 'sendt');
+lik('men sporingsnummeret kan legges til', (await eier.v('ordre_endre', { id: p1.id, sporing: 'CS 1' })).j.sporing, 'CS1');
+const p2 = await nyordre({}); await gjor(p2, 'sjekk', 'hekle', 'brodere', 'pakke');
+lik('bare det siste steget kan angres', (await eier.v('steg', { ids: [p2.id], steg: 'hekle', angre: true })).j.feil?.kode, 'rekkefolge');
+for (const [navn, frist] of [['en dag som er passert', '2026-01-05'], ['en søndag', '2027-08-01']]) lik('fristen kan ikke være ' + navn, (await eier.v('ordre_endre', { id: p2.id, frist })).j.feil?.felt, 'frist');
+
+// ---------- Hylla: en heklet hamster forsvinner ikke ----------
+const hylla = async () => (await eier.v('laget')).j.laget;
+const bort = (await eier.v('avbestill', { id: p2.id, grunn: 'Angret seg' })).j, paa = (await hylla()).find((m) => m.nr === bort.paaHylla);
+lik('avbestilt etter brodering: på hylla med ordene på', [paa?.ord, paa?.hamster, paa?.ordre], ['Glad i deg', 'skjev', null]);
+const p3 = await nyordre({ brodering: 'Noe annet' }), p4 = await nyordre({}), p5 = await nyordre({ hamster: 'polse' });
+lik('den passer ikke til andre ord', (await eier.v('laget_lagre', { id: paa.id, ordre: p3.id })).j.feil?.kode, 'opptatt');
+lik('og ikke til en annen hamster', (await eier.v('laget_lagre', { id: paa.id, ordre: p5.id })).j.feil?.kode, 'opptatt');
+await eier.v('laget_lagre', { id: paa.id, ordre: p4.id }); lik('samme ord: heklet og brodert på én gang', (({ hekle, brodere }) => [!!hekle, !!brodere])((await se(p4)).gjort), [true, true]);
+lik('samme hamster kan ikke gå til to', (await eier.v('laget_lagre', { id: paa.id, ordre: p2.id })).s, 404);
+await eier.v('avbestill', { id: p2.id, angre: true }); lik('tatt opp igjen, men hamsteren er brukt: må hekles på nytt', (await se(p2)).gjort.hekle, null);
+await eier.v('avbestill', { id: p4.id }); await eier.v('avbestill', { id: p4.id, angre: true }); lik('angret med en gang: får hamsteren sin tilbake', (await se(p4)).laget?.nr, paa.nr);
+await gjor(p3, 'sjekk', 'hekle'); const foer = (await hylla()).length; await eier.v('ordre_endre', { id: p3.id, hamster: 'polse' });
+lik('byttet hamster: den gamle på hylla, og en ny må hekles', [(await hylla()).length - foer, (await se(p3)).gjort.hekle], [1, null]);
+await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); er('byttet tilbake: den som var heklet, er der ennå', (await se(p3)).gjort.hekle !== null);
+
+// ---------- Tapt svar, og meldinger ----------
+const tapt = ordre({ brodering: 'Første' }); await k.api('bestilling', tapt); const rettet = ordre({ brodering: 'Andre', forrigeRef: [tapt.klientRef] }), sv = (await k.api('bestilling', rettet)).j;
+lik('tapt svar og rettet innhold gir én hamster', [sv.brodering, sv.forste, (await db`select count(*)::int n from hh.orders where client_ref in (${tapt.klientRef}, ${rettet.klientRef})`)[0].n], ['Første', true, 1]);
+const kom = (await k.api('bestilling', ordre({ brodering: 'Andre', forrigeRef: [crypto.randomUUID()] }))).j; lik('kom den første aldri frem, gjelder den nye', [kom.brodering, 'forste' in kom], ['Andre', false]);
+const p6 = await nyordre({ mottaker: { navn: 'Siv Dahl', modus: 'spor', mobil: '41234567' } }); await Promise.all([1, 2, 3].map(() => eier.v('melding_ny', { id: p6.id, type: 'spor_adresse' })));
+lik('tre trykk gir ikke tre meldinger', (await se(p6)).meldinger.filter((m) => m.type === 'spor_adresse' && m.status === 'klar').length, 1);
+lik('en melding som ikke passer, kan ikke lages', (await eier.v('melding_ny', { id: p6.id, type: 'sendt' })).j.feil?.kode, 'ugyldig');
+lik('felt med feil i klammene lagres ikke', (await eier.v('mal_lagre', { type: 'bekreftelse', side: 'varm', emne: 'Hei', tekst: 'Hei {fornavn}} {{bestillingslenke}}' })).j.feil?.felt, 'tekst');
+await Promise.all([p3, p4, p5, p6].flatMap((o) => [eier.v('steg', { ids: [p3.id, p4.id, p5.id, p6.id], steg: 'sjekk' }), eier.v('steg', { ids: [p6.id, p5.id, p4.id, p3.id], steg: 'sjekk' }), eier.v('steg', { ids: [o.id], steg: 'sjekk' })])).then((r) => lik('mange på en gang i ulik rekkefølge', r.map((x) => x.s).filter((s) => s !== 200), []));
+
 // ---------- Dato, rydding og brems ----------
 lik('virkedager i romjula', (await db`select hh.add_workdays('2026-12-23', 5)::text as r`)[0].r, '2027-01-05');
 lik('virkedager i påsken', (await db`select hh.add_workdays('2027-03-24', 1)::text as r`)[0].r, '2027-03-30');
 await db`insert into hh.uploads (path, kind, created_at) values ('gammel/fil', 'lyd', now() - interval '2 days')`;
 const nokkel = (await db`select value #>> '{}' as r from hh.settings where key = 'rydd'`)[0].r;
 lik('rydding', await (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}', headers: { 'x-hh-rydd': nokkel } })).json(), { slettet: 1 });
+// Når fristen for navn og adresse er ute, skal det ikke stå igjen noe om noen. Regnskapet beholder nummer, dato og pris.
+const natt = async () => (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}', headers: { 'x-hh-rydd': nokkel } })).json();
+await db`insert into storage.objects (bucket_id, name, created_at) values ('hilsener', 'glemt/fil', now() - interval '2 days'), ('hilsener', 'fersk/fil', now())`;
+lik('en glemt fil ryddes, en fersk får være', [await natt(), (await db`select name from storage.objects where bucket_id = 'hilsener' and name in ('glemt/fil', 'fersk/fil')`).map((r) => r.name)], [{ slettet: 1 }, ['fersk/fil']]);
+await eier.v('notat', { id: p1.id, tekst: 'Aud ringte fra 41234567' });
+await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: 30, hilsenDager: 30 } }); await natt();
+er('før fristen står alt', (await se(p1)).adresse === 'Ny vei 2');
+await db`update hh.orders set shipped_at = now() - interval '40 days' where id = ${p1.id}`; await natt(); const rest = await se(p1);
+er('etter fristen er alt om personene borte', !/Aud|Berg|vei|Bergen|41234567|eksempel|Glad i deg/i.test(JSON.stringify(rest)) && rest.nr === p1.nr && rest.priser.sum === 449, JSON.stringify(rest));
+const g1 = (await db`select body, sender_name, media_path from hh.greetings where order_id = ${p1.id}`)[0]; lik('og hilsenen er borte', [g1.body, g1.sender_name, g1.media_path], ['', '', null]);
+const sl = (await gjest.api('min', { nokkel: p1.bestillingNokkel })).j; lik('kjøperens side sier at det er slettet', [sl.slettet, sl.steg, sl.mottaker, sl.brodering], [true, 'sendt', '', '']);
+await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: '', hilsenDager: '' } }); await db`delete from storage.objects where name = 'fersk/fil'`;
 lik('rydding uten nøkkel', (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}' })).status, 403);
 const plage = new Klient(); let sperret = 0; for (let i = 0; i < 18; i++) if ((await plage.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i })).s === 429) sperret++;
 er('gjetting av passord bremses', sperret >= 3, sperret);
+const plage2 = new Klient(); for (let i = 0; i < 12; i++) await plage2.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i });
+const eva = { epost: 'eier@eksempel.no', passord: 'helt-nytt-langt-passord' }, kjent = new Klient(), ukjent = new Klient(); kjent.ip = eier.ip;
+lik('andre kan ikke stenge oss ute der vi pleier å være', (await kjent.api('inn', eva)).s, 200);
+const nei = await ukjent.api('inn', eva); er('fra et nytt sted må man vente, og får vite hva man kan gjøre', nei.s === 429 && /Vent et kvarter/.test(nei.j.feil.melding), JSON.stringify(nei.j));
 const antall = (await db`select count(*)::int as n from hh.orders`)[0].n, rydd = await eier.v('rydd_prove');
 lik('prøvebestillinger kan ryddes bort', [rydd.j.slettet, (await eier.v('idag')).j.ordrer.length], [antall, 0]);
 lik('filene er også borte', (await db`select count(*)::int as n from storage.objects where bucket_id = 'hilsener'`)[0].n, 0);

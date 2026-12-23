@@ -45,9 +45,9 @@
       method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer',
       signal: ctrl ? ctrl.signal : undefined, headers: data ? { 'content-type': 'application/json', 'x-hh': '1' } : {}
     }).catch(function () {
-      throw feil('nett', navigator.onLine === false ? 'Du er uten nett akkurat nå. Det du har skrevet er trygt.' : 'Vi får ikke kontakt akkurat nå. Det du har skrevet er trygt. Prøv en gang til.');
+      throw feil('nett', navigator.onLine === false ? 'Du er uten nett akkurat nå. Det du har skrevet, er trygt.' : 'Vi får ikke kontakt akkurat nå. Det du har skrevet, er trygt. Prøv en gang til.');
     }).then(function (r) {
-      return r.json().catch(function () { throw feil('server', 'Noe gikk galt hos oss. Det du har skrevet er trygt. Prøv en gang til.', '', r.status); }).then(function (j) {
+      return r.json().catch(function () { throw feil('server', 'Noe gikk galt hos oss. Det du har skrevet, er trygt. Prøv en gang til.', '', r.status); }).then(function (j) {
         if (r.ok) return j;
         var f = j.feil || {};
         throw feil(f.kode || 'server', f.melding || 'Noe gikk galt hos oss. Prøv en gang til.', f.felt, r.status);
@@ -92,7 +92,8 @@
 
     /* ----- Bestill -----
        opts.onProgress(0–1) mens lyd eller video sendes. Avvises med en feil som har .kode, .felt og en lesbar melding.
-       Samme innhold sendt to ganger (dobbelttrykk, dårlig nett) gir samme bestilling. */
+       Samme innhold sendt to ganger (dobbelttrykk, dårlig nett) gir samme bestilling.
+       Fikk vi aldri svar, og kunden rettet noe før neste forsøk, spør vi om den første likevel kom frem. Da er svaret den, med .forste = true. */
     createOrder: function (draft, mediaFile, opts) {
       opts = opts || {};
       var spor = draft.addrMode === 'spor', type = draft.greetType;
@@ -102,16 +103,21 @@
           hilsen: { type: type, tekst: type === 'tekst' ? draft.greetText : '', opplasting: fil, visAvsender: !!draft.reveal, avsender: draft.reveal ? draft.senderName : '' },
           mottaker: spor ? { modus: 'spor', navn: draft.toName, mobil: draft.toPhone } : { modus: 'har', navn: draft.toName, adresse: draft.toAddress, postnr: draft.toZip, sted: draft.toCity }
         };
-        var innhold = JSON.stringify(inn), ref = lsGet(REF_KEY);
+        // Filen får nytt nummer når den lastes opp på nytt. Den er likevel den samme.
+        var innhold = JSON.stringify(inn, function (k, v) { return k === 'opplasting' && v ? mediaFile.size + mediaFile.type : v; }), ref = lsGet(REF_KEY);
         if (!ref || ref.innhold !== innhold) {
-          ref = { innhold: innhold, id: crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); }) };
+          ref = { innhold: innhold, ubesvart: ref ? (ref.ubesvart || []).concat(ref.venter ? ref.id : []).slice(-5) : [], id: crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); }) };
           lsSet(REF_KEY, ref);
         }
-        inn.klientRef = ref.id;
-        return api('bestilling', inn);
+        inn.klientRef = ref.id; if (ref.ubesvart && ref.ubesvart.length) inn.forrigeRef = ref.ubesvart;
+        return api('bestilling', inn).catch(function (e) {
+          if (e.kode === 'nett' || e.kode === 'server') { ref.venter = true; lsSet(REF_KEY, ref); }      // den kan ha kommet frem
+          throw e;
+        });
       }).then(function (r) {
         lsDel(REF_KEY); sendt = { file: null, id: null };
         return {
+          forste: !!r.forste,
           order: { id: r.nr, brand: r.side, createdAt: r.opprettet, test: r.prove, productId: r.hamster, embroidery: r.brodering, priceNok: r.pris.sum,
             priceLines: { base: r.pris.hamster, embroidery: r.pris.brodering, shipping: r.pris.frakt, total: r.pris.sum },
             greetingToken: r.hilsenNokkel, greetingType: r.hilsen.type, addressToken: r.adresseNokkel || '', orderToken: r.bestillingNokkel,

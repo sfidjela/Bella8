@@ -5,23 +5,24 @@
 (function () {
   var cfg = HH.config, esc = HH.esc;
 
+  // Gir en liste, eller null når registeret ikke svarer. Tom liste betyr at det ikke finnes noe treff.
   function search(params) {
-    if (!cfg.addressApi || !window.fetch) return Promise.resolve([]);
+    if (!cfg.addressApi || !window.fetch) return Promise.resolve(null);
     var qs = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
     return fetch(cfg.addressApi + '?' + qs, { headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : { adresser: [] }; })
-      .then(function (d) { return (d && d.adresser) || []; })
-      .catch(function () { return []; });
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return d && Array.isArray(d.adresser) ? d.adresser : null; })
+      .catch(function () { return null; });
   }
 
   function title(s) {   // «OSLO» → «Oslo», «NORDRE FOLLO» → «Nordre Follo»
     return String(s || '').toLowerCase().replace(/(^|[\s-])([a-zæøå])/g, function (m, a, b) { return a + b.toUpperCase(); });
   }
 
-  /* Poststed fra postnummer. */
+  /* Poststed fra postnummer. Tomt når ingen gateadresse har nummeret (det kan være et postboksnummer), null når vi ikke fikk svar. */
   HH.postalLookup = function (zip) {
-    if (!/^\d{4}$/.test(zip)) return Promise.resolve('');
-    return search({ postnummer: zip, treffPerSide: 1, side: 0 }).then(function (a) { return a[0] ? title(a[0].poststed) : ''; });
+    if (!/^\d{4}$/.test(zip)) return Promise.resolve(null);
+    return search({ postnummer: zip, treffPerSide: 1, side: 0 }).then(function (a) { return a && (a[0] ? title(a[0].poststed) : ''); });
   };
 
   /* Forslag mens kunden skriver. onPick får { address, zip, city }. */
@@ -40,7 +41,7 @@
       list.innerHTML = items.map(function (a, i) {
         return '<li role="option" id="' + list.id + i + '" data-i="' + i + '" aria-selected="' + (i === active) + '">' +
           '<b>' + esc(a.address) + '</b> <span>' + esc(a.zip + ' ' + a.city) + '</span></li>';
-      }).join('');
+      }).join('') + (items.length > 3 ? '<li class="suggest-tips" role="presentation">Ser du den ikke? Skriv stedet også.</li>' : '');
       list.hidden = !items.length;
       input.setAttribute('aria-expanded', String(!!items.length));
       if (active >= 0) input.setAttribute('aria-activedescendant', list.id + active); else input.removeAttribute('aria-activedescendant');
@@ -56,7 +57,7 @@
         search({ sok: q + '*', treffPerSide: 8, side: 0, asciiKompatibel: 'false' }).then(function (res) {
           if (mine !== seq || document.activeElement !== input) return;   // et nyere søk er på vei, eller kunden har gått videre
           var seen = {};
-          items = res.map(function (r) { return { address: r.adressetekst, zip: r.postnummer, city: title(r.poststed) }; })
+          items = (res || []).map(function (r) { return { address: r.adressetekst, zip: r.postnummer, city: title(r.poststed) }; })
             .filter(function (a) { var k = a.address + a.zip; if (!a.address || seen[k]) return false; seen[k] = 1; return true; });
           active = -1; render();
           if (items.length) list.scrollIntoView({ block: 'nearest' });   // på små skjermer havner listen ellers bak bunnlinjen

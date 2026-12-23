@@ -82,7 +82,7 @@ async function api(request, context, url) {
       headers: { 'content-type': 'application/json', 'x-hh-dor': Netlify.env.get('HH_DOR') || '', 'x-hh-ip': context.ip || '', 'x-hh-okt': kake(request, 'hh_okt') }
     });
   } catch {
-    return feil(502, 'server', 'Vi får ikke kontakt akkurat nå. Det du har skrevet er trygt. Prøv igjen om litt.');
+    return feil(502, 'server', 'Vi får ikke kontakt akkurat nå. Det du har skrevet, er trygt. Prøv igjen om litt.');
   }
   const hoder = new Headers({ 'content-type': svar.headers.get('content-type') || 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' });
   const okt = svar.headers.get('x-hh-okt');

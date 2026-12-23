@@ -702,7 +702,7 @@
     if (sender) return;
     if (cfg.paymentEnabled) {
       // Her kobles Vipps på: send kunden til betaling, og vis kvitteringen først når betalingen er bekreftet.
-      showErr(null, 'barErr', 'Betalingen er ikke klar ennå. Det du har fylt ut er trygt.');
+      showErr(null, 'barErr', 'Betalingen er ikke klar ennå. Det du har fylt ut, er trygt.');
       return;
     }
     clearErr('bar');
@@ -743,7 +743,7 @@
       HH.store.refreshContent().then(function () { tegnPriser(); tegnOppsummering(); renderBar(); }, function () {}).then(function () { showErr(null, 'barErr', e.message); $('summary').querySelector('.summary-total').classList.add('er-ny'); });
       return;
     }
-    showErr(null, 'barErr', e.message || 'Noe gikk galt. Det du har skrevet er trygt. Prøv en gang til.');
+    showErr(null, 'barErr', e.message || 'Noe gikk galt. Det du har skrevet, er trygt. Prøv en gang til.');
     if (e.kode === 'nett' || e.kode === 'server') $('flowNext').textContent = 'Prøv igjen';
   }
 
@@ -785,6 +785,7 @@
       '<p class="done-lead">' + (o.test
         ? 'Dette var en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt. Alt under er slik det blir når vi åpner.'
         : 'Kvitteringen kommer til ' + esc(o.buyerEmail) + '.') + '</p>' +
+      (lastOrder.forste ? '<p class="note">Den første bestillingen din kom frem likevel, så vi lager bare én. Det du rettet etterpå, er ikke med. Rett det på «Følg bestillingen».</p>' : '') +
       '<div class="done-grid"><div class="heng">' +
         HH.hamsterFigure(p, o.embroidery, { cls: 'done-fig' }) +
         '<svg class="snor" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/></svg>' +
