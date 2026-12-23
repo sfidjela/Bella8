@@ -116,7 +116,7 @@ async function run(label, vis) {
   check(await til(async () => /Stemmer alt/.test(await page.locator('#innhold h1').innerText()), 15000), 'kameraet leser QR-koden på hamsteren');
   const k = await page.locator('.kontroll').innerText().catch(() => '');
   check(/Stripehamsteren/.test(k) && /Du er savnet/.test(k) && /Ingrid Prøve/.test(k) && /Eksempelveien 4/.test(k) && k.includes('hører til ' + o.nr), 'hamster, ord, navn og adresse vises samlet');
-  check(await page.evaluate(() => [...document.querySelectorAll('.kontroll img')].every(i => i.complete && i.naturalWidth > 0)), 'bildet av hamsteren er lastet');
+  check(await page.waitForFunction(() => { const l = [...document.querySelectorAll('.kontroll img')]; return l.length && l.every(i => i.complete && i.naturalWidth > 0); }, null, { timeout: 8000 }).then(() => true, () => false), 'bildet av hamsteren er lastet');
   await smal('Pakke'); await shot('4-stemmer-alt', true);
   // Lappen til en annen bestilling: gjør den andre klar, og skann feil lapp
   await page.evaluate(async nr => { const id = (await V.api('ordre', { id: nr })).id; for (const steg of ['sjekk', 'hekle', 'brodere']) await V.api('steg', { ids: [id], steg }); }, feilOrdre.nr);
