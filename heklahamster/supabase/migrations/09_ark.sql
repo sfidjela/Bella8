@@ -356,7 +356,7 @@ end $$;
 -- Pakk tar én om gangen, og bare når lappen, svarene og adresselappen hører til den samme bestillingen.
 create or replace function hh.a_steg(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
 declare v_id text; o hh.orders; s text := p ->> 'steg'; angre boolean := coalesce((p ->> 'angre')::boolean, false); t timestamptz; ut jsonb := '[]'; varslet jsonb := '[]';
-  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text; f jsonb;
+  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text; f jsonb; paa_lapp text; til text;
 begin
   if s is null or s not in ('sjekk', 'hekle', 'pakke', 'sende') then perform hh.fail('ugyldig', 'Ukjent steg.'); end if;
   if p_rolle = 'hekler' and s <> 'hekle' then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
@@ -394,6 +394,13 @@ begin
         -- Adresselappen: nummeret på vår, eller postnummeret hvis lappen er fra Posten. Riktig svar sies aldri, for da er det ingen sjekk.
         if p ? 'postnr' then
           if hh.line(p ->> 'postnr') is distinct from o.zip then perform hh.fail('feil_adresselapp', 'Stopp. Det er ikke postnummeret denne pakken skal til. Se etter om lappen hører til en annen.', 'adresselapp'); end if;
+          -- Skal flere pakker til det samme postnummeret, er det navnet på lappen som skiller dem. Så mye av det som trengs, er nok.
+          paa_lapp := lower(coalesce(hh.line(p ->> 'navn'), '')); til := lower(o.recipient_name);
+          if paa_lapp <> til and exists (select 1 from hh.orders y where y.id <> o.id and y.zip = o.zip and y.shipped_at is null and y.cancelled_at is null and lower(y.recipient_name) <> til
+              and (length(paa_lapp) < 2 or position(paa_lapp in til) = 0 or position(paa_lapp in lower(y.recipient_name)) > 0)) then
+            perform hh.fail('feil_adresselapp', case when length(paa_lapp) < 2 then 'Flere pakker skal til ' || o.zip || '. Skriv navnet på lappen også.'
+              when position(paa_lapp in til) > 0 then 'Det passer på flere. Skriv hele navnet som står på lappen.'
+              else 'Stopp. Det er ikke navnet denne pakken skal til. Se etter om lappen hører til en annen.' end, 'navn'); end if;
         else
           if hh.label_old(o) then perform hh.fail('rekkefolge', 'Navnet eller adressen er endret etter at adresselappen ble skrevet ut. Kast den, og skriv ut en ny.'); end if;
           if o.printed_at is null then perform hh.fail('rekkefolge', 'Skriv ut adresselappen først.'); end if;
@@ -545,7 +552,7 @@ end $$;
 -- Forhåndsvisning merker ingenting. Når papiret er kommet ut av skriveren, kommer «skrevetUt»: «ark» med koden hvert ark viste, eller «adresse» med stempelet (rev).
 -- Er noe endret i mellomtiden, står nummeret i «endret», og det papiret må kastes. De andre er like gode.
 create or replace function hh.a_lapper(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
-declare r jsonb; o hh.orders; endret text[] := '{}'; hva text := coalesce(p ->> 'skrevetUt', 'false');
+declare r jsonb; o hh.orders; endret text[] := '{}'; dobbelt text[] := '{}'; hva text := coalesce(p ->> 'skrevetUt', 'false');
 begin
   if hva not in ('false', 'ark', 'adresse') then perform hh.fail('ugyldig', 'Last siden på nytt, og skriv ut en gang til.'); end if;
   if hva <> 'false' then
@@ -555,6 +562,7 @@ begin
         or hva = 'ark' and p -> 'koder' ->> o.id::text is distinct from hh.sheet_for(o)
         or hva = 'adresse' and ((p -> 'rev' ->> o.id::text)::int is distinct from o.rev or o.address is null) then endret := endret || o.no; continue; end if;
       if hva = 'ark' then
+        if hh.sheet_ok(o) then dobbelt := dobbelt || o.no; end if;      -- det finnes alt et ark på papir, og to ark kan bli til to hamstere
         update hh.orders set checked_at = case when hh.sheet_ok(o) then coalesce(checked_at, now()) else now() end, sheet_code = hh.sheet_for(o) where id = o.id;
         perform hh.log(o.id, p_staff, 'ark', case when hh.sheet_ok(o) then 'Arket er skrevet ut en gang til' else 'Arket er skrevet ut' end);
       else
@@ -567,7 +575,7 @@ begin
   select coalesce(jsonb_agg(hh.order_brief(x) || jsonb_build_object('adresse', x.address, 'postnr', x.zip, 'kode', hh.sheet_for(x), 'lappLenke', hh.page_url(x.brand, 'hilsen', g.tag_token || hh.sheet_for(x)),
       'ferdigSenest', hh.done_by(x), 'oppskrift', (select recipe from hh.hamsters where id = x.hamster_id)) order by x.due_date nulls last, x.created_at), '[]')
     into r from hh.orders x join hh.greetings g on g.order_id = x.id where x.id in (select i::uuid from jsonb_array_elements_text(p -> 'ids') i);
-  return jsonb_build_object('lapper', r, 'endret', to_jsonb(endret));
+  return jsonb_build_object('lapper', r, 'endret', to_jsonb(endret), 'dobbelt', to_jsonb(dobbelt));
 end $$;
 
 -- Skannet QR-kode, lenke eller ordrenummer → bestillingen. Hilsenen åpnes ikke.

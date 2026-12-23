@@ -53,7 +53,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `ordrer` | `filter` aktive/alle/vent/adresse/sjekk/hekle/pakke/sende/sendt/avbestilt, `sok, fra, antall` | `antall, ordrer` |
 | `ordre` | `id` (id eller nummer) | alt om én |
 | `steg`, `sende` | `ids[], steg: 'sende', rev{id: tall}`, `sporing` (alle) eller `sporinger{id: nummer}` | `ordrer`, `varslet` (kjøpere som alt har fått beskjed), `sammeSpor` (andre pakker med samme nummer) |
-| `steg`, `pakke` | én `ids`, `rev`, `lapp` (det som ble skannet, eller nummeret), `svar{hamster, ord}`, og `adresselapp` (nummeret på adresselappen) eller `postnr` (når Posten skriver ut lappen) | `ordrer`. Feil: `feil_lapp`, `stemmer_ikke`, `feil_adresselapp`, `mangler_adresse`, `rekkefolge` |
+| `steg`, `pakke` | én `ids`, `rev`, `lapp` (det som ble skannet, eller nummeret), `svar{hamster, ord}`, og `adresselapp` (nummeret på adresselappen) eller `postnr` (når Posten skriver ut lappen). Skal flere til det samme postnummeret, trengs `navn` på lappen også, så mye som skiller dem | `ordrer`. Feil: `feil_lapp`, `stemmer_ikke`, `feil_adresselapp`, `mangler_adresse`, `rekkefolge` |
 | `steg` med `angre` | `ids[], steg` sjekk/hekle/pakke/sende | `ordrer`. Bare det siste som er gjort, kan angres. `sjekk` og `hekle` kan ikke settes for hånd. De kommer av utskriften og av merkelappen |
 | `lapp` | `id` (id eller nummer), `pakke` når den skal pakkes | `id, steg, rev, lapp` |
 | `lapp_svar` | `id, svar{hamster, ord}`, `pakke`, eller `angre` | `stemmer, galt` (hamster/ord), `lapp` |
@@ -61,7 +61,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `avbestill` | `id, grunn` eller `angre` | ordren |
 | `ordre_slett` | `id, hva` hilsen (når som helst) / alt (bare sendt eller avbestilt) | ordren og `slettFiler`. Bare eier, og kan ikke angres |
 | `notat` | `id, tekst` | ordren |
-| `lapper` | `ids[]`. Etter utskrift: `skrevetUt: 'ark'` med `koder{id: kode}`, eller `skrevetUt: 'adresse'` med `rev{id: tall}` | `lapper` med adresse, `lappLenke` (til QR), `kode`, `ferdigSenest` og `oppskrift`, og `endret` (numrene som ble endret mens man skrev ut, og må skrives ut på nytt). Uten `skrevetUt` merkes ingenting |
+| `lapper` | `ids[]`. Etter utskrift: `skrevetUt: 'ark'` med `koder{id: kode}`, eller `skrevetUt: 'adresse'` med `rev{id: tall}` | `lapper` med adresse, `lappLenke` (til QR), `kode`, `ferdigSenest` og `oppskrift`, `endret` (numrene som ble endret mens man skrev ut, og må skrives ut på nytt) og `dobbelt` (numrene som alt hadde et ark på papir). Uten `skrevetUt` merkes ingenting |
 | `finn` | `tekst` (skannet QR, lenke eller nummer, også «test 107») | `id, nr, steg, treff` lapp/lenke/nummer, og `gammel` når merkelappen ikke gjelder lenger |
 | `meldinger`, `melding` | `status` / `id, status` klar/sendt/droppet | |
 | `melding_ny` | `id, type` bekreftelse/spor_adresse/purring_adresse/sendt/avbestilt | meldingen, klar til å sendes |

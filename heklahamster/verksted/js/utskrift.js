@@ -103,6 +103,7 @@
 
   // ---------- Arkene ----------
   function av(o) { return o.steg === 'avbestilt'; }
+  function arkUte(o) { return !!(o.gjort && o.gjort.sjekk) && !o.arkGammelt; }      // det finnes et ark på papir som gjelder
   function del(a, n) { var ut = []; for (var i = 0; i < a.length; i += n) ut.push(a.slice(i, i + n)); return ut; }
   function med(id) {
     return ordrer.filter(function (o) { return !av(o) && (id !== 'adresse' || o.harAdresse) && (id !== 'broder' || o.brodering); });
@@ -158,6 +159,8 @@
     var borte = ordrer.filter(av), uten = ordrer.filter(function (o) { return !av(o) && !o.harAdresse; });
     if (borte.length) ut.push(nr(borte) + ' er avbestilt og er ikke med.');
     if (valgt.ark) med('ark').filter(function (o) { return !o.oppskrift && !o.laget && !o.erHeklet; }).map(function (o) { return o.hamster.navn; }).filter(function (n, i, alle) { return alle.indexOf(n) === i; }).forEach(function (n) { ut.push(n + ' har ingen oppskrift ennå. Skriv den inn under «I butikken», så kommer den med på arket.'); });
+    var ute = valgt.ark ? med('ark').filter(arkUte) : [];
+    if (ute.length) ut.push('Arket til ' + nr(ute) + ' er skrevet ut før. Skriver du det ut på nytt, må du kaste det gamle. Ellers kan det bli laget to.');
     if (valgt.ark && med('ark').some(function (o) { return o.arkGammelt; })) ut.push('Det gamle arket til ' + nr(med('ark').filter(function (o) { return o.arkGammelt; })) + ' gjelder ikke lenger. Ta det tilbake, og kast det.');
     if (valgt.adresse && uten.length) ut.push(nr(uten) + ' mangler adresse og får ingen adresselapp ennå.');
     if (valgt.adresse && !firma.adresse) ut.push(V.meg.rolle === 'eier' ? 'Lappen er uten avsender, fordi dere ikke har skrevet inn adressen deres ennå. Kommer pakken i retur, vet ikke posten hvor den skal.' : 'Lappen er uten avsender. En av eierne må skrive inn adressen først.');
@@ -178,7 +181,7 @@
     return Promise.all([document.fonts ? document.fonts.ready : null].concat([].map.call(bord.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })));
   }
   function skrivUt(rot) {
-    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, gamle = [];
+    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, gamle = [], to = [];
     var slag = ['ark', 'adresse'].filter(function (s) { return valgt[s] && med(s).length; }), ledd = [slag.indexOf('ark') >= 0 && (med('ark').length > 1 ? 'arkene' : 'arket'), slag.indexOf('adresse') >= 0 && (med('adresse').length > 1 ? 'adresselappene' : 'adresselappen')].filter(Boolean);
     /* Det som kom ut, merkes. Er noe endret imens, gjelder ikke papiret, og da sier serveren fra. */
     function merk() {
@@ -186,7 +189,10 @@
         return forst.then(function () {
           var mine = med(s), data = { ids: mine.map(function (o) { return o.id; }), skrevetUt: s };
           if (s === 'ark') { data.koder = {}; mine.forEach(function (o) { data.koder[o.id] = o.kode; }); } else data.rev = V.rev(mine);
-          return V.api('lapper', data).then(function (r) { gamle = gamle.concat(r.endret || []); });
+          return V.api('lapper', data).then(function (r) {
+            gamle = gamle.concat(r.endret || []);
+            to = to.concat((r.dobbelt || []).filter(function (nr) { return mine.some(function (o) { return o.nr === nr && !arkUte(o); }); }));      // noen andre skrev det ut mens vi hadde siden oppe
+          });
         });
       }, Promise.resolve()).then(function () { return true; });
     }
@@ -196,7 +202,7 @@
       V.sporr({ tittel: 'Kom ' + ledd.join(' og ') + ' ut av skriveren?', tekst: (alle.length === 1 ? 'Det gjelder ' + alle[0].nr + '.' : 'Det gjelder ' + V.flertall(alle.length, 'bestilling', 'bestillinger') + '.') + (slag[0] === 'ark' ? ' Når du svarer ja, kan ikke kjøperen endre ordene lenger.' : ''), ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (ja) {
         if (!ja) return;
         if (gamle.length) { V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast papiret til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv det ut på nytt.')); return V.oppdater(); }
-        V.si('Merket som skrevet ut.');
+        if (to.length) V.siFeil(new Error('Noen andre skrev også ut arket til ' + to.join(' og ') + '. Finn det, og kast det ene. Ellers blir det laget to.')); else V.si('Merket som skrevet ut.');
         var n = rot.querySelector('.ut-neste'), pakkes = slag.indexOf('adresse') >= 0 ? med('adresse').filter(function (o) { return o.steg === 'pakke'; }) : [];
         n.hidden = false; n.innerHTML = (slag[0] === 'ark' ? '<b>Gi ' + (alle.length > 1 ? 'arkene til dem som skal hekle.' : 'arket til den som skal hekle.') + '</b>Legg ved lappen med ordene, hvis dere broderer den her.' : '') + (pakkes.length ? '<a class="knapp knapp-hoved" href="#skann/' + encodeURIComponent(pakkes.length === 1 ? 'pakke/' + pakkes[0].nr : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>' : '<a class="knapp knapp-hoved" href="#idag">Tilbake til «I dag»</a>');
         knapp.classList.remove('knapp-hoved'); n.querySelector('a').focus({ preventScroll: true });

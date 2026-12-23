@@ -40,7 +40,7 @@ async function run(label, vis) {
   };
   const browser = await chromium.launch();
   let page = await lagSide(browser);
-  const shot = async (name, hel) => { if (shots) { await page.waitForTimeout(150); await page.screenshot({ path: path.join(shots, label + '-' + name + '.png'), fullPage: !!hel }); } };
+  const shot = async (name, hel, p = page) => { if (shots) { await p.waitForTimeout(150); await p.screenshot({ path: path.join(shots, label + '-' + name + '.png'), fullPage: !!hel }); } };
   // Man går via menyen, så siste trykk er et annet sted enn den neste knappen. Ellers tror siden det er et dobbelttrykk (kjerne.js).
   const ga = async (h) => { await page.mouse.click(1, 1); await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(50); };
   const beskjed = t => til(async () => t.test(await page.locator('#beskjed').innerText()));
@@ -183,6 +183,8 @@ async function run(label, vis) {
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }), l = (await V.api('lapper', { ids: [o.id] })).lapper[0]; await V.api('lapper', { ids: [o.id], skrevetUt: 'adresse', rev: { [o.id]: l.rev } }); }, feilOrdre.nr);
   check(await til(() => blind.locator('#aNr').isVisible(), 9000), 'skrives lappen ut på en annen maskin, går siden videre av seg selv'); await blind.waitForTimeout(1050); await blind.locator('[data-posten]').click(); await blind.fill('#aNr', '0155'); await blind.locator('.skann-pakk [type=submit]').click();
   check(await til(async () => /Stopp/.test(await blind.locator('#aFeil').innerText())), 'med en lapp fra Posten er det postnummeret som må stemme', await blind.locator('#aFeil').innerText().catch(() => ''));
+  await blind.fill('#aNr', '7030'); await blind.locator('.skann-pakk [type=submit]').click(); check(await til(() => blind.locator('#aNavn').isVisible()) && await blind.inputValue('#aNr') === '7030' && !/Jonas/.test(await blind.locator('.skann-pakk').innerText()), 'skal flere til det samme postnummeret, må navnet leses av lappen også. Da står det ikke på skjermen'); await smal('navnet på lappen', blind); await shot('11b-navnet-paa-lappen', true, blind);
+  await blind.fill('#aNavn', 'Ingrid'); await blind.locator('.skann-pakk [type=submit]').click(); check(await til(async () => /Stopp/.test(await blind.locator('#aNavnFeil').innerText())) && (await hent(feilOrdre.nr)).steg === 'pakke', 'og lappen til en annen stopper');
   await page.context().close(); page = blind;      // resten uten kamera, ellers leser det den samme koden om og om igjen
 
   // ---------- Lukket pakke: nå åpner merkelappen hilsenen ----------
@@ -334,7 +336,11 @@ async function run(label, vis) {
   await page.locator('#beskjed button').click(); check(await til(async () => /Kjersti Kjøpersen/.test(await kjop()) && /rettet@eksempel\.no/.test(await kjop())), 'og angres'); await smal('kjøperen');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id }); }, nye[1]);
   await ga('#idag'); check(await til(async () => new RegExp(nye[1] + ' er avbestilt\\. Hamsteren er nr\\. \\d+ på hylla').test((await page.locator('.idag').innerText()).replace(/\s+/g, ' '))), '«I dag» sier hvor hamsteren til en avbestilt ligger'); await shot('19-avbestilt-i-dag');
-  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id, angre: true }); }, nye[1]); check((await hent(nye[1])).steg === 'sjekk', 'tas den opp igjen, må arket skrives ut på nytt'); await lagFerdig(nye[1]);
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id, angre: true }); }, nye[1]); check((await hent(nye[1])).steg === 'sjekk', 'tas den opp igjen, må arket skrives ut på nytt');
+  await ga('#utskrift/' + encodeURIComponent('ark/' + (await hent(nye[1])).id)); await page.locator('.ut-bord .ut-ark').first().waitFor(); check(!/er skrevet ut før/.test(await page.locator('.ut-merk').innerText()), 'er arket ikke skrevet ut, sies det ingenting om det');
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }), l = (await V.api('lapper', { ids: [o.id] })).lapper[0]; await V.api('lapper', { ids: [o.id], skrevetUt: 'ark', koder: { [o.id]: l.kode } }); }, nye[1]);
+  await skrivUt(true); check(await beskjed(/Noen andre skrev også ut arket til .*kast det ene/), 'skriver to ut det samme arket, får den siste vite det');
+  await page.evaluate(() => V.oppdater()); check(await til(async () => /er skrevet ut før.*kan det bli laget to/.test(await page.locator('.ut-merk').innerText())), 'og neste gang står det på siden før man skriver ut'); await lagFerdig(nye[1]);
 
   // ---------- Utskriften ----------
   await ga('#utskrift/' + (await hent(nye[1])).id); check(await til(() => page.locator('.ut-adresse').isVisible()) && await page.locator('.ut-kryss [name=ark]').isChecked() === false, 'utskriften foreslår det man trenger nå: adresselappen når den skal pakkes');
