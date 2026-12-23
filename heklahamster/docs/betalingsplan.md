@@ -1,66 +1,58 @@
-# Plan for betaling
+# Betaling med Vipps
 
-Status i dag: betaling er slått av (`paymentEnabled: false`). Knappen «Betal» lager en demo-ordre og trekker ingen penger.
+**Status:** alt er bygget og prøvd mot en etterligning på egen maskin, men slått av. Ingenting er prøvd mot Vipps ennå, for det krever nøkler. Til en eier slår på i Verkstedet, er alle bestillinger prøvebestillinger, og ingenting av dette kalles.
 
-## Anbefaling: Vipps MobilePay Checkout
+Vi bruker Vipps MobilePay ePayment («Vipps på nett») direkte. Kasseløsningen Vipps Checkout legges ned 30. april 2027, så den bygger vi ikke på.
 
-For en norsk gavebutikk med kunder på mobil er Vipps det folk forventer. Checkout-produktet tar både Vipps og kort
-i samme vindu, så én avtale og én integrasjon holder. Stripe er et godt alternativ hvis du vil selge utenfor Norden
-eller ha Apple Pay og Google Pay, men Stripe tilbyr ikke Vipps.
+## Dette gjør eieren, i denne rekkefølgen
 
-| | Vipps MobilePay Checkout | Stripe Checkout |
-|---|---|---|
-| Vipps | Ja | Nei |
-| Kort | Ja | Ja |
-| Apple Pay / Google Pay | Nei | Ja |
-| Krever | Norsk org.nr. og bedriftsavtale | Org.nr. eller enkeltpersonforetak |
-| Passer når | Kundene er i Norge | Du vil selge internasjonalt |
+1. **Firmaet.** Fyll inn navn, organisasjonsnummer, adresse, telefon og e-post i Verkstedet under Nettsidene → Firmaet.
+2. **Vilkårene.** Skriv ferdig det som er merket i `vilkar.html` og `personvern.html` (se listen nederst). Vipps ser på nettsiden før de godkjenner.
+3. **Avtalen.** Bestill «Vipps på nett» hos Vipps. Godkjenningen kan ta noen dager. Står kodelåsen fortsatt på nettsiden, må Vipps få koden. Spør samtidig om dette:
+   - Vi trekker først når hamsteren er sendt, og det kan ta opptil åtte virkedager. Banken kan slippe reservasjonen før det: Visa etter 5 til 7 dager, BankAxept etter 7, Mastercard etter 30. Hva anbefaler de? Alternativene er å hekle raskere, eller å trekke ved kjøp, og da må de godkjenne det.
+4. **Databasen og serveren.** Kjør `07_betaling.sql` og `08_betalingsjobb.sql`, og legg ut serverfunksjonen `api` på nytt med alle filene i mappen. Den må tåle kall uten innlogging hos Supabase (`verify_jwt` av), ellers når ikke beskjedene fra Vipps frem.
+5. **Testnøklene.** Hent dem i portalen til Vipps under «For utviklere». Legg dem inn hos Supabase under Edge Functions → Secrets: `VIPPS_CLIENT_ID`, `VIPPS_CLIENT_SECRET`, `VIPPS_SUBSCRIPTION_KEY` og `VIPPS_MSN`. La `VIPPS_MILJO` stå tom, eller skriv `test`. Send aldri nøklene i chat eller e-post.
+6. **Prøv i testmiljøet.** Verkstedet → Nettsidene → Betaling: «Koble til Vipps», så «Slå på i testmiljøet». Kjøp en hamster med testappen, merk den som sendt, vent til pengene er trukket, og trykk «Betal tilbake». Prøv også å avbryte. Slå av igjen.
+7. **De ekte nøklene.** Bytt ut alle fire hos Supabase, og legg inn `VIPPS_MILJO` med verdien `drift`. Trykk «Koble til på nytt».
+8. **E-post.** Kvitteringen må gå av seg selv (`RESEND_API_KEY` og `EPOST_FRA`). Ellers får dere ikke slått på.
+9. **Slå på.** Samme side. Dere må bekrefte at det trekkes ekte penger fra nå av.
+10. **Kjøp én hamster selv** med ekte penger, merk den som sendt, og betal den tilbake.
 
-Priser og vilkår endres. Sjekk gjeldende satser hos leverandøren før du velger.
+Slå av er alltid lov. Da blir nye bestillinger prøvebestillinger, og de som er betalt, går som vanlig så lenge nøklene ligger der.
+Bytt ikke tilbake til testnøkler mens det finnes ekte bestillinger som ikke er sendt: da får vi verken trukket eller betalt tilbake.
 
-## Dette trengs fra deg
+## Slik går pengene
 
-1. Organisasjonsnummer og bedriftskonto.
-2. Avtale med Vipps MobilePay (bestilles i Vipps-portalen, «Betaling på nett»). Godkjenning tar normalt noen dager.
-3. Endelig pris på hamster, brodering og frakt.
-4. Kjøpsvilkår. Viktig: personaliserte varer (brodering) er unntatt angreretten, men det må stå tydelig før kunden betaler.
+| Det som skjer | Pengene |
+|---|---|
+| Kunden godkjenner i Vipps | Reserveres. Bestillingen havner på «I dag», og kvitteringen sendes |
+| Pakken merkes som sendt | Trekkes, noen minutter etterpå. Angres «Sendt» før det, trekkes ingenting |
+| Bestillingen avbestilles før sending | Slippes. Etter det kan den ikke tas opp igjen |
+| Eieren trykker «Betal tilbake» på en sendt bestilling | Hele summen betales tilbake |
+| Kunden avbryter, eller bare går | Ingenting. Kladden ligger der, og bestillingen kan betales i et døgn. Etter sju dager slettes den |
+| To forsøk godkjennes, eller en erstattet bestilling betales | Det som er for mye, slippes av seg selv |
 
-## Slik skal flyten være
+Går noe galt, prøver vi igjen med lengre og lengre mellomrom, og det står øverst på «I dag» til det er i orden.
 
-```
-Kunde trykker «Betal»
-  → nettsiden sender bestillingen til serveren (Supabase Edge Function «create-order»)
-  → serveren regner ut prisen på nytt, lagrer ordren som «venter_betaling» og oppretter betaling hos Vipps
-  → kunden sendes til Vipps og godkjenner
-  → Vipps kaller serveren («webhook») når pengene er reservert
-  → serveren setter ordren til «betalt», sender kvittering og eventuell SMS til mottakeren
-  → kunden kommer tilbake til bekreftelsessiden
-```
+## Reglene i koden
 
-Tre regler som ikke skal brytes:
+- En bestilling er betalt bare når vår server har spurt Vipps og sett `AUTHORIZED`, NOK og hele summen (`hh.payment_seen`). At kunden kommer tilbake, beskjeden fra Vipps og jobben hvert tiende minutt er tre grunner til å spørre, aldri et bevis.
+- Prisen kommer fra databasen.
+- Hver handling har en fast `Idempotency-Key` (`<ref>-opprett`, `-trekk`, `-slipp`, `-tilbake`), så samme handling sendt to ganger blir én.
+- Testnøkler gir bare `TEST-…`. `HH-…` betales bare med driftsnøkler. Passer ikke nøklene med det som er slått på, tar butikken ikke imot bestillingen.
+- Nøklene ligger bare hos Supabase. Hemmeligheten for beskjedene får vi av Vipps når vi kobler til. Den ligger i `hh.payment_hook` og kommer aldri med i et svar.
 
-- **Prisen bestemmes på serveren.** Nettsiden viser prisen, men serveren regner den ut selv (hamster + brodering + frakt).
-  Ellers kan hvem som helst endre beløpet i nettleseren.
-- **En ordre er betalt først når Vipps sier det.** Aldri fordi kunden kom tilbake til nettsiden.
-- **Reserver ved kjøp, trekk ved sending.** Vipps lar deg reservere beløpet og trekke det når hamsteren faktisk sendes.
-  Da er refusjon enkelt hvis noe går galt i produksjonen.
+## Det Vipps krever av nettsiden
 
-## Rekkefølge
+Listen: vippsmobilepay.com/nb-NO/legal/krav-til-nettside. Slik står det til i `vilkar.html`:
 
-| Steg | Hva | Avhenger av |
-|---|---|---|
-| 1 | Databasen, serverfunksjonen og Verkstedet (`docs/backend.md`) | Gjort |
-| 2 | Bestillingen kontrolleres, prises og lagres på serveren (`hh.create_order`) | Gjort |
-| 3 | Vipps testmiljø: opprett betaling, ta imot webhook, sett «betalt» | Vipps-avtale, steg 2 |
-| 4 | Kvittering på e-post og SMS til mottaker ved «spør mottakeren» | SMS-leverandør |
-| 5 | Prøvekjøp med ekte penger og refusjon, så slås innstillingen `betaling` på i databasen | Steg 3–4 |
+| Krav | Status |
+|---|---|
+| Firmanavn, organisasjonsnummer, adresse, telefon, e-post | Fylles inn fra Verkstedet. Mangler nå |
+| Levering, reklamasjon, konfliktløsning | Står der |
+| Betaling: hvordan, og når pengene trekkes | Mangler. Merket i teksten |
+| Merverdiavgift | Mangler. Merket i teksten |
+| Angrerett | Står der, men angreskjemaet mangler |
+| Retur: hvordan, og hvem som betaler | Mangler. Merket i teksten |
 
-Når `betaling` er på, lagres nye ordrer som `venter`, og de kommer ikke på arbeidslisten før de er betalt. Koblingspunktet er ruten `POST bestilling` i `supabase/functions/api/app.js`: den må svare med lenken til Vipps, og en ny rute må ta imot beskjeden fra Vipps.
-
-## Nøkler som trengs
-
-Ingen av disse finnes i koden, og de skal aldri ligge i nettsiden. De lagres som hemmeligheter på serveren.
-
-- Supabase: prosjekt-URL, offentlig nøkkel (kan ligge i nettsiden), tjenestenøkkel (kun server)
-- Vipps: client_id, client_secret, subscription key, merchant serial number, webhook-hemmelighet
-- SMS-leverandør: API-nøkkel
+`personvern.html` må også si at Vipps behandler betalingen. Teksten bør leses av noen som kan det.
