@@ -9,6 +9,8 @@
 -- Hvor en bestilling er, regnes ut av det som er på papir og det som er sjekket, og aldri av et flagg noen må huske å fjerne.
 -- Endres hamsteren eller ordene, stemmer ikke arket og lappen lenger, og bestillingen er tilbake på «Gjør klar» av seg selv. Settes de tilbake, stemmer alt igjen.
 
+-- Alle låsene tas med en gang, så den som åpner en hilsen akkurat da, og denne endringen, ikke blir stående og vente på hverandre. Er noe i veien i mer enn tre sekunder, stopper den uten å ha endret noe.
+do $$ begin set local lock_timeout = '3s'; lock table hh.greetings, hh.orders, hh.hamsters in access exclusive mode; end $$;
 alter table hh.orders add column if not exists sheet_code text;             -- hva det siste arket viste, se hh.sheet_for()
 alter table hh.orders add column if not exists tag_ok_code text;            -- hva merkelappen viste da den ble skannet og alt stemte
 alter table hh.orders add column if not exists tag_ok_at timestamptz;
@@ -49,6 +51,10 @@ $$;
 create or replace function hh.label_old(o hh.orders) returns boolean language sql stable as $$
   select o.printed_at is null and exists (select 1 from hh.events e where e.order_id = o.id and e.kind = 'utskrift')
 $$;
+-- Kontrolltallet på adresselappen: fire sifre som følger navnet og adressen. En gammel lapp, og lappen til en annen, har andre sifre enn den som gjelder.
+create or replace function hh.label_code(o hh.orders) returns text language sql stable as $$
+  select lpad((('x' || left(md5(concat_ws('|', 'adresselapp', o.id, o.recipient_name, o.address, o.zip, o.city)), 8))::bit(32)::bigint % 10000)::text, 4, '0')
+$$;
 -- Siste dag hamsteren må være ferdig for å rekke å bli pakket og sendt. Aldri en dag som er passert.
 create or replace function hh.done_by(o hh.orders) returns date language plpgsql stable as $$
 declare d date := o.due_date - 1;
@@ -62,8 +68,7 @@ end $$;
 create or replace function hh.orders_rev() returns trigger language plpgsql as $$
 begin
   if (new.recipient_name, new.address, new.zip, new.city, new.embroidery, new.hamster_id) is distinct from (old.recipient_name, old.address, old.zip, old.city, old.embroidery, old.hamster_id) then
-    -- Hele tusen når hamsteren eller ordene er nye, ellers én. Den som hekler, skal ikke stoppes av en ny adresse.
-    new.rev := old.rev + case when (new.embroidery, new.hamster_id) is distinct from (old.embroidery, old.hamster_id) then 1000 else 1 end; end if;
+    new.rev := old.rev + 1; end if;
   if (new.embroidery, new.hamster_id) is distinct from (old.embroidery, old.hamster_id) and new.words_deleted_at is null then
     new.stitched_at := case when new.made_at is not null and new.embroidery <> '' and hh.tag_ok(new) then new.tag_ok_at end;
     new.tag_wrong_at := null;
@@ -104,8 +109,9 @@ create or replace function hh.tag_choices(o hh.orders, p_seed text) returns json
       union
       select hh.almost(o.embroidery, p_seed) where hh.almost(o.embroidery, p_seed) <> ''
       union
-      (select f from jsonb_array_elements_text(coalesce(hh.setting('forslag_' || o.brand), '[]')) f where lower(hh.line(f)) <> lower(o.embroidery)
-        order by md5(p_seed || f) limit case when o.embroidery = '' then 3 when hh.almost(o.embroidery, p_seed) is null then 2 else 1 end)) x), '[]'))
+      (select f from (select f, min(n) n from (select jsonb_array_elements_text(coalesce(hh.setting('forslag_' || o.brand), '[]')) f, 1 n
+          union all select unnest(array['Glad i deg', 'Takk for alt', 'Heia deg', 'Hei på deg']), 2) s group by f) y      -- de fire er til hvis eieren har få forslag
+        where lower(hh.line(f)) <> lower(o.embroidery) order by n, md5(p_seed || f) limit case when o.embroidery = '' then 3 when hh.almost(o.embroidery, p_seed) is null then 2 else 1 end)) x), '[]'))
 $$;
 -- Det den som hekler, får se: hamsteren, ordene, dagen og oppskriften. Aldri hvem den er til, hvem den er fra, eller hva hilsenen sier.
 create or replace function hh.tag_json(o hh.orders, p_state text, p_seed text) returns jsonb language sql stable as $$
@@ -318,6 +324,7 @@ create or replace function hh.order_brief(o hh.orders, p_skjul boolean default f
       'erHeklet', o.made_at is not null, 'lappFeil', o.tag_wrong_at,
       'skrevetUt', o.printed_at,
       'adresselappGammel', hh.label_old(o),
+      'apnes', o.packed_at is null and o.shipped_at is null and o.cancelled_at is null and exists (select 1 from hh.events e where e.order_id = o.id and e.kind = 'steg' and e.text = 'Pakket'),      -- esken er lukket, men noe er endret etterpå
       'notat', (select jsonb_build_object('tekst', e.text, 'hvem', (select name from hh.staff where user_id = e.staff_id), 'tid', e.at) from hh.events e where e.order_id = o.id and e.kind = 'notat' order by e.id desc limit 1),
       'paaHylla', case when o.cancelled_at is not null or o.made_at is null then (select m.no from hh.made m where m.from_order = o.id and m.order_id is null order by m.no desc limit 1) end,
       'tildelt', (select jsonb_build_object('id', s.user_id, 'navn', s.name) from hh.staff s where s.user_id = o.assigned_to),
@@ -373,16 +380,18 @@ begin
     'nyeUka', (select count(*) from hh.orders where cancelled_at is null and created_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'));
 end $$;
 -- Send, og «Angre» for alle stegene. De to første stegene går videre av seg selv, når arket er skrevet ut og når lappen er skannet.
--- Pakk tar én om gangen, og bare når lappen, svarene og adresselappen hører til den samme bestillingen.
+-- Pakk tar én om gangen, og bare når lappen, svarene og adresselappen hører til den samme bestillingen. Er den alt pakket, sjekkes alt likevel: to kan stå med hver sin hamster og det samme nummeret.
 create or replace function hh.a_steg(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
 declare v_id text; o hh.orders; s text := p ->> 'steg'; angre boolean := coalesce((p ->> 'angre')::boolean, false); t timestamptz; ut jsonb := '[]'; varslet jsonb := '[]';
-  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text; f jsonb; paa_lapp text; til text;
+  -- Bare en side som ble åpnet før Verkstedet fikk ark og merkelapp, spør om dette. Den har ikke det den blir bedt om å bruke.
+  ny_side constant text := 'Verkstedet er oppdatert. Lukk det, og åpne det igjen.';
+  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text; f jsonb; paa_lapp text; til text; sifre text; pakker uuid; hvem text;
 begin
-  if s is null or s not in ('sjekk', 'hekle', 'pakke', 'sende') then perform hh.fail('ugyldig', 'Ukjent steg.'); end if;
+  if s is null or s not in ('sjekk', 'hekle', 'pakke', 'sende') then perform hh.fail('ugyldig', ny_side); end if;
   if p_rolle = 'hekler' and s <> 'hekle' then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
-  if not angre and s = 'sjekk' then perform hh.fail('ugyldig', 'Skriv ut arket. Da er den klar til å lages.'); end if;
-  if not angre and s = 'hekle' then perform hh.fail('ugyldig', 'Skann merkelappen når hamsteren er ferdig.'); end if;
-  if not angre and s = 'pakke' and jsonb_array_length(p -> 'ids') <> 1 then perform hh.fail('ugyldig', 'Pakk én om gangen, så ingen lapper blir byttet om.'); end if;
+  if not angre and s = 'sjekk' then perform hh.fail('ugyldig', ny_side); end if;
+  if not angre and s = 'hekle' then perform hh.fail('ugyldig', ny_side); end if;
+  if not angre and s = 'pakke' and jsonb_array_length(p -> 'ids') <> 1 then perform hh.fail('ugyldig', ny_side); end if;
   navn := (jsonb_build_object('sjekk', 'Arket er skrevet ut', 'hekle', 'Ferdig laget', 'pakke', 'Pakket', 'sende', 'Sendt')) ->> s;
   t := case when angre then null else now() end;
   -- Alltid i samme rekkefølge, så to som velger de samme bestillingene ikke låser hverandre ute.
@@ -399,19 +408,19 @@ begin
     if angre then      -- bare det siste som ble gjort kan angres. Ellers kan noe hoppes over når den kommer tilbake.
       if s in ('sjekk', 'hekle') and o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er pakket. Angre det først.'); end if;
       if s = 'sjekk' and hh.tag_ok(o) then perform hh.fail('rekkefolge', o.no || ' er ferdig laget. Angre det først.'); end if;
-    elsif not gjort then
-      perform hh.check_rev(o, p);
+    elsif not gjort or s = 'pakke' then
+      if not gjort then perform hh.check_rev(o, p); end if;
       if o.hold is not null then perform hh.fail('vent', o.no || ' står på vent: ' || o.hold); end if;
       if o.address is null then perform hh.fail('mangler_adresse', o.no || ' mangler adresse.'); end if;
       if s = 'pakke' then
+        if coalesce(p ->> 'lapp', '') = '' then perform hh.fail('mangler', ny_side, 'lapp'); end if;
         if not hh.sheet_ok(o) then perform hh.fail('rekkefolge', case when o.sheet_code is null then 'Arket til ' || o.no || ' er ikke skrevet ut ennå.' else 'Noe er endret på ' || o.no || '. Skriv ut et nytt ark først.' end); end if;
         if not hh.tag_ok(o) then perform hh.fail('rekkefolge', o.no || ' er ikke ferdig ennå. Skann merkelappen først.'); end if;
-        if coalesce(p ->> 'lapp', '') = '' then perform hh.fail('mangler', 'Skann merkelappen rundt halsen først.', 'lapp'); end if;
         f := hh.a_finn(jsonb_build_object('tekst', hh.order_no(hh.line(p ->> 'lapp'))));
         if f ->> 'id' <> o.id::text then perform hh.fail('feil_lapp', 'Merkelappen hører til ' || (f ->> 'nr') || ', ikke ' || o.no || '.'); end if;
         if (f ->> 'gammel')::boolean or f ->> 'treff' = 'lenke' then perform hh.fail('feil_lapp', 'Merkelappen er gammel. Skriv ut arket på nytt, og bytt lappen.'); end if;
         if hh.tag_wrong(o, coalesce(p -> 'svar', '{}')) <> '{}' then perform hh.fail('stemmer_ikke', 'Hamsteren og merkelappen hører ikke sammen. Skann den en gang til.'); end if;
-        -- Adresselappen: nummeret på vår, eller postnummeret hvis lappen er fra Posten. Riktig svar sies aldri, for da er det ingen sjekk.
+        -- Adresselappen: kontrolltallet på vår, eller postnummeret hvis lappen er fra Posten. Riktig svar sies aldri, for da er det ingen sjekk.
         if p ? 'postnr' then
           if hh.line(p ->> 'postnr') is distinct from o.zip then perform hh.fail('feil_adresselapp', 'Stopp. Det er ikke postnummeret denne pakken skal til. Se etter om lappen hører til en annen.', 'adresselapp'); end if;
           -- Skal flere pakker til det samme postnummeret, er det navnet på lappen som skiller dem. Så mye av det som trengs, er nok.
@@ -424,10 +433,18 @@ begin
         else
           if hh.label_old(o) then perform hh.fail('rekkefolge', 'Navnet eller adressen er endret etter at adresselappen ble skrevet ut. Kast den, og skriv ut en ny.'); end if;
           if o.printed_at is null then perform hh.fail('rekkefolge', 'Skriv ut adresselappen først.'); end if;
-          if regexp_replace(coalesce(p ->> 'adresselapp', ''), '\D', '', 'g') <> regexp_replace(o.no, '\D', '', 'g') then
-            perform hh.fail('feil_adresselapp', 'Stopp. Det nummeret hører til en annen pakke. Finn adresselappen til denne hamsteren.', 'adresselapp'); end if;
+          sifre := regexp_replace(coalesce(p ->> 'adresselapp', ''), '\D', '', 'g');
+          if sifre <> hh.label_code(o) then
+            perform hh.fail('feil_adresselapp', case when sifre = regexp_replace(o.no, '\D', '', 'g') then 'Det er ordrenummeret. Skriv de fire sifrene som står ved siden av.'
+              else 'Stopp. Tallet stemmer ikke. Lappen kan høre til en annen pakke, eller være en gammel med feil adresse.' end, 'adresselapp'); end if;
         end if;
-        o.printed_at := coalesce(o.printed_at, now());      -- lappen fra Posten er like god
+        if gjort then
+          select e.staff_id, m.name into pakker, hvem from hh.events e left join hh.staff m on m.user_id = e.staff_id where e.order_id = o.id and e.kind = 'steg' and e.text = 'Pakket' order by e.id desc limit 1;
+          if pakker is distinct from p_staff then perform hh.fail('rekkefolge', o.no || ' er alt pakket' || coalesce(' av ' || hvem, '') || '. Har du en hamster til med det samme nummeret, skal den ikke sendes.'); end if;
+        elsif p ? 'postnr' then
+          o.printed_at := coalesce(o.printed_at, now());      -- lappen fra Posten er like god
+          perform hh.log(o.id, p_staff, 'utskrift', 'Lappen er fra Posten');
+        end if;
       else
         if o.packed_at is null then perform hh.fail('rekkefolge', o.no || ' er ikke pakket ennå.'); end if;
         if hh.label_old(o) then perform hh.fail('rekkefolge', o.no || ' har fått ny adresse etter at adresselappen ble skrevet ut. Pakk den på nytt.'); end if;
@@ -441,7 +458,7 @@ begin
           sheet_code = case when s = 'sjekk' then null else sheet_code end, checked_at = case when s = 'sjekk' then null else checked_at end,
           packed_at = case when s = 'pakke' then t else packed_at end, printed_at = o.printed_at, tag_wrong_at = case when s = 'pakke' then null else tag_wrong_at end,
           shipped_at = case when s = 'sende' then t else shipped_at end,
-          tracking = case when ny_spor then v_spor else tracking end
+          tracking = case when ny_spor then v_spor when s = 'pakke' and not angre then null else tracking end      -- en pakke som har vært i retur, får et nytt nummer
           where id = o.id returning * into o;
         perform hh.log(o.id, p_staff, 'steg', case when angre then 'Angret: ' || lower(navn) else navn || case when s = 'sende' and o.tracking is not null then ' (' || o.tracking || ')' else '' end end);
       end if;
@@ -592,7 +609,7 @@ begin
     end loop;
     if cardinality(endret) = jsonb_array_length(p -> 'ids') then perform hh.fail('endret', array_to_string(endret, ', ') || ' ble endret mens du skrev ut. Kast papiret, og skriv det ut på nytt.'); end if;
   end if;
-  select coalesce(jsonb_agg(hh.order_brief(x) || jsonb_build_object('adresse', x.address, 'postnr', x.zip, 'kode', hh.sheet_for(x), 'lappLenke', hh.page_url(x.brand, 'hilsen', g.tag_token || hh.sheet_for(x)),
+  select coalesce(jsonb_agg(hh.order_brief(x) || jsonb_build_object('adresse', x.address, 'postnr', x.zip, 'kontroll', case when x.address is not null then hh.label_code(x) end, 'kode', hh.sheet_for(x), 'lappLenke', hh.page_url(x.brand, 'hilsen', g.tag_token || hh.sheet_for(x)),
       'ferdigSenest', hh.done_by(x), 'oppskrift', (select recipe from hh.hamsters where id = x.hamster_id)) order by x.due_date nulls last, x.created_at), '[]')
     into r from hh.orders x join hh.greetings g on g.order_id = x.id where x.id in (select i::uuid from jsonb_array_elements_text(p -> 'ids') i);
   return jsonb_build_object('lapper', r, 'endret', to_jsonb(endret), 'dobbelt', to_jsonb(dobbelt));
@@ -820,57 +837,63 @@ begin
 end $$;
 
 -- ---------- Det som er på gang fra før ----------
--- Det som alt er laget, pakket eller sendt, regnes som sjekket. Resten begynner på «Gjør klar», for ingen har fått et slikt ark ennå.
-update hh.orders o set sheet_code = hh.sheet_for(o), checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
+-- Det som er pakket eller sendt, er ferdig med ark og merkelapp. Alt annet begynner på «Gjør klar», for ingen har fått et slikt ark ennå, og den gamle lappen rundt halsen kan ikke brukes.
+-- Er hamsteren alt ferdig laget, går den rett til «Pakk» når arket er skrevet ut. Det som er pakket uten adresse, må innom «Pakk» igjen, så adresselappen kommer på.
+update hh.orders set packed_at = null where packed_at is not null and shipped_at is null and cancelled_at is null and address is null;
+update hh.orders o set sheet_code = case when packed_at is not null or shipped_at is not null then hh.sheet_for(o) end, checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
   where sheet_code is null and (packed_at is not null or shipped_at is not null or made_at is not null and (embroidery = '' or stitched_at is not null));
-update hh.orders set checked_at = null where sheet_code is null and checked_at is not null and cancelled_at is null;
+update hh.orders set checked_at = null where sheet_code is null and checked_at is not null and cancelled_at is null and shipped_at is null;
+-- Adresselappene fra før har ikke kontrolltall. De som ikke er limt på en pakke ennå, skrives ut på nytt.
+update hh.events e set kind = 'ark' from hh.orders o where o.id = e.order_id and e.kind = 'utskrift' and o.packed_at is null and o.shipped_at is null;
+update hh.orders set printed_at = null where printed_at is not null and packed_at is null and shipped_at is null;
 
 -- ---------- Oppskriftene ----------
 -- Et utkast til hver hamster. Noen som kan hekle, må prøve dem før de brukes. Rettes under «I butikken» i Verkstedet.
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 30 g fyllvatt og 2 svarte sikkerhetsøyne 8 mm
 - Bomullsgarn, 80 m per 50 g: ca. 50 g brunt, 10 g kremhvitt, 5 g rosa og 5 g hvitt
-- Fyllvatt, ca. 25 g, og 2 svarte sikkerhetsøyne på 8 mm
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med brunt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8. omg: (6 fm, øk) x 6 (48)
 9. omg: (7 fm, øk) x 6 (54)
 10-20. omg: 1 fm i hver maske (54)
 21. omg: (7 fm, fell) x 6 (48)
 22. omg: (2 fm, fell) x 12 (36)
-23. omg: (2 fm, øk) x 12 (48)
-24-33. omg: 1 fm i hver maske (48)
-34. omg: (2 fm, fell) x 12 (36)
-35. omg: (4 fm, fell) x 6 (30)
-36. omg: (3 fm, fell) x 6 (24)
+23-24. omg: 1 fm i hver maske (36)
+25. omg: (2 fm, øk) x 12 (48)
+26-34. omg: 1 fm i hver maske (48)
+35. omg: (2 fm, fell) x 12 (36)
+36. omg: (1 fm, fell) x 12 (24)
 Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
 37. omg: (2 fm, fell) x 6 (18)
 38. omg: (1 fm, fell) x 6 (12)
 39. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
+Hekles med brunt.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (3 fm, øk) x 3 (15)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 Hekle 1-4. omg med kremhvitt og resten med brunt.
@@ -879,64 +902,65 @@ Hekle 1-4. omg med kremhvitt og resten med brunt.
 3-8. omg: 1 fm i hver maske (12)
 
 Føtter (hekle 2)
-Hekle 1-4. omg som på armene, men med rosa. Dytt litt fyll i armer og føtter.
+Hekle 1-4. omg som på armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
-Nese, med rosa: hekle 1-3. omg som på armene.
-Hvite øyne: det lille som 1-4. omg på armene, det store som et øre og 1 omg uten å øke.
-- Stikk et svart øye gjennom hvert hvite øye, litt skjevt, og trykk skiven hardt på bak.
-- Dytt litt fyll i øynene og nesen. Nesen skal sitte litt under øynene.
-- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 1,5 cm mellom.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Lite hvitt øye: hekle 1-4. omg som på armene. Stort: hekle et øre, og 1 omg til (15).
+- Stikk et svart øye litt skjevt gjennom hvert hvite. Trykk skiven hardt på. Fyll litt.
+- Velg den peneste siden. Sett midten av øynene 10 cm over bordet, med 1,5 cm mellom.
+- Nese: hekle 1-3. omg som på føttene. Fyll den, og sy den mellom øynene, litt lavere.
 - Tenner: hekle 3 lm med hvitt, hopp over den siste, og hekle 2 fm tilbake.
-Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+Ikke klipp. Lag 3 lm til og gjør det samme. Sy tennene under nesen, så de henger ned.
 
 Sett den sammen
 - Mage: hekle 1-8. omg som på kroppen, med kremhvitt. Klipp med 1,5 m igjen.
-- Sy magen på foran, rett under hodet, bare langs kanten. La 6 x 5 cm være helt fritt.
-- Skjevt hode: bøy hodet ned mot den ene siden, og sy det fast der med 8 tette sting.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, rett under hodet. Hendene skal ikke dekke magen.
+- Sy magen på foran, rett under hodet, bare langs kanten. La resten være fri.
+- Skjevt hode: bøy det til den ene siden er 2 cm lavere. Sy fast i halsen med 8 sting.
+- Ører: øverst, 4 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, rett under hodet, med den åpne enden inn. De skal ikke dekke magen.
 - Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'skjev' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
-- Bomullsgarn, 80 m per 50 g: ca. 30 g grått, 5 g rosa og 2 m svart
-- Fyllvatt, ca. 10 g
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 15 g fyllvatt og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 35 g grått, 5 g rosa og 2 m svart
+- Et plastlokk til å klippe i
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med grått nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
-Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
-6. omg: 1 fm i hver maske (30)
-7. omg: (9 fm, øk) x 3 (33)
-8-15. omg: 1 fm i hver maske (33)
+Mål: sirkelen skal være 4-5 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
+6. omg: (9 fm, øk) x 3 (33)
+7-15. omg: 1 fm i hver maske (33)
+Legg en rund skive, 4 cm bred, av plastlokket flatt i bunnen, og begynn å fylle.
 16. omg: (9 fm, fell) x 3 (30)
-17-27. omg: 1 fm i hver maske (30)
-28. omg: (3 fm, fell) x 6 (24)
-29-30. omg: 1 fm i hver maske (24)
-Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
-31. omg: (2 fm, fell) x 6 (18)
-32. omg: (1 fm, fell) x 6 (12)
-33. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+17-29. omg: 1 fm i hver maske (30)
+30. omg: (3 fm, fell) x 6 (24)
+31-32. omg: 1 fm i hver maske (24)
+Fyll nå resten, godt og fast. Fyll på mer før siste omg.
+33. omg: (2 fm, fell) x 6 (18)
+34. omg: (1 fm, fell) x 6 (12)
+35. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
+Ører og armer hekles med grått.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 1. omg: 6 fm i magisk ring (6)
@@ -944,47 +968,46 @@ Armer (hekle 2)
 3-6. omg: 1 fm i hver maske (8)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
-Velg den peneste siden som forside.
-- Øyne: 5 svarte sting oppå hverandre for hvert øye, så lange som 1 maske.
-- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 2 cm mellom.
-- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Velg den peneste siden. Sett midten av øynene 10,5 cm over bordet, med 2 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett lite rosa sting under nesen.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Pølsen skal helle: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
-- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5,5, og fest godt.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 7 cm over bordet.
-- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Pølsen skal lene seg: fest dobbelt grått garn på den ene siden, 3 cm over bordet.
+- Sy små sting 7 cm rett opp. Stram til de 7 cm er blitt 5,5, som på bildet. Fest godt.
+- Ører: øverst, 2 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 7 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'polse' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
-- Bomullsgarn, 80 m per 50 g: ca. 45 g grønt, 10 g rosa, 5 g hvitt og 2 m svart
-- Fyllvatt, ca. 25 g
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 30 g fyllvatt og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 50 g grønt, 10 g rosa, 5 g hvitt og 2 m svart
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med grønt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8. omg: (6 fm, øk) x 6 (48)
 9-10. omg: 1 fm i hver maske (48)
@@ -1001,15 +1024,15 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Hekle ett stort og ett lite. Det lille er ferdig etter 2. omg.
+Hekle ett stort og ett lite med grønt. Det lille er ferdig etter 2. omg.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: 1 fm i hver maske (18)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 Hekle 1-3. omg med rosa og resten med grønt.
@@ -1018,180 +1041,182 @@ Hekle 1-3. omg med rosa og resten med grønt.
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa hele veien. Dytt litt fyll i armer og føtter.
+Hekles som armene, men med rosa hele veien. Fyll armer og føtter litt.
 
 Ansikt
-Velg den peneste siden som forside.
-Hvite øyne: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+Øyne, med hvitt: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
-- Øynene skal sitte 3 cm lavere enn toppen av hodet, med 1,5 cm mellom.
-- Nese: rosa sting tett i tett litt under øynene, 1,5 cm bred og 1 cm høy.
-- Munn: ett svart sting ned fra nesen, og en bue på 1,5 cm til hver side, med små sting.
+- Velg den peneste siden. Sett midten av øynene 9 cm over bordet, med 1,5 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
+- Munn: et svart smil, 3 cm bredt. Ett sting ned fra nesen, og en bue opp til hver side.
 
 Sett den sammen
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De skal ikke være like.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Ører: øverst, 3,5 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'glis' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
-- Bomullsgarn, 80 m per 50 g: ca. 20 g kremhvitt, 20 g rødbrunt, 5 g rosa og 2 m svart
-- Fyllvatt, ca. 15 g
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 20 g fyllvatt og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 25 g kremhvitt, 20 g rødbrunt, 5 g rosa og 2 m svart
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
-Rødbrunt: 6-8., 12-14., 18-20., 24-26. og 30-35. omg. Kremhvitt: alle de andre.
-Ikke klipp mellom stripene. La garnet henge løst inni til du trenger det igjen.
+Hekles nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
+Farger: 7 omg kremhvitt, 3 rødbrunt, 3 kremhvitt, 3 rødbrunt og så videre.
+Rødbrunt er 8-10., 14-16., 20-22., 26-28. og 32-37. omg. Ikke klipp mellom stripene.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: 1 fm i hver maske (36)
 8. omg: (5 fm, øk) x 6 (42)
-9-17. omg: 1 fm i hver maske (42)
-18. omg: (5 fm, fell) x 6 (36)
-19-28. omg: 1 fm i hver maske (36)
-29. omg: (4 fm, fell) x 6 (30)
-30-31. omg: 1 fm i hver maske (30)
-32. omg: (3 fm, fell) x 6 (24)
+9-18. omg: 1 fm i hver maske (42)
+19. omg: (5 fm, fell) x 6 (36)
+20-30. omg: 1 fm i hver maske (36)
+31. omg: (4 fm, fell) x 6 (30)
+Klipp det kremhvite garnet nå, og knyt enden fast inni. Resten er rødbrunt.
+32-33. omg: 1 fm i hver maske (30)
+34. omg: (3 fm, fell) x 6 (24)
 Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
-33. omg: (2 fm, fell) x 6 (18)
-34. omg: (1 fm, fell) x 6 (12)
-35. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Hekle 1-2. omg med rosa og 3. omg med kremhvitt.
+Hekle 1-2. omg med rosa og 3. omg med kremhvitt. Knyt fargeendene bak på øret.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
-Med kremhvitt:
+Hekles med kremhvitt.
 1. omg: 6 fm i magisk ring (6)
 2. omg: (2 fm, øk) x 2 (8)
 3-6. omg: 1 fm i hver maske (8)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
-Velg den siden der fargebyttene synes minst, som forside.
-- Øyne: 5 svarte sting oppå hverandre for hvert øye, så lange som 1 maske.
-- Øynene skal sitte på den øverste kremhvite stripen, med 2,5 cm mellom.
-- Nese: rosa sting tett i tett nederst på den stripen, 1 cm bred og 1 cm høy.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
+- Velg siden der fargebyttene synes minst. Der skal ansiktet være.
+- Sett øynene midt på den øverste kremhvite stripen, med 2,5 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett lite rosa sting under nesen.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Den skal lene seg: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
-- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5,5, og fest godt.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Den skal lene seg: fest dobbelt kremhvitt garn på den ene siden, 3 cm over bordet.
+- Sy små sting 7 cm rett opp. Stram til de 7 cm er blitt 5, som på bildet. Fest godt.
+- Ører: øverst, 3 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'stripe' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal, blyant og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 15 g fyllvatt og 2 svarte sikkerhetsøyne 8 mm
 - Bomullsgarn, 80 m per 50 g: ca. 30 g kremhvitt, 10 g rosa og 3 m hvitt
-- Fyllvatt, ca. 15 g, og 2 svarte sikkerhetsøyne på 8 mm
+- Et plastlokk til å klippe i, og en blyant
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 14 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med kremhvitt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 14 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
-Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
-6-32. omg: 1 fm i hver maske (30)
-Øynene sitter på motsatt side av trådbiten, mellom 31. og 32. omg, med 6 masker mellom.
-Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
+Mål: sirkelen skal være 4-5 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
+6-15. omg: 1 fm i hver maske (30)
+Legg en rund skive, 4 cm bred, av plastlokket flatt i bunnen, og begynn å fylle.
+16-32. omg: 1 fm i hver maske (30)
+Stopp. Sett inn øynene nå: på motsatt side av trådbiten, 1 omg ned fra kanten.
+La det være 6 masker mellom. Trykk plastskiven hardt på inni. Den kan ikke tas av igjen.
 33. omg: (3 fm, fell) x 6 (24)
 34. omg: 1 fm i hver maske (24)
-Fyll nå, litt om gangen, godt og fast. Dytt fyllet helt ned med blyanten.
-Trykk bunnen flat, så den står. Fyll på mer før siste omg.
+Fyll nå resten, godt og fast. Dytt fyllet ned med blyanten. Fyll på mer før siste omg.
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Med rosa:
+Hekles med rosa.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
-Armene er bare runde hender. Med rosa:
+Armene er bare runde hender. Hekles med rosa.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
 
 Føtter (hekle 2)
-Hekles som armene, men med 1 omg til uten å øke. Dytt litt fyll i hender og føtter.
+Hekles som armene, og så 1 omg til (12). Fyll hender og føtter litt.
 
 Ansikt
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 Nese, med rosa:
 1. omg: 6 fm i magisk ring (6)
 2. omg: (1 fm, øk) x 3 (9)
 3. omg: 1 fm i hver maske (9)
-- Dytt litt fyll i nesen, og sy den fast midt mellom øynene, litt under dem.
+- Fyll nesen, og sy den mellom øynene, litt lavere.
 - Tenner: hekle 4 lm med hvitt, hopp over den siste, og hekle 3 fm tilbake.
-Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+Ikke klipp. Lag 4 lm til og gjør det samme. Sy tennene under nesen, så de henger ned.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 9 cm over bordet.
-- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Ører: øverst, 1,5 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 9 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'lang' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 25 g fyllvatt og en trådbit til å merke med
 - Bomullsgarn, 80 m per 50 g: ca. 45 g gyllent gult, 5 g rosa, 5 g hvitt og 2 m svart
-- Fyllvatt, ca. 20 g
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med gult nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8-9. omg: 1 fm i hver maske (42)
 10. omg: (6 fm, øk) x 6 (48)
@@ -1208,13 +1233,14 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
+Ører og armer hekles med gult.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 1. omg: 6 fm i magisk ring (6)
@@ -1222,69 +1248,70 @@ Armer (hekle 2)
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa. Dytt litt fyll i armer og føtter.
+Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
-Velg den peneste siden som forside.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 Hekle to hvite øyne:
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
-- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 1,5 cm mellom.
-- Nese: rosa sting tett i tett litt under øynene, 1,5 cm bred og 1 cm høy.
+- Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 1,5 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
 - Munn: en skrå, svart strek av små sting under nesen, ca. 2,5 cm lang.
-- Tann: 4 hvite sting tett i tett rett under streken, litt skrått.
+- Tann: 4 hvite sting tett i tett under streken, litt skrå og knapt 1 cm lange.
 
 Sett den sammen
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- La tråden fra hvert øre stikke ut: fest den med knute ved hodet og klipp den 2 cm lang.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+- Ører: øverst, 2,5 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- La tråden fra hvert øre stikke ut: fest den med knute ved hodet og klipp den 2 cm lang.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'tann' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
-- Bomullsgarn, 80 m per 50 g: ca. 30 g blått, 5 g rosa, 3 m hvitt og 2 m svart
-- Fyllvatt, ca. 10 g
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 15 g fyllvatt og en trådbit til å merke med
+- Bomullsgarn, 80 m per 50 g: ca. 35 g blått, 5 g rosa, 3 m hvitt og 2 m svart
+- Et plastlokk til å klippe i
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med blått nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
-Mål: sirkelen skal være ca. 4,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
-6. omg: 1 fm i hver maske (30)
-7. omg: (9 fm, øk) x 3 (33)
-8-13. omg: 1 fm i hver maske (33)
+Mål: sirkelen skal være 4-5 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
+6. omg: (9 fm, øk) x 3 (33)
+7-13. omg: 1 fm i hver maske (33)
+Legg en rund skive, 4 cm bred, av plastlokket flatt i bunnen, og begynn å fylle.
 14. omg: (9 fm, fell) x 3 (30)
 15. omg: (8 fm, fell) x 3 (27)
-16-20. omg: 1 fm i hver maske (27)
-21. omg: (8 fm, øk) x 3 (30)
-22-28. omg: 1 fm i hver maske (30)
-29. omg: (3 fm, fell) x 6 (24)
-30. omg: 1 fm i hver maske (24)
-Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
-31. omg: (2 fm, fell) x 6 (18)
-32. omg: (1 fm, fell) x 6 (12)
-33. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+16-21. omg: 1 fm i hver maske (27)
+22. omg: (8 fm, øk) x 3 (30)
+23-31. omg: 1 fm i hver maske (30)
+32. omg: (3 fm, fell) x 6 (24)
+33. omg: 1 fm i hver maske (24)
+Fyll nå resten, godt og fast. Fyll på mer før siste omg.
+34. omg: (2 fm, fell) x 6 (18)
+35. omg: (1 fm, fell) x 6 (12)
+36. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
+Ører og armer hekles med blått.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 1. omg: 6 fm i magisk ring (6)
@@ -1292,50 +1319,49 @@ Armer (hekle 2)
 3-6. omg: 1 fm i hver maske (8)
 
 Føtter (hekle 2)
-Hekles som armene, men med rosa på 1-3. omg. Dytt litt fyll i armer og føtter.
+Hekles som armene, men med rosa på 1-3. omg. Fyll armer og føtter litt.
 
 Ansikt
-Velg den peneste siden som forside.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
 Hvite øyne: hekle ett stort og ett lite. Det lille er ferdig etter 1. omg.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
-- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 1 cm mellom.
-- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Velg den peneste siden. Sett midten av øynene 10,5 cm over bordet, med 1 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett lite rosa sting under nesen.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Bananen skal bøyes: fest dobbelt garn på den ene siden, og sy små sting rett oppover.
-- Begynn 3 cm over bordet og slutt på 10. Stram til de 7 cm er blitt 5, og fest godt.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - La hele forsiden mellom føttene og ansiktet være fri for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Bananen skal bøyes: fest dobbelt blått garn på den ene siden, 3 cm over bordet.
+- Sy små sting 7 cm rett opp. Stram til de 7 cm er blitt 5, som på bildet. Fest godt.
+- Ører: øverst, 2 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 6,5 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 2 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'banan' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 25 g fyllvatt og 2 svarte sikkerhetsøyne 8 mm
 - Bomullsgarn, 80 m per 50 g: ca. 45 g beige, 10 g rosa og 3 m hvitt
-- Fyllvatt, ca. 20 g, og 2 svarte sikkerhetsøyne på 8 mm
-- Et stykke papp, 5 cm bredt, til å surre garn rundt
+- Et stykke papp som er 5 cm bredt
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med beige nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8-9. omg: 1 fm i hver maske (42)
 10. omg: (6 fm, øk) x 6 (48)
@@ -1344,68 +1370,67 @@ Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller 
 20-28. omg: 1 fm i hver maske (42)
 29. omg: (5 fm, fell) x 6 (36)
 30-31. omg: 1 fm i hver maske (36)
-Øynene sitter på motsatt side av trådbiten, mellom 28. og 29. omg, med 7 masker mellom.
-Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
+Stopp. Sett inn øynene nå: på motsatt side av trådbiten, 3 omg ned fra kanten.
+La det være 7 masker mellom. Trykk plastskiven hardt på inni. Den kan ikke tas av igjen.
 32. omg: (4 fm, fell) x 6 (30)
 33. omg: (3 fm, fell) x 6 (24)
 Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
 34. omg: (2 fm, fell) x 6 (18)
 35. omg: (1 fm, fell) x 6 (12)
 36. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Armer (hekle 2)
-Armene er bare runde hender. Med rosa:
+Armene er bare runde hender. Hekles med rosa.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3-4. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Føtter (hekle 2)
-Hekles som armene. Dytt litt fyll i hender og føtter.
+Hekles som armene. Fyll hender og føtter litt.
 
 Ansikt
-- Nese: hekle 1-3. omg som på armene. Dytt litt fyll i den, og sy den litt under øynene.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Nese: hekle 1-3. omg som på armene. Fyll den, og sy den mellom øynene, litt lavere.
 - Tenner: hekle 4 lm med hvitt, hopp over den siste, og hekle 3 fm tilbake.
-Hekle en tann til uten å klippe først. Sy dem fast under nesen, så de henger ned.
+Ikke klipp. Lag 4 lm til og gjør det samme. Sy tennene under nesen, så de henger ned.
 
 Bust
-Dette gjør du til slutt, når alt annet er sydd på.
-- Surr beige garn 120 ganger rundt pappen, og klipp det opp langs den ene kanten.
-- Stikk heklenålen under en maske. Brett en tråd dobbel, og trekk løkken gjennom.
-- Trekk begge endene gjennom løkken og stram. Knyt dem med dobbel knute helt inntil.
-- Sett en tråd i hver 3. maske på hver 3. omg: på hodet, sidene og ryggen.
-- Ikke sett tråder rundt øynene eller på magen. Klipp trådene litt ulikt til slutt.
+Bust er de lange trådene. Lag dem nå, og sett dem på til slutt.
+- Vikle beige garn 120 ganger rundt pappen, og klipp det opp langs den ene kanten.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-Den har ikke ører. De er gjemt i busten.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+Denne hamsteren skal ikke ha ører.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
+- Bust: stikk heklenålen under en maske. Brett en tråd dobbel, og trekk løkken gjennom.
+- Trekk begge endene gjennom løkken og stram. Knyt en dobbel knute tett inntil kroppen.
+- Sett en tråd for hver 1,5 cm på sidene og ryggen. Sett resten tettere på hodet.
+- Ingen tråder rundt øynene, under munnen eller på magen. Klipp dem litt ulikt til slutt.
 - Dra i hver del og i hver tråd. Ingenting skal løsne.$opp$ where id = 'bust' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 35 g fyllvatt og en trådbit til å merke med
 - Bomullsgarn, 80 m per 50 g: ca. 55 g rosa, 2 m rødt og 2 m svart
-- Fyllvatt, ca. 30 g
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med rosa nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8. omg: (6 fm, øk) x 6 (48)
 9. omg: (7 fm, øk) x 6 (54)
@@ -1425,13 +1450,14 @@ Legg fyllet jevnt bak magen. Trykk bunnen flat. Fyll på mer før siste omg.
 36. omg: (2 fm, fell) x 6 (18)
 37. omg: (1 fm, fell) x 6 (12)
 38. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
+Ører, armer og føtter hekles med rosa.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 1. omg: 6 fm i magisk ring (6)
@@ -1439,48 +1465,46 @@ Armer (hekle 2)
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Hekles som armene. Dytt litt fyll i armer og føtter.
+Hekles som armene. Fyll armer og føtter litt.
 
 Ansikt
-Velg den peneste siden som forside.
-- Øyne: 6 svarte sting oppå hverandre for hvert øye, litt under 1 cm lange.
-- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 3 cm mellom.
-- Nese: hekle den som et øre, men med rødt. Dytt fyll i den, så den blir rund.
-- Sy nesen fast midt mellom øynene, litt under dem.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 3 cm mellom.
+- Nese: hekle den som et øre, men med rødt. Fyll den godt, så den blir rund.
+- Sy nesen mellom øynene, litt lavere. Sy ett lite, rødt sting rett under den.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 4 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Ører: øverst, 3,5 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 4 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'klump' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 25 g fyllvatt og en trådbit til å merke med
 - Bomullsgarn, 80 m per 50 g: ca. 20 g brunt, 20 g kremhvitt, 10 g grønt og 5 g rosa
-- Fyllvatt, ca. 20 g
 - 3 m svart og 2 m hvitt garn til ansiktet
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 Hekle 1-15. omg med kremhvitt, 16-20. omg med grønt og resten med brunt.
-Klipp garnet når du bytter farge, og knyt de to endene sammen på innsiden.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8-9. omg: 1 fm i hver maske (42)
 10. omg: (6 fm, øk) x 6 (48)
@@ -1494,14 +1518,14 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 34. omg: (2 fm, fell) x 6 (18)
 35. omg: (1 fm, fell) x 6 (12)
 36. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Med brunt:
+Hekles med brunt.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: 1 fm i hver maske (12)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 Hekle den ene med rosa og den andre med brunt.
@@ -1510,46 +1534,46 @@ Hekle den ene med rosa og den andre med brunt.
 3-6. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Som armene, men den ene med rosa og den andre med kremhvitt. Dytt litt fyll i alle fire.
+Som armene, men den ene med rosa og den andre med kremhvitt. Fyll alle fire litt.
 
 Ansikt
-Velg den peneste siden som forside.
-- Øyne: 6 svarte sting oppå hverandre for hvert øye, litt under 1 cm lange.
-- Øynene skal sitte 2 cm lavere enn toppen av hodet, med 2,5 cm mellom.
-- Øyenbryn: ett skrått, svart sting over hvert øye.
-- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
+- Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2,5 cm mellom.
+- Øyenbryn: ett skrått, svart sting over hvert øye, høyest inn mot midten.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett svart sting rett ned fra nesen, og ett på 1 cm til hver side.
-- Tann: 3 hvite sting tett i tett under munnen.
+- Tann: 3 hvite, loddrette sting tett i tett under munnen, litt under 1 cm lange.
 
 Sett den sammen
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, ca. 6 cm over bordet.
-- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Ører: øverst, 3 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, ca. 6 cm over bordet, med den åpne enden inn.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'rest' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 45 g fyllvatt og 2 svarte sikkerhetsøyne 8 mm
 - Bomullsgarn, 80 m per 50 g: ca. 55 g brunt, 15 g kremhvitt, 10 g rosa og 2 m hvitt
-- Fyllvatt, ca. 35 g, og 2 svarte sikkerhetsøyne på 8 mm
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 10 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med brunt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 10 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8. omg: (6 fm, øk) x 6 (48)
 9. omg: (7 fm, øk) x 6 (54)
@@ -1560,68 +1584,68 @@ Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller 
 24-28. omg: 1 fm i hver maske (60)
 29. omg: (3 fm, fell) x 12 (48)
 30-32. omg: 1 fm i hver maske (48)
+Stopp. Sett inn øynene nå: på motsatt side av trådbiten, 4 omg ned fra kanten.
+La det være 7 masker mellom. Trykk plastskiven hardt på inni. Den kan ikke tas av igjen.
 33. omg: (2 fm, fell) x 12 (36)
-Øynene sitter på motsatt side av trådbiten, mellom 31. og 32. omg, med 7 masker mellom.
-Se på bildet først, og trykk så skivene hardt på bak. De kan ikke tas av igjen.
-34. omg: (4 fm, fell) x 6 (30)
-35. omg: (3 fm, fell) x 6 (24)
+34. omg: (1 fm, fell) x 12 (24)
 Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før siste omg.
-36. omg: (2 fm, fell) x 6 (18)
-37. omg: (1 fm, fell) x 6 (12)
-38. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+35. omg: (2 fm, fell) x 6 (18)
+36. omg: (1 fm, fell) x 6 (12)
+37. omg: fell x 6 (6)
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Hekle 1-2. omg med rosa og 3. omg med brunt. Klipp alle delene med 80 cm garn igjen.
+Hekle 1-2. omg med rosa og 3. omg med brunt. Knyt fargeendene bak på øret.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (3 fm, øk) x 3 (15)
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
-Armene er bare runde hender. Med rosa:
+Armene er bare runde hender. Hekles med rosa.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3-4. omg: 1 fm i hver maske (12)
 
 Føtter (hekle 2)
-Hekles som armene. Dytt litt fyll i hender og føtter.
+Hekles som armene. Fyll hender og føtter litt.
 
 Ansikt
-- Nese: hekle 1-3. omg som på armene. Dytt litt fyll i den, og sy den litt under øynene.
-- Tenner: sy to hvite tenner tett sammen under nesen, 4 sting hver, 1 cm lange.
-- Kinn, med kremhvitt: hekle 1-4. omg som på kroppen og 1 omg uten å øke. Lag to.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Nese: hekle 1-3. omg som på armene. Fyll den, og sy den mellom øynene, litt lavere.
+- To kinn, med kremhvitt: 1-4. omg som på kroppen og 1 omg til (24). Klipp med 1 m igjen.
 
 Sett den sammen
-- Mage: hekle 1-9. omg som på kroppen, med kremhvitt. Klipp med 1,5 m igjen.
-- Sy magen på foran, fra bunnen og opp, bare langs kanten. La 6 x 5 cm være helt fritt.
-- Kinn: dytt litt fyll i dem, og sy ett rett under hvert øye, litt bredere enn høyt.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, rett under kinnene. Hendene skal ikke dekke magen.
+- Mage: hekle 1-9. omg som på kroppen, med kremhvitt. Klipp med 2 m igjen.
+- Sy magen på foran, rett under nesen, bare langs kanten. La 5 x 5 cm være helt fritt.
+- Kinn: fyll dem litt, og sy dem under øynene med 1,5 cm mellom, så nesen synes.
+- Tenner: sy to hvite tenner tett sammen rett under nesen, 4 sting hver, 1 cm lange.
+- Ører: øverst, 3 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, rett under kinnene, med den åpne enden inn. De skal ikke dekke magen.
 - Føtter: foran, helt nederst, med 5 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'feit' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
-- Heklenål 3,5 mm, stoppenål, saks, linjal og en trådbit til å merke med
+- Heklenål 3,5 mm, stoppenål, saks, linjal, 25 g fyllvatt og en trådbit til å merke med
 - Bomullsgarn, 80 m per 50 g: ca. 40 g kremhvitt, 5 g brunt, 10 g rosa og 2 m svart
-- Fyllvatt, ca. 20 g
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
-fell = hekle 2 masker sammen til 1: hent garn i begge, trekk gjennom alle 3 løkkene
+fell = 2 masker blir til 1: hent garn i begge, og trekk garn gjennom alle 3 løkkene
 (1 fm, øk) x 6 (18) = gjør det i parentesen 6 ganger. Da har du 18 masker.
-Magisk ring: går det ikke, lager du 2 lm og hekler 6 fm i den første du laget.
-Ny farge: trekk den gjennom de 2 siste løkkene i siste maske før byttet.
+Magisk ring: dra hullet igjen, og fest enden. Eller lag 2 lm og 6 fm i den første.
+Ny farge: trekk den gjennom de 2 siste løkkene i masken før byttet. Knyt endene inni.
 
 Kropp og hode
-Hekles i ett stykke, nedenfra og opp. Siden med små v-er skal være ut. Høyde: ca. 12 cm.
-Hekle rundt og rundt uten å lukke omgangene. Merk første maske i hver omg med trådbiten.
+Hekles med kremhvitt nedenfra og opp. Siden med små v-er er utsiden. Høyde: ca. 12 cm.
+Ikke lukk omgangene, bare hekle videre. Flytt en trådbit til første maske i hver omg.
+Hvis du har 1 maske for mye eller for lite: fell eller øk 1 på neste omg. Det synes ikke.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (1 fm, øk) x 6 (18)
 4. omg: (2 fm, øk) x 6 (24)
 5. omg: (3 fm, øk) x 6 (30)
 6. omg: (4 fm, øk) x 6 (36)
-Mål: sirkelen skal være ca. 5,5 cm bred. Hvis ikke, hekler du strammere eller løsere.
+Mål: sirkelen skal være 5-6 cm bred. Hvis ikke, begynn på nytt, strammere eller løsere.
 7. omg: (5 fm, øk) x 6 (42)
 8-9. omg: 1 fm i hver maske (42)
 10. omg: (6 fm, øk) x 6 (48)
@@ -1638,14 +1662,14 @@ Fyll nå, godt og fast. Trykk bunnen flat, så den står. Fyll på mer før sist
 35. omg: (2 fm, fell) x 6 (18)
 36. omg: (1 fm, fell) x 6 (12)
 37. omg: fell x 6 (6)
-Klipp garnet, sy det gjennom de 6 maskene, dra hullet igjen og fest godt.
+Klipp garnet, sy det gjennom de 6 maskene, og dra til hullet er borte. Fest godt.
 
 Ører (hekle 2)
-Med brunt:
+Hekles med brunt.
 1. omg: 6 fm i magisk ring (6)
 2. omg: øk x 6 (12)
 3. omg: (3 fm, øk) x 3 (15)
-Klipp med 50 cm garn igjen til å sy med. Det gjelder alle delene.
+Klipp alle delene med 50 cm garn igjen, og dra enden gjennom løkken.
 
 Armer (hekle 2)
 Hekle 1-3. omg med rosa og resten med kremhvitt.
@@ -1654,23 +1678,22 @@ Hekle 1-3. omg med rosa og resten med kremhvitt.
 3-8. omg: 1 fm i hver maske (9)
 
 Føtter (hekle 2)
-Hekle 1-6. omg som på armene, men bare med rosa. Dytt litt fyll i føttene.
+Hekle 1-6. omg som på armene, men bare med rosa. Fyll føttene litt, ikke armene.
 
 Ansikt
-Velg den peneste siden som forside.
-- Øyne: de er lukket. Sy 3 svarte sting oppå hverandre, 1 cm lange og litt skrå.
-- Øynene skal sitte 2,5 cm lavere enn toppen av hodet, med 2 cm mellom.
-- Nese: rosa sting tett i tett litt under øynene, 1 cm bred og 1 cm høy.
+- Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
+- Lukkede øyne: 3 svarte sting oppå hverandre for hvert øye, 1 cm lange, lavest ytterst.
+- Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2 cm mellom.
+- Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett rosa sting rett ned fra nesen, og ett kort og skrått til hver side.
 
 Sett den sammen
-Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
-- Hodet på skakke: bøy hodet ned mot den ene siden, og sy det fast der med 6 tette sting.
-- Sy delene fast med tette sting, to ganger rundt. Fest tråden og gjem enden inni.
-- Ører: øverst på hodet. Sy bare den nederste kanten. De trenger ikke sitte likt.
-- Armer: på sidene, rett under hodet, så de henger ned.
-- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - La 6 x 5 cm midt på magen være helt fritt for deler og sømmer.
+Litt skjevt er bra. Ingen hamster skal bli helt lik en annen.
+- Skjevt hode: bøy det til den ene siden er 1,5 cm lavere. Sy fast i halsen med 6 sting.
+- Ører: øverst, 2,5 cm mellom, den hule siden fram. Sy bare nederste kant. Gjerne ulikt.
+- Armer: på sidene, rett under hodet. Sy bare den åpne enden fast, så de henger ned.
+- Føtter: foran, helt nederst, med 3 cm mellom. Hamsteren skal stå selv.
 - Dra i hver del. Ingenting skal løsne.$opp$ where id = 'trott' and recipe = '';
 
 revoke execute on all functions in schema hh from public;

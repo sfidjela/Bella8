@@ -1,6 +1,8 @@
 -- Kjøperen skriver alltid navnet sitt, og bare vi får se det. Bestemt av eieren 23. desember 2026.
 -- Dette er ikke navnet mottakeren får se. Det står i hh.greetings.sender_name, og der bestemmer kjøperen selv.
 -- buyer_name vises bare i Verkstedet, og aldri til den som hekler. Det skal ikke i kvitteringen, i meldinger, på kjøperens side eller på lappene.
+-- Alle låsene tas med en gang, så den som åpner en hilsen akkurat da, og denne endringen, ikke blir stående og vente på hverandre. Er noe i veien i mer enn tre sekunder, stopper den uten å ha endret noe.
+do $$ begin set local lock_timeout = '3s'; lock table hh.greetings, hh.orders, hh.hamsters in access exclusive mode; end $$;
 alter table hh.orders add column if not exists buyer_name text not null default '' check (char_length(buyer_name) <= 80);      -- tom på bestillinger fra før vi spurte
 
 -- Som i 02, med navnet til kjøperen.

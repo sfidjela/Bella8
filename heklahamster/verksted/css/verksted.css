@@ -282,15 +282,15 @@ body:has(.valglinje) .beskjed { bottom: calc(var(--bunn, 0px) + 140px); }
 .adresse { font-style: normal; font-size: 1.2rem; line-height: 1.5; }
 /* Klippekortet: hvert ferdige steg er et klipp i papirkanten. */
 .klippekort { filter: drop-shadow(0 1px 1px rgba(8, 24, 18, .4)) drop-shadow(0 8px 10px rgba(8, 24, 18, .35)); color: var(--blekk); margin-bottom: 24px; --svak: var(--dempet); --feil: var(--nype); }
-.klippekort ol { display: flex; }
-.klippekort li { flex: 1 1 0; min-width: 0; min-height: 82px; padding: 30px 6px 8px; background: var(--papir); border-left: 1px dashed #a9b3a2; text-align: center; line-height: 1.3; color: var(--dempet); }
-.klippekort li:first-child { border-left: 0; }
-.klippekort li b { display: block; font-weight: 500; }
-.klippekort li span { display: block; font-size: .88rem; }
-.klippekort .er-klippet { color: var(--blekk); clip-path: polygon(0 0, calc(50% - 15px) 0, 50% 21px, calc(50% + 15px) 0, 100% 0, 100% 101%, 0 101%); }
-.klippekort .er-klippet b { font-weight: 600; }
-.klippekort .er-naa { background: var(--baand); color: var(--blekk); }
-.klippekort .er-naa b { font-weight: 600; }
+.klippekort > ol { display: flex; }
+.klippekort > ol > li { flex: 1 1 0; min-width: 0; min-height: 82px; padding: 30px 6px 8px; background: var(--papir); border-left: 1px dashed #a9b3a2; text-align: center; line-height: 1.3; color: var(--dempet); }
+.klippekort > ol > li:first-child { border-left: 0; }
+.klippekort > ol > li b { display: block; font-weight: 500; }
+.klippekort > ol > li span { display: block; font-size: .88rem; }
+.klippekort > ol > .er-klippet { color: var(--blekk); clip-path: polygon(0 0, calc(50% - 15px) 0, 50% 21px, calc(50% + 15px) 0, 100% 0, 100% 101%, 0 101%); }
+.klippekort > ol > .er-klippet b { font-weight: 600; }
+.klippekort > ol > .er-naa { background: var(--baand); color: var(--blekk); }
+.klippekort > ol > .er-naa b { font-weight: 600; }
 .klippekort :focus-visible { outline-color: var(--blekk); }
 .neste { padding: 22px 24px 24px; background: var(--papir); border-top: 1px dashed #a9b3a2; }
 .neste h2 { font-size: 1.8rem; }
@@ -341,7 +341,7 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
   .lapp a.ordrerad { flex-wrap: wrap; align-items: flex-start; }
   .ordrerad .rad-navn { flex-basis: calc(100% - 64px); }
   .rad-steg { width: auto; margin-left: 64px; }
-  .klippekort li { padding-inline: 2px; font-size: .92rem; }
+  .klippekort > ol > li { padding-inline: 2px; font-size: .92rem; }
   .neste .knapp { flex: 1 1 100%; }
   .ordre-hamster { grid-template-columns: 104px 1fr; gap: 16px; }
 }
@@ -368,6 +368,8 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
 .skann-ok .knapper .knapp, .skann-spor .knapper .knapp { min-height: 54px; }
 .skann-pakk form { margin-top: 8px; }
 /* Kommer man tilbake fra skriveren, må man se hvilken av hamsterne på bordet det gjelder. */
+.gjor-forst ol { margin-top: 4px; padding-left: 1.3em; list-style: decimal; }
+.gjor-forst li { margin-top: 6px; font-weight: 500; color: var(--blekk); }
 .skann-denne { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--papir-kant); }
 .skann-denne img { width: 64px; height: 80px; object-fit: cover; background: var(--lin); }
 .skann-denne p { min-width: 0; overflow-wrap: anywhere; }
