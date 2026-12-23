@@ -1,6 +1,7 @@
 // Prøver hele API-et gjennom porten, slik nettsidene gjør. Krever at tools/lokal.mjs kjører.
 //   node tests/api.mjs http://localhost:4173 <koden fra «Første eier»-lenken>
 import postgres from '../tools/node_modules/postgres/src/index.js';
+import loypa from './loypa.mjs';
 const BASE = process.argv[2] || 'http://localhost:4173', OPPSETT = process.argv[3], PORT = new URL(BASE).port;
 // HH_SB og HH_DB brukes når serverfunksjonen kjører for seg selv, for eksempel i Deno (docs/backend.md).
 const SB = process.env.HH_SB || `http://localhost:${+PORT + 1000}`, db = postgres(`postgres://postgres@127.0.0.1:5439/${process.env.HH_DB || 'hh_' + PORT}`, { max: 1 });
@@ -27,11 +28,7 @@ class Klient {
 const ordre = (mer = {}) => ({ klientRef: crypto.randomUUID(), side: 'varm', hamster: 'skjev', brodering: 'Glad i deg', visteSum: 449, kjoper: ' Kjersti\n Kjøpersen ', epost: 'Kari@Eksempel.no',
   hilsen: { type: 'tekst', tekst: 'Hei!\nJeg tenker på deg.', visAvsender: false, avsender: 'Hemmelig Kari' }, mottaker: { navn: 'Ola Nordmann', modus: 'har', adresse: 'Storgata 1', postnr: '0155', sted: 'Oslo' }, ...mer });
 
-// Slik går en bestilling gjennom Verkstedet: arket kommer ut av skriveren, merkelappen skannes med riktig svar, og adresselappen har det samme nummeret.
-const papir = async (...ids) => (await eier.v('lapper', { ids })).j.lapper, riktig = (x) => ({ hamster: x.hamster.id, ord: x.brodering });
-const skriv = async (hva, ...ids) => { const l = await papir(...ids), av = (felt) => Object.fromEntries(l.map((x) => [x.id, x[felt]])); return eier.v('lapper', { ids, skrevetUt: hva, ...(hva === 'ark' ? { koder: av('kode') } : { rev: av('rev') }) }); };
-const pakk = async (id, mer = {}) => { const [x] = await papir(id); return eier.v('steg', { ids: [id], steg: 'pakke', rev: { [id]: x.rev }, lapp: x.lappLenke, svar: riktig(x), adresselapp: x.nr, ...mer }); };
-const TRINN = { sjekk: (id) => skriv('ark', id), hekle: async (id) => eier.v('lapp_svar', { id, svar: riktig((await papir(id))[0]) }), pakke: async (id) => { if (!(await papir(id))[0].skrevetUt) await skriv('adresse', id); return pakk(id); }, sende: (id) => eier.v('steg', { ids: [id], steg: 'sende' }) };
+const { papir, riktig, skriv, pakk, TRINN } = loypa((h, p) => eier.v(h, p));
 
 // ---------- Porten ----------
 const gjest = new Klient(), k = new Klient();
