@@ -109,7 +109,7 @@
         var v = {}; [].forEach.call(form.elements, function (el) { if (el.name) v[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
         [].forEach.call(form.querySelectorAll('.feil'), function (p) { p.hidden = true; });
         hoved.disabled = true;
-        Promise.resolve(o.utfor ? o.utfor(v) : v).then(function (r) { svar = r === undefined ? v : r; d.close(); }, function (err) {
+        Promise.resolve().then(function () { return o.utfor ? o.utfor(v) : v; }).then(function (r) { svar = r === undefined ? v : r; d.close(); }, function (err) {
           hoved.disabled = false;
           var inn = err.felt && form.elements[err.felt], p = inn ? inn.parentNode.querySelector('.feil') : form.querySelector('[data-feil]');
           p.textContent = err.message; p.hidden = false; if (inn) { inn.setAttribute('aria-invalid', 'true'); inn.focus(); }

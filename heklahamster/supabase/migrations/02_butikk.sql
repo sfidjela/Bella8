@@ -129,37 +129,47 @@ $$;
 -- ---------- Meldinger ----------
 create function hh.fill(p_text text, o hh.orders) returns text language plpgsql stable as $$
 declare t text := p_text; h text := (select name from hh.hamsters where id = o.hamster_id);
+  -- Det kunden har skrevet skal aldri kunne bli til et felt.
+  navn text := replace(o.recipient_name, '{{', ''); ord text := replace(o.embroidery, '{{', '');
   spor text := case when o.tracking is not null then 'Følg pakken her: https://sporing.posten.no/sporing/' || o.tracking else '' end;
 begin
-  t := replace(t, '{{mottaker}}', o.recipient_name);
-  t := replace(t, '{{fornavn}}', split_part(o.recipient_name, ' ', 1));
+  t := replace(t, '{{mottaker}}', navn);
+  t := replace(t, '{{fornavn}}', split_part(navn, ' ', 1));
   t := replace(t, '{{ordre}}', o.no);
   t := replace(t, '{{hamster}}', h);
-  t := replace(t, '{{ord}}', case when o.embroidery <> '' then 'På magen står det «' || o.embroidery || '».' else 'Magen er uten ord.' end);
+  t := replace(t, '{{ord}}', case when ord <> '' then 'På magen står det «' || ord || '».' else 'Magen er uten ord.' end);
   t := replace(t, '{{sum}}', o.price_total || ' kr');
   t := replace(t, '{{sendes}}', case when o.due_date is not null then 'Den sendes senest ' || hh.norsk_dato(o.due_date) || '.'
-    else 'Vi spør ' || split_part(o.recipient_name, ' ', 1) || ' om adressen. Pakken sendes innen ' || o.ship_days || ' virkedager etter at vi har fått den.' end);
+    else 'Vi spør ' || split_part(navn, ' ', 1) || ' om adressen. Pakken sendes innen ' || o.ship_days || ' virkedager etter at vi har fått den.' end);
   t := replace(t, '{{sporing}}', spor);
   if position('{{adresselenke}}' in t) > 0 then t := replace(t, '{{adresselenke}}', hh.page_url(o.brand, 'adresse', coalesce(o.address_token, ''))); end if;
   if position('{{bestillingslenke}}' in t) > 0 then t := replace(t, '{{bestillingslenke}}', hh.page_url(o.brand, 'bestilling', o.buyer_token)); end if;
   return btrim(regexp_replace(t, E'\n{3,}', E'\n\n', 'g'));
 end $$;
 
+-- Teksten i en melding, slik den skal se ut akkurat nå.
+create function hh.message_text(m hh.templates, o hh.orders) returns text language sql stable as $$
+  select case when o.is_test and m.channel = 'epost' then E'Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.\n\n' else '' end || hh.fill(m.body, o)
+$$;
+create function hh.message_to(m hh.templates, o hh.orders) returns text language sql immutable as $$
+  select nullif(case m.channel when 'sms' then o.recipient_phone else o.buyer_email end, '')
+$$;
 create function hh.queue_message(o hh.orders, p_kind text) returns uuid language plpgsql as $$
-declare m hh.templates; v uuid; til text; tekst text;
+declare m hh.templates; v uuid;
 begin
   select * into m from hh.templates where kind = p_kind and brand = o.brand;
-  if not found then return null; end if;
-  til := case m.channel when 'sms' then o.recipient_phone else o.buyer_email end;
-  if coalesce(til, '') = '' then return null; end if;
-  tekst := hh.fill(m.body, o);
-  if o.is_test and m.channel = 'epost' then
-    tekst := E'Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.\n\n' || tekst;
-  end if;
+  if not found or hh.message_to(m, o) is null then return null; end if;
   insert into hh.messages (order_id, kind, channel, recipient, subject, body)
-    values (o.id, p_kind, m.channel, til, hh.fill(m.subject, o), tekst) returning id into v;
+    values (o.id, p_kind, m.channel, hh.message_to(m, o), hh.fill(m.subject, o), hh.message_text(m, o)) returning id into v;
   return v;
 end $$;
+-- Meldinger som ligger klare, men ikke er sendt, skal alltid si det som gjelder nå.
+create function hh.refresh_messages(p_order uuid default null, p_kind text default null, p_brand text default null) returns void language sql as $$
+  update hh.messages x set recipient = coalesce(hh.message_to(m, o), x.recipient), subject = hh.fill(m.subject, o), body = hh.message_text(m, o)
+  from hh.orders o, hh.templates m
+  where x.status = 'klar' and x.order_id = o.id and m.kind = x.kind and m.brand = o.brand
+    and (p_order is null or o.id = p_order) and (p_kind is null or m.kind = p_kind) and (p_brand is null or m.brand = p_brand)
+$$;
 
 -- ---------- Bestille ----------
 create function hh.receipt(o hh.orders) returns jsonb language sql stable as $$
@@ -303,6 +313,7 @@ begin
   if v_city = '' or char_length(v_city) > 60 then perform hh.fail('mangler', 'Skriv poststedet.', 'sted'); end if;
   update hh.orders set address = v_adr, zip = v_zip, city = v_city, address_at = now(), due_date = hh.add_workdays(hh.today(), ship_days) where id = o.id;
   update hh.messages set status = 'droppet' where order_id = o.id and kind in ('spor_adresse', 'purring_adresse') and status = 'klar';
+  perform hh.refresh_messages(o.id);
   perform hh.log(o.id, null, 'adresse', 'Mottakeren har skrevet adressen sin');
   return true;
 end $$;
@@ -357,9 +368,10 @@ begin
     if not (v ->> 'kanAvbestille')::boolean then perform hh.fail('for_sent', 'Vi har kommet for langt til at den kan avbestilles her. Skriv til oss.'); end if;
     update hh.orders set cancelled_at = now(), cancel_reason = 'Avbestilt av kjøperen' where id = o.id returning * into o;
     update hh.made set order_id = null where order_id = o.id;
-    update hh.messages set status = 'droppet' where order_id = o.id and status = 'klar';
+    update hh.messages set status = 'droppet', error = 'avbestilt' where order_id = o.id and status = 'klar';
     perform hh.log(o.id, null, 'avbestilt', 'Avbestilt av kjøperen');
     perform hh.queue_message(o, 'avbestilt');
   end if;
+  perform hh.refresh_messages(o.id);
   return hh.buyer_view(p_token);
 end $$;

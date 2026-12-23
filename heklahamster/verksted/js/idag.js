@@ -106,10 +106,9 @@
   function forSeg() {
     var hekler = V.meg.rolle === 'hekler';
     var adresse = D.ordrer.filter(function (o) { return !o.vent && !o.harAdresse; }), vent = D.ordrer.filter(function (o) { return o.vent; });
-    var spurt = {}; (D.meldinger || []).forEach(function (m) { if (/_adresse$/.test(m.type)) spurt[m.ordre.id] = true; });
     var hvem = function (o) { return '<p><b>' + lenke(o) + '</b> ' + (o.mottaker ? 'til ' + esc(o.mottaker) + ', ' : '') + esc(o.hamster.navn); };
     return (adresse.length ? '<section class="lapp forseg"><h2>Mangler adresse</h2><p class="hjelp">' + (hekler ? 'Vent med disse. Vi vet ikke hvor de skal ennå.' : 'Mottakeren skriver adressen selv. Så kommer bestillingen opp i bunken over.') + '</p><ul>' + adresse.map(function (o) {
-      return '<li class="rad">' + hvem(o) + (hekler ? '' : '<br><span class="hjelp">' + (spurt[o.id] ? 'Meldingen er skrevet, men ikke sendt ennå' : 'Spurt. Ikke svart ennå') + '</span>') + '</p>' + (hekler ? '' : spurt[o.id] ? '<a class="knapp knapp-liten" href="#meldinger">Se meldingen</a>' : '<button type="button" class="knapp knapp-liten" data-purr="' + esc(o.id) + '">Spør en gang til</button>') + '</li>';
+      return '<li class="rad">' + hvem(o) + (hekler ? '' : '<br><span class="hjelp">' + (o.adresseMeldingKlar ? 'Meldingen er skrevet, men ikke sendt ennå' : o.adresseSpurt ? 'Spurt ' + V.dato(o.adresseSpurt, { weekday: 'long', day: 'numeric', month: 'long' }) + '. Ikke svart ennå' : 'Ikke spurt ennå') + '</span>') + '</p>' + (hekler ? '' : o.adresseMeldingKlar ? '<a class="knapp knapp-liten" href="#meldinger">Se meldingen</a>' : '<button type="button" class="knapp knapp-liten" data-purr="' + esc(o.id) + '" data-type="' + (o.adresseSpurt ? 'purring_adresse' : 'spor_adresse') + '">' + (o.adresseSpurt ? 'Spør en gang til' : 'Spør om adressen') + '</button>') + '</li>';
     }).join('') + '</ul></section>' : '') +
     (vent.length ? '<section class="lapp forseg"><h2>På vent</h2><ul>' + vent.map(function (o) {
       return '<li class="rad">' + hvem(o) + '<br>' + esc(o.vent) + '</p>' + (hekler ? '' : '<button type="button" class="knapp knapp-liten" data-fortsett="' + esc(o.id) + '">Ta av vent</button>') + '</li>';
@@ -197,7 +196,7 @@
         if (s === 'pakke') V.sporr({ tittel: 'Er alle ' + ids.length + ' pakket?', tekst: 'Har du sett at riktig lapp henger på riktig hamster, og at navnet på pakken stemmer? Er du i tvil, bruk «Skann for å pakke».', ja: 'Ja, alle er pakket', utfor: gaa });
         else { b.disabled = true; gaa().catch(feilet(b)); }
       }
-      else if (d.purr) { b.disabled = true; V.api('melding_ny', { id: d.purr, type: 'purring_adresse' }).then(function () { return hentResten(); }).then(function () { bygg(rot); V.si('Meldingen er skrevet. Send den under «Meldinger».'); }).catch(feilet(b)); }
+      else if (d.purr) { b.disabled = true; V.api('melding_ny', { id: d.purr, type: d.type }).then(function () { finn(d.purr).adresseMeldingKlar = true; return hentResten(); }).then(function () { bygg(rot); V.si('Meldingen er skrevet. Send den under «Meldinger».'); }).catch(feilet(b)); }
       else if (d.fortsett) {
         var o = finn(d.fortsett), grunn = o.vent; b.disabled = true;
         V.api('ordre_endre', { id: o.id, vent: '' }).then(function (ny) { oppdatert([ny]); bygg(rot); V.si(o.nr + ' er ikke lenger på vent.', { angre: function () { V.api('ordre_endre', { id: o.id, vent: grunn }).then(function () { V.oppdater(); }).catch(V.siFeil); } }); }).catch(feilet(b));

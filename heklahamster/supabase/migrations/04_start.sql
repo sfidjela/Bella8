@@ -100,6 +100,8 @@ insert into hh.templates (kind, brand, channel, subject, body) values
 ('avbestilt', 'varm', 'epost', 'Bestillingen {{ordre}} er avbestilt', E'Hei!\n\nBestillingen {{ordre}} er avbestilt, og ingen hamster blir sendt til {{mottaker}}.\n\nHar du betalt, får du pengene tilbake.\n\nHilsen oss i Heklahamster'),
 ('avbestilt', 'frekk', 'epost', 'Saken {{ordre}} er henlagt', E'Hei!\n\nBestillingen {{ordre}} er avbestilt, og ingen hamster blir sendt til {{mottaker}}.\n\nHar du betalt, får du pengene tilbake.\n\nHilsen Heklahamster');
 
+update hh.templates set orig_subject = subject, orig_body = body;
+
 -- ---------- Fil-bøttene ----------
 -- hilsener: privat, bare korte signerte lenker. bilder: åpen, bildene som vises på nettsiden.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values

@@ -1,7 +1,7 @@
 /* Utskrift: #utskrift/<id,id,…> og #utskrift/brodere.
    Fire slags papir: lappen rundt halsen, adresselappen, verkstedlappen og broderilisten. Alt på arkene er målt i --mm,
    så det man ser på skjermen er det som kommer ut av skriveren.
-   Koden til hilsenen hentes først når noen trykker «Skriv ut». Da, og ikke før, merkes bestillingen som skrevet ut. */
+   Etter utskriften spør siden om lappene kom ut. Først da merkes bestillingen som skrevet ut. */
 'use strict';
 (function () {
   var esc = V.esc, LANG = { weekday: 'long', day: 'numeric', month: 'long' };
@@ -145,14 +145,22 @@
     return Promise.all([document.fonts ? document.fonts.ready : null].concat([].map.call(bord.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })));
   }
   function skrivUt(rot) {
-    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), maa = (valgt.hals && med('hals').length) || (valgt.adresse && med('adresse').length);
+    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false;
+    var nye = !valgt.hals && !valgt.adresse ? [] : ordrer.filter(function (o) { return !o.avbestilt && !o.skrevetUt; });
+    function spor() {
+      if (spurt || !nye.length || !bord.isConnected) return; spurt = true;
+      V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: 'Da merker vi ' + (nye.length === 1 ? nye[0].nr : V.flertall(nye.length, 'bestilling', 'bestillinger')) + ' som skrevet ut.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå',
+        utfor: function () { return V.api('lapper', { ids: nye.map(function (o) { return o.id; }), skrevetUt: true }); } }).then(function (r) {
+        if (r) { nye.forEach(function (o) { o.skrevetUt = true; }); V.si('Merket som skrevet ut.'); }
+      });
+    }
     knapp.disabled = true;
-    var ids = ordrer.filter(function (o) { return !o.avbestilt; }).map(function (o) { return o.id; });
-    return Promise.resolve(maa ? V.api('lapper', { ids: ids }) : null).then(function (r) {
-      if (r) r.lapper.forEach(function (l) { lenker[l.id] = l.hilsenLenke; ordrer.forEach(function (o, i) { if (o.id === l.id) ordrer[i] = Object.assign(o, l); }); });
-      tegnArk(rot);
-      return klart(bord);
-    }).then(function () { tilpass(bord); window.print(); }, V.siFeil).then(function () { knapp.disabled = false; });
+    return klart(bord).then(function () {
+      tilpass(bord);
+      window.addEventListener('afterprint', spor, { once: true });
+      window.print();
+      setTimeout(spor, 1500);          // mobiler som ikke sier fra når utskriften er ferdig
+    }).then(function () { knapp.disabled = false; });
   }
 
   // ---------- Siden ----------
@@ -169,7 +177,11 @@
       var hekler = V.meg.rolle === 'hekler', slag = PAPIR.filter(function (p) { return !hekler || !p.privat; });
       liste = param === 'brodere';
       return Promise.all([hent(param), hekler ? {} : V.api('innstillinger')]).then(function (r) {
+        var ids = hekler ? [] : r[0].filter(function (o) { return !o.avbestilt; }).map(function (o) { return o.id; });
+        return Promise.resolve(ids.length ? V.api('lapper', { ids: ids }) : { lapper: [] }).then(function (l) { return r.concat(l); });
+      }).then(function (r) {
         ordrer = r[0]; firma = r[1].firma || {}; visFirma = !/hamster/i.test(firma.navn || ''); lenker = {};
+        r[2].lapper.forEach(function (l) { lenker[l.id] = l.hilsenLenke; });
         if (!ordrer.length) {
           rot.innerHTML = '<div class="tomt"><h1>' + (liste ? 'Ingen ord å brodere' : 'Ingen bestillinger valgt') + '</h1><p>' + (liste ? 'Når en hamster er ferdig heklet og skal ha ord på magen, kommer den på listen.' : 'Åpne en bestilling, eller velg flere i listen, og trykk «Skriv ut».') + '</p>' + (V.kan('ordrer') && !liste ? '<a class="knapp" href="#ordrer">Til bestillingene</a>' : '<a class="knapp" href="#idag">Til «I dag»</a>') + '</div>';
           return;

@@ -2,6 +2,8 @@
 -- Alt ligger i skjemaet «hh». Supabase sitt åpne REST-grensesnitt viser bare «public», så ingenting her kan
 -- leses eller skrives utenfra. Eneste vei inn er serverfunksjonen «api» (supabase/functions/api).
 
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create schema if not exists hh;
 revoke all on schema hh from public;
 do $$ begin
@@ -169,6 +171,8 @@ create table hh.templates (
   channel text not null check (channel in ('epost', 'sms')),
   subject text not null default '',
   body    text not null,
+  orig_subject text not null default '',        -- slik den var fra starten, så eieren kan gå tilbake
+  orig_body    text not null default '',
   primary key (kind, brand)
 );
 

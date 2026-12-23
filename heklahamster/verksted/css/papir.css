@@ -184,7 +184,7 @@ p.mel-tekst { padding: 16px 18px; }
 
 @media print {
   body[data-side=utskrift] { min-height: 0; background: #fff; }
-  body[data-side=utskrift] .side-hode, .ut-valg, .ut-linjal { display: none; }
+  body[data-side=utskrift] .side-hode, .ut-valg, .ut-linjal, .boks { display: none; }
   .ut-side { display: block; }
   .ut-bord { container-type: normal; }
   .ut-ark, .er-maalt .ut-ark { --mm: 1mm; box-shadow: none; break-after: page; break-inside: avoid; }

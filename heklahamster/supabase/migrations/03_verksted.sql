@@ -13,7 +13,10 @@ create function hh.order_brief(o hh.orders, p_skjul boolean default false) retur
       'laget', (select jsonb_build_object('id', m.id, 'nr', m.no, 'navn', m.name, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end) from hh.made m where m.order_id = o.id),
       'meldt', g.reported_at is not null and g.hidden_at is null)
     || case when p_skjul then '{}'::jsonb else jsonb_build_object('mottaker', o.recipient_name, 'sted', o.city, 'epost', o.buyer_email,
-      'sum', o.price_total, 'betaling', o.payment, 'sporing', o.tracking) end
+      'sum', o.price_total, 'betaling', o.payment, 'sporing', o.tracking,
+      -- når mottakeren sist ble spurt om adressen, og om en slik melding ligger klar
+      'adresseSpurt', (select max(m.sent_at) from hh.messages m where m.order_id = o.id and m.kind in ('spor_adresse', 'purring_adresse') and m.status = 'sendt'),
+      'adresseMeldingKlar', exists (select 1 from hh.messages m where m.order_id = o.id and m.kind in ('spor_adresse', 'purring_adresse') and m.status = 'klar')) end
   from hh.greetings g where g.order_id = o.id
 $$;
 
@@ -25,7 +28,7 @@ $$;
 
 create function hh.message_json(m hh.messages) returns jsonb language sql stable as $$
   select jsonb_build_object('id', m.id, 'type', m.kind, 'kanal', m.channel, 'til', m.recipient, 'emne', m.subject, 'tekst', m.body, 'status', m.status,
-    'laget', m.created_at, 'sendt', m.sent_at, 'auto', m.auto, 'feil', m.error, 'ordre', (select jsonb_build_object('id', o.id, 'nr', o.no, 'side', o.brand, 'mottaker', o.recipient_name) from hh.orders o where o.id = m.order_id))
+    'laget', m.created_at, 'sendt', m.sent_at, 'auto', m.auto, 'feil', m.error, 'ordre', (select jsonb_build_object('id', o.id, 'nr', o.no, 'side', o.brand, 'mottaker', o.recipient_name, 'prove', o.is_test) from hh.orders o where o.id = m.order_id))
 $$;
 
 create function hh.a_idag(p_rolle text) returns jsonb language plpgsql stable as $$
@@ -158,6 +161,7 @@ begin
     address_at = o.address_at, due_date = o.due_date, embroidery = o.embroidery, stitched_at = o.stitched_at, packed_at = o.packed_at, printed_at = o.printed_at, hamster_id = o.hamster_id,
     tracking = o.tracking, assigned_to = o.assigned_to, hold = o.hold where id = o.id;
   if cardinality(endret) > 0 then perform hh.log(o.id, p_staff, 'endret', 'Endret ' || array_to_string(endret, ', ')); end if;
+  perform hh.refresh_messages(o.id);
   return hh.a_ordre(jsonb_build_object('id', o.id), 'eier');
 end $$;
 
@@ -169,13 +173,15 @@ begin
   if coalesce((p ->> 'angre')::boolean, false) then
     update hh.orders set cancelled_at = null, cancel_reason = null where id = o.id;
     delete from hh.messages where order_id = o.id and kind = 'avbestilt' and status = 'klar';
+    update hh.messages set status = 'klar', error = null where order_id = o.id and status = 'droppet' and error = 'avbestilt';
+    perform hh.refresh_messages(o.id);
     perform hh.log(o.id, p_staff, 'gjenopprettet', 'Tatt opp igjen');
   else
     if o.shipped_at is not null then perform hh.fail('sendt', 'Den er allerede sendt og kan ikke avbestilles.'); end if;
     if o.cancelled_at is null then
       update hh.orders set cancelled_at = now(), cancel_reason = left(hh.line(p ->> 'grunn'), 200) where id = o.id returning * into o;
       update hh.made set order_id = null where order_id = o.id;
-      update hh.messages set status = 'droppet' where order_id = o.id and status = 'klar';
+      update hh.messages set status = 'droppet', error = 'avbestilt' where order_id = o.id and status = 'klar';
       perform hh.log(o.id, p_staff, 'avbestilt', 'Avbestilt' || case when coalesce(o.cancel_reason, '') <> '' then ': ' || o.cancel_reason else '' end);
       perform hh.queue_message(o, 'avbestilt');
     end if;
@@ -184,12 +190,15 @@ begin
 end $$;
 
 -- Det som skal på papir. Her, og bare her, får verkstedet lenken i QR-koden.
+-- Forhåndsvisning merker ingenting. «skrevetUt» sendes først når utskriften er gjort.
 create function hh.a_lapper(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
 declare r jsonb; v uuid;
 begin
-  for v in select x::uuid from jsonb_array_elements_text(p -> 'ids') x loop
-    update hh.orders set printed_at = now() where id = v; perform hh.log(v, p_staff, 'utskrift', 'Skrevet ut');
-  end loop;
+  if coalesce((p ->> 'skrevetUt')::boolean, false) then
+    for v in select id from hh.orders where id in (select x::uuid from jsonb_array_elements_text(p -> 'ids') x) loop
+      update hh.orders set printed_at = now() where id = v; perform hh.log(v, p_staff, 'utskrift', 'Skrevet ut');
+    end loop;
+  end if;
   select coalesce(jsonb_agg(hh.order_brief(o) || jsonb_build_object('adresse', o.address, 'postnr', o.zip, 'mobil', o.recipient_phone, 'hilsenLenke', hh.page_url(o.brand, 'hilsen', g.token)) order by o.due_date nulls last, o.created_at), '[]')
     into r from hh.orders o join hh.greetings g on g.order_id = o.id where o.id in (select x::uuid from jsonb_array_elements_text(p -> 'ids') x);
   return jsonb_build_object('lapper', r);
@@ -265,7 +274,13 @@ begin
   if m.published and m.image_path is null then perform hh.fail('mangler', 'Legg inn et bilde før den vises på nettsiden.', 'bilde'); end if;
   if p ? 'ordre' then
     if coalesce(p ->> 'ordre', '') = '' then
-      if m.order_id is not null then perform hh.log(m.order_id, p_staff, 'hylla', 'Hamster nr. ' || m.no || ' er lagt tilbake på hylla'); end if;
+      if m.order_id is not null then
+        select * into o from hh.orders where id = m.order_id for update;
+        if o.shipped_at is not null then perform hh.fail('sendt', 'Den er allerede sendt.'); end if;
+        if o.packed_at is not null then perform hh.fail('rekkefolge', o.no || ' er pakket. Angre pakkingen først.'); end if;
+        update hh.orders set made_at = null where id = o.id;      -- uten hamster er den ikke ferdig heklet
+        perform hh.log(o.id, p_staff, 'hylla', 'Hamster nr. ' || m.no || ' er lagt tilbake på hylla');
+      end if;
       m.order_id := null;
     else
       select * into o from hh.orders where id::text = p ->> 'ordre' for update;
@@ -383,7 +398,7 @@ create function hh.a_tall(p jsonb) returns jsonb language sql stable as $$
 $$;
 
 create function hh.a_eksport(p jsonb) returns jsonb language sql stable as $$
-  select jsonb_build_object('rader', coalesce(jsonb_agg(jsonb_build_object('nr', no, 'dato', (created_at at time zone 'Europe/Oslo')::date, 'side', brand, 'hamster', price_hamster, 'brodering', price_embroidery, 'frakt', price_shipping,
+  select jsonb_build_object('rader', coalesce(jsonb_agg(jsonb_build_object('nr', no, 'dato', (created_at at time zone 'Europe/Oslo')::date, 'side', brand, 'type', (select name from hh.hamsters where id = hamster_id), 'hamster', price_hamster, 'brodering', price_embroidery, 'frakt', price_shipping,
       'sum', price_total, 'betaling', payment, 'betalingsref', payment_ref, 'sendt', (shipped_at at time zone 'Europe/Oslo')::date, 'avbestilt', (cancelled_at at time zone 'Europe/Oslo')::date) order by created_at), '[]'))
   from hh.orders where is_test = coalesce((p ->> 'prove')::boolean, false) and payment <> 'venter'
     and (created_at at time zone 'Europe/Oslo')::date between coalesce((p ->> 'fra')::date, '2000-01-01') and coalesce((p ->> 'til')::date, '2100-01-01')
@@ -501,10 +516,11 @@ begin
         if v is null then perform hh.fail('ugyldig', 'Vi har ingen å sende den meldingen til.'); end if;
         return (select hh.message_json(x) from hh.messages x where x.id = v);
       end;
-    when 'maler' then return jsonb_build_object('maler', (select jsonb_agg(jsonb_build_object('type', kind, 'side', brand, 'kanal', channel, 'emne', subject, 'tekst', body) order by kind, brand) from hh.templates));
+    when 'maler' then return jsonb_build_object('maler', (select jsonb_agg(jsonb_build_object('type', kind, 'side', brand, 'kanal', channel, 'emne', subject, 'tekst', body, 'originalEmne', orig_subject, 'originalTekst', orig_body) order by kind, brand) from hh.templates));
     when 'mal_lagre' then
       if hh.lines(p ->> 'tekst') = '' then perform hh.fail('mangler', 'Meldingen kan ikke være tom.', 'tekst'); end if;
       update hh.templates set subject = left(hh.line(p ->> 'emne'), 150), body = left(hh.lines(p ->> 'tekst'), 3000) where kind = p ->> 'type' and brand = p ->> 'side';
+      perform hh.refresh_messages(null, p ->> 'type', p ->> 'side');
       return hh.admin(p_staff, 'maler', '{}');
 
     when 'hamstere' then return jsonb_build_object('hamstere', (select jsonb_agg(hh.hamster_json(h) order by h.sort, h.name) from hh.hamsters h));

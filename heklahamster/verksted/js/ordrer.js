@@ -8,8 +8,8 @@
   V.sitat = function (o) { return o.brodering ? '«' + o.brodering + '»' : 'uten ord'; };
 
   // ---------- Hamsteren med ordene på magen ----------
-  /* Hvor magen er på bildene som fulgte med: x, y og bredde i prosent. Samme mål som i js/hamstere.js. */
-  var MAGE = { skjev: [53, 68, 36], polse: [45, 65, 30], glis: [50, 67, 42], stripe: [57, 67, 38], lang: [50, 60, 30], tann: [51, 67, 44], banan: [47, 67, 29], bust: [50, 66, 42], klump: [51, 66, 46], rest: [51, 71, 42], feit: [50, 69, 32], trott: [52, 68, 36] };
+  /* Hvor magen er på bildene som fulgte med: x, y og bredde i prosent. Tallene står i js/hamstere.js. */
+  var MAGE = {}; HH.hamsters.forEach(function (h) { MAGE[h.id] = [h.belly.x, h.belly.y, h.belly.w]; });
   var hamstere = null, hentet = 0;             // huskes et minutt, så en ny hamster eller et flyttet skilt kommer med
   V.hentHamstere = function () { if (Date.now() - hentet > 60000) { hamstere = null; hentet = Date.now(); } return hamstere || (hamstere = V.api('hamstere').then(function (r) { return r.hamstere; }).catch(function (e) { hamstere = null; throw e; })); };
   /* Er hamsteren tatt fra hylla og har eget bilde, er det den man skal finne igjen, og da vises den. */
@@ -93,9 +93,9 @@
     function mottaker() {
       if (o.harAdresse) return '<address class="adresse velgbar">' + esc(o.mottaker) + '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) + '</address>' + (o.mobil ? '<p>Mobil ' + esc(o.mobil) + '</p>' : '') +
         '<div class="knapper">' + knapp('kopierAdresse', 'Kopier adressen') + (kan ? knapp('adresse', 'Rett opp') : '') + '</div>';
-      var m = o.meldinger.filter(function (x) { return /_adresse$/.test(x.type); }), klar = m.some(function (x) { return x.status === 'klar'; }), sendt = m.filter(function (x) { return x.status === 'sendt'; })[0];
-      return '<p class="adresse">' + esc(o.mottaker) + '</p><p>' + (klar ? 'Meldingen som spør om adressen er skrevet, men ikke sendt ennå.' : sendt ? 'Spurt på mobil ' + esc(o.mobil) + ' ' + V.dato(sendt.sendt, { day: 'numeric', month: 'long' }) + '. Ikke svart ennå.' : 'Vi har ikke adressen ennå.') + '</p>' +
-        (kan ? '<div class="knapper">' + (klar ? '<a class="knapp knapp-liten" href="#meldinger">Se meldingen</a>' : o.adresseLenke ? knapp('purr', 'Spør en gang til') : '') + (o.adresseLenke ? knapp('kopierLenke', 'Kopier lenken til skjemaet') : '') + knapp('adresse', 'Skriv inn adressen') + '</div>' : '');
+      var klar = o.adresseMeldingKlar, spurt = o.adresseSpurt;
+      return '<p class="adresse">' + esc(o.mottaker) + '</p><p>' + (klar ? 'Meldingen som spør om adressen er skrevet, men ikke sendt ennå.' : spurt ? 'Spurt på mobil ' + esc(o.mobil) + ' ' + V.dato(spurt, { day: 'numeric', month: 'long' }) + '. Ikke svart ennå.' : 'Vi har ikke adressen, og mottakeren er ikke spurt ennå.') + '</p>' +
+        (kan ? '<div class="knapper">' + (klar ? '<a class="knapp knapp-liten" href="#meldinger">Se meldingen</a>' : o.adresseLenke ? knapp('purr', spurt ? 'Spør en gang til' : 'Spør mottakeren') : '') + (o.adresseLenke ? knapp('kopierLenke', 'Kopier lenken til skjemaet') : '') + knapp('adresse', 'Skriv inn adressen') + '</div>' : '');
     }
     function hilsen() {
       var h = o.hilsen;
@@ -137,7 +137,7 @@
     }
     function settSteg(s, angre, mer) { return V.api('steg', Object.assign({ ids: [o.id], steg: s, angre: !!angre }, mer)); }
     function angreSteg(s) {
-      return (s === 'hekle' && o.laget ? V.api('laget_lagre', { id: o.laget.id, ordre: '' }) : Promise.resolve()).then(function () { return settSteg(s, true); }).then(hent);
+      return (s === 'hekle' && o.laget ? V.api('laget_lagre', { id: o.laget.id, ordre: '' }) : settSteg(s, true)).then(hent);
     }
     var GJOR = {
       ferdig: function () {
@@ -154,8 +154,8 @@
       kopierAdresse: function (b) { return V.kopier(o.mottaker + '\n' + o.adresse + '\n' + o.postnr + ' ' + o.sted, b); },
       kopierLenke: function (b) { return V.kopier(o.adresseLenke, b); },
       kopierKjoper: function (b) { return V.kopier(o.bestillingLenke, b); },
-      purr: function () { return V.api('melding_ny', { id: o.id, type: 'purring_adresse' }).then(hent).then(function () { V.si('Meldingen er skrevet. Send den under «Meldinger».'); }); },
-      hylla: function () { return V.api('laget_lagre', { id: o.laget.id, ordre: '' }).then(function () { return settSteg('hekle', true); }).then(hent).then(function () { V.si('Nr. ' + o.laget.nr + ' ligger på hylla igjen'); }); },
+      purr: function () { return V.api('melding_ny', { id: o.id, type: o.adresseSpurt ? 'purring_adresse' : 'spor_adresse' }).then(hent).then(function () { V.si('Meldingen er skrevet. Send den under «Meldinger».'); }); },
+      hylla: function () { return V.api('laget_lagre', { id: o.laget.id, ordre: '' }).then(hent).then(function () { V.si('Nr. ' + o.laget.nr + ' ligger på hylla igjen'); }); },
       ord: function () {
         var brodert = o.gjort.brodere, pakket = o.gjort.pakke, gammelt = o.brodering;
         return V.sporr({ tittel: 'Ordene på magen', tekst: brodert ? 'Ordene er allerede brodert. Endrer du dem, må den broderes på nytt.' : '', felt: [{ navn: 'brodering', ledetekst: 'Slik skal det stå', verdi: o.brodering, hjelp: 'Høyst 20 tegn. Store og små bokstaver blir akkurat slik du skriver dem.' }],

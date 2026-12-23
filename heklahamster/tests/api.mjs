@@ -126,6 +126,8 @@ lik('meldt hilsen kan ses, og loggføres', (await eier.v('hilsen_vis', { id: a.i
 await eier.v('hilsen_skjul', { id: a.id, skjul: true }); lik('skjult hilsen er borte', (await gjest.api('hilsen', { nokkel: r1.j.hilsenNokkel })).s, 404);
 d = (await eier.v('ordre', { id: a.id })).j; er('loggen viser alt', ['apnet', 'meldt', 'hilsen', 'steg', 'vent'].every((t) => d.logg.some((l) => l.type === t)));
 lik('angre sending', (await steg('sende', { angre: true })).j.ordrer?.[0].steg, 'sende');
+er('forhåndsvisning merker ingenting som skrevet ut', (await eier.v('lapper', { ids: [a.id] })).j.lapper[0].skrevetUt === null && (await eier.v('ordre', { id: a.id })).j.skrevetUt === null);
+er('utskrift merkes når den er gjort', (await eier.v('lapper', { ids: [a.id], skrevetUt: true })).j.lapper[0].skrevetUt !== null);
 const lapp = (await eier.v('lapper', { ids: [a.id] })).j.lapper[0]; er('lappen har QR-lenken', lapp.hilsenLenke === `${BASE}/hilsen.html#${r1.j.hilsenNokkel}` && lapp.adresse === 'Storgata 1');
 lik('finn fra skannet QR', (await eier.v('finn', { tekst: lapp.hilsenLenke })).j.nr, a.nr);
 lik('finn fra nummer', (await eier.v('finn', { tekst: a.nr.slice(5) })).j.id, a.id);
@@ -139,6 +141,12 @@ lik('endre ordene', (await gjest.api('min/endre', { nokkel: min2, brodering: 'Un
 const mid = (await db`select id from hh.orders where no = ${styre.j.nr}`)[0].id;
 await eier.v('steg', { ids: [mid], steg: 'hekle' }); await eier.v('steg', { ids: [mid], steg: 'brodere' });
 lik('for sent å endre ordene', (await gjest.api('min/endre', { nokkel: min2, brodering: 'Nei' })).s, 409);
+const melding = async (nr, type) => (await eier.v('ordre', { id: nr })).j.meldinger.find((m) => m.type === type);
+await eier.v('ordre_endre', { id: mid, brodering: 'Sett deg', epost: 'ny@eksempel.no' });
+const klar = await melding(styre.j.nr, 'bekreftelse');
+er('en melding som venter, følger endringene', klar.status === 'sendt' || (/«Sett deg»/.test(klar.tekst) && klar.til === 'ny@eksempel.no'), klar.tekst);
+await eier.v('avbestill', { id: mid, grunn: 'Prøve' }); await eier.v('avbestill', { id: mid, angre: true });
+er('angret avbestilling får meldingene sine tilbake', ['klar', 'sendt'].includes((await melding(styre.j.nr, 'bekreftelse')).status) && (await melding(styre.j.nr, 'avbestilt'))?.status !== 'klar');
 lik('avbestille', (await gjest.api('min/endre', { nokkel: min, avbestill: true })).j.steg, 'avbestilt');
 lik('avbestilt hilsen er stengt', (await gjest.api('hilsen', { nokkel: uten.j.hilsenNokkel })).s, 404);
 
@@ -168,6 +176,8 @@ const laget = (await eier.v('laget_lagre', { hamster: 'skjev', bildePath: bilde.
 er('laget hamster vises på nettsiden, uten navn på den som laget den', vist.laget.length === 1 && !JSON.stringify(vist).includes('Hanne'));
 await eier.v('laget_lagre', { id: laget.id, ordre: (await db`select id from hh.orders where no = ${o2.nr}`)[0].id });
 lik('fra hylla til bestilling', (await eier.v('ordre', { id: o2.nr })).j.laget?.nr, laget.nr);
+await eier.v('laget_lagre', { id: laget.id, ordre: '' }); const uh = (await eier.v('ordre', { id: o2.nr })).j;
+lik('tilbake på hylla: bestillingen må hekles igjen', [uh.laget, uh.gjort.hekle], [null, null]);
 await eier.v('tekst_lagre', { side: 'varm', tekster: { 'topp.tittel': 'Ny <b>tittel</b>' } }); lik('tekst endret', (await k.api('innhold?side=varm')).j.tekster, { 'topp.tittel': 'Ny <b>tittel</b>' });
 await eier.v('tekst_lagre', { side: 'varm', tekster: { 'topp.tittel': null } }); lik('tilbake til originalen', (await k.api('innhold?side=varm')).j.tekster, {});
 await eier.v('innstilling_lagre', { nokkel: 'priser', verdi: { hamster: 499, brodering: 0, frakt: 0 } }); lik('ny pris gjelder', (await k.api('bestilling', ordre())).j.feil?.felt, '499');
@@ -175,8 +185,16 @@ await eier.v('innstilling_lagre', { nokkel: 'priser', verdi: { hamster: 449, bro
 lik('betaling kan ikke slås på herfra', (await eier.v('innstilling_lagre', { nokkel: 'betaling', verdi: { aktiv: true } })).s, 403);
 await eier.v('innstilling_lagre', { nokkel: 'butikk', verdi: { apen: false, melding: 'Juleferie' } }); lik('stengt butikk', (await k.api('bestilling', ordre())).j.feil?.melding, 'Juleferie');
 await eier.v('innstilling_lagre', { nokkel: 'butikk', verdi: { apen: true, melding: '', maks: '' } });
+const mal = (await eier.v('maler')).j.maler.find((m) => m.type === 'spor_adresse' && m.side === 'varm');
+const spor = await k.api('bestilling', ordre({ mottaker: { modus: 'spor', navn: 'Liv Hansen', mobil: '900 00 000' } }));
+lik('adressen: skrevet, ikke spurt ennå', (({ adresseMeldingKlar: a, adresseSpurt: b }) => [a, b])((await eier.v('ordre', { id: spor.j.nr })).j), [true, null]);
+const etter = (await eier.v('mal_lagre', { type: 'spor_adresse', side: 'varm', emne: '', tekst: 'Hei {{fornavn}}! {{adresselenke}}' })).j.maler.find((m) => m.type === 'spor_adresse' && m.side === 'varm');
+er('ny mal gjelder også det som ligger klart, og originalen huskes', /^Hei Liv! http/.test((await melding(spor.j.nr, 'spor_adresse')).tekst) && etter.originalTekst === mal.tekst);
+await eier.v('melding', { id: (await melding(spor.j.nr, 'spor_adresse')).id, status: 'sendt' });
+er('adressen: spurt', (await eier.v('ordre', { id: spor.j.nr })).j.adresseSpurt !== null);
+const lur = await k.api('bestilling', ordre({ brodering: '{{adresselenke}}' })); er('kunden kan ikke skrive felter inn i meldingene', !/adresse\.html/.test((await melding(lur.j.nr, 'bekreftelse')).tekst));
 er('ingen hemmeligheter i innstillingene', !/"dor"|"rydd"/.test(JSON.stringify((await eier.v('innstillinger')).j)));
-er('tall', (await eier.v('tall', { prove: true })).j.bestillinger > 3); er('eksport', (await eier.v('eksport', { prove: true })).j.rader.length > 3);
+er('tall', (await eier.v('tall', { prove: true })).j.bestillinger > 3); er('eksport', (await eier.v('eksport', { prove: true })).j.rader.every((r) => /hamsteren$/.test(r.type) && r.hamster === 449));
 lik('ukjent handling', (await eier.v('finnes_ikke')).s, 400);
 
 // ---------- Dato, rydding og brems ----------

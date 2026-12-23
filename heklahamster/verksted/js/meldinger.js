@@ -15,7 +15,7 @@
   };
   var REKKE = Object.keys(SLAG), OM_ADRESSE = /_adresse$/;
   function slag(m) { return SLAG[m.type] || { gjor: function () { return m.emne || 'Melding'; }, hvorfor: function () { return ''; } }; }
-  function prove(m) { return /^TEST-/.test(m.ordre.nr); }
+  function prove(m) { return m.ordre.prove; }
   function fornavn(m) { return String(m.ordre.mottaker || '').split(' ')[0]; }
   function mobil(t) { t = String(t || '').replace(/\D/g, '').slice(-8); return t.replace(/(\d{3})(\d\d)(\d{3})/, '$1 $2 $3'); }
   function til(m) { return m.kanal === 'sms' ? 'SMS til ' + mobil(m.til) : 'E-post til ' + m.til; }
@@ -55,7 +55,7 @@
   function utenSvar(ordrer, klare, sendte) {
     return ordrer.filter(function (o) { return !o.harAdresse && !klare.some(function (m) { return m.ordre.id === o.id && OM_ADRESSE.test(m.type); }); }).map(function (o) {
       var spurt = sendte.filter(function (m) { return m.ordre.id === o.id && OM_ADRESSE.test(m.type); });      // nyeste først
-      return { o: o, sist: spurt[0] && spurt[0].sendt, minnet: spurt.filter(function (m) { return m.type === 'purring_adresse'; }).length };
+      return { o: o, sist: o.adresseSpurt, minnet: spurt.filter(function (m) { return m.type === 'purring_adresse'; }).length };
     }).filter(function (p) { return !p.sist || Date.now() - new Date(p.sist) >= 2 * DAG; });
   }
   function ventelapp(liste) {
@@ -145,11 +145,11 @@
         return kobleFaner(rot);
       }
       var n = mal.type + '.' + mal.side, naa = kladd[n] || mal, epost = mal.kanal === 'epost';
-      rot.innerHTML = hode('Meldinger som alt ligger klare, beholder den gamle teksten.', 'tekster') +
+      rot.innerHTML = hode('Meldinger som ligger klare, men ikke er sendt, får den nye teksten med en gang.', 'tekster') +
         '<div class="mal"><form class="lapp" novalidate><h2>' + SLAG[mal.type].navn + ', ' + (mal.side === 'varm' ? 'den varme siden' : 'den frekke siden') + '</h2><p class="hjelp">' + SLAG[mal.type].om + '</p>' +
         (epost ? '<div class="felt"><label for="mEmne">Emne</label><input id="mEmne" name="emne" maxlength="150" autocomplete="off"></div>' : '') +
         '<div class="felt"><label for="mTekst">Tekst</label><textarea id="mTekst" name="tekst" rows="' + (epost ? 16 : 6) + '" maxlength="3000"></textarea><p class="feil" role="alert" hidden></p></div>' +
-        '<div class="knapper"><button type="submit" class="knapp knapp-hoved">Lagre teksten</button><a class="knapp" href="#meldinger/tekster" data-forkast>Avbryt</a></div>' +
+        '<div class="knapper"><button type="submit" class="knapp knapp-hoved">Lagre teksten</button><a class="knapp" href="#meldinger/tekster" data-forkast>Avbryt</a><button type="button" class="knapp" data-original hidden>Hent den opprinnelige teksten</button></div>' +
         '<h3 class="mal-felt">Det som fylles ut av seg selv</h3><p class="hjelp">Ordene i {{klammer}} byttes ut i hver melding. Trykk på en linje for å sette den inn der du skriver.</p><ul>' + felt(mal.type).map(function (f) { return '<li><button type="button" class="mal-sett" data-sett="' + f[0] + '"><b>{{' + f[0] + '}}</b> ' + f[1] + '</button></li>'; }).join('') + '</ul></form>' +
         '<section class="lapp mal-vis" aria-label="Eksempel"><h2>Slik blir den</h2><div class="mel-tekst"><p data-emne></p><p data-tekst></p></div>' + (epost ? '<p class="hjelp">På prøvebestillinger står det øverst at det er en prøve.</p>' : '') + '</section></div>';
       kobleFaner(rot);
@@ -159,7 +159,11 @@
       function vis() {
         rot.querySelector('[data-emne]').innerHTML = epost ? '<b>' + eksempel(el.emne.value, mal) + '</b>' : ''; rot.querySelector('[data-emne]').hidden = !epost;
         rot.querySelector('[data-tekst]').innerHTML = eksempel(el.tekst.value.trim(), mal);
+        form.querySelector('[data-original]').hidden = el.tekst.value.trim() === mal.originalTekst && (!epost || el.emne.value.trim() === mal.originalEmne);
       }
+      form.querySelector('[data-original]').onclick = function () {      // settes bare inn i feltene. Lagres når man trykker «Lagre teksten»
+        if (epost) el.emne.value = mal.originalEmne; el.tekst.value = mal.originalTekst; el.tekst.focus(); form.oninput({ target: el.tekst });
+      };
       form.oninput = function (e) { sist = e.target; p.hidden = true; kladd[n] = { emne: epost ? el.emne.value : '', tekst: el.tekst.value }; vis(); };
       form.addEventListener('focusin', function (e) { if (e.target.name) sist = e.target; });
       form.onclick = function (e) {
@@ -177,7 +181,7 @@
         form.querySelector('[type=submit]').disabled = true;
         lagre(ny).then(function () {
           delete kladd[n]; V.ga('meldinger', 'tekster');
-          V.si('Lagret. Teksten brukes fra neste melding.', { angre: function () { lagre(mal).then(function () { V.si('Den gamle teksten er tilbake.'); }).catch(V.siFeil); } });
+          V.si('Lagret. Den nye teksten brukes fra nå av.', { angre: function () { lagre(mal).then(function () { V.si('Den gamle teksten er tilbake.'); }).catch(V.siFeil); } });
         }).catch(function (f) { form.querySelector('[type=submit]').disabled = false; si(f.message); });
       };
       vis();

@@ -27,8 +27,8 @@
   function celle(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function norsk(d) { return d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : ''; }
   V.regnskap = function (rader) {
-    return '\ufeff' + [['Ordrenummer', 'Dato', 'Nettside', 'Hamster', 'Brodering', 'Frakt', 'Sum', 'Betaling', 'Betalingsreferanse', 'Sendt', 'Avbestilt']].concat(rader.map(function (r) {
-      return [r.nr, norsk(r.dato), r.side === 'frekk' ? 'Den frekke' : 'Den varme', r.hamster, r.brodering, r.frakt, r.sum, BETALING[r.betaling] || r.betaling, r.betalingsref, norsk(r.sendt), norsk(r.avbestilt)];
+    return '\ufeff' + [['Ordrenummer', 'Dato', 'Nettside', 'Hvilken hamster', 'Pris hamster', 'Pris ord', 'Pris frakt', 'Sum', 'Betaling', 'Betalingsreferanse', 'Sendt', 'Avbestilt']].concat(rader.map(function (r) {
+      return [r.nr, norsk(r.dato), r.side === 'frekk' ? 'Den frekke' : 'Den varme', r.type, r.hamster, r.brodering, r.frakt, r.sum, BETALING[r.betaling] || r.betaling, r.betalingsref, norsk(r.sendt), norsk(r.avbestilt)];
     })).map(function (l) { return l.map(celle).join(';'); }).join('\r\n') + '\r\n';
   };
   function perioder(idag) {
