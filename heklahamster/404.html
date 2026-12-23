@@ -11,13 +11,26 @@
 <link rel="stylesheet" href="/css/skrifter.css">
 <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="ask-page">
-<main class="ask">
-  <p class="logo">heklahamster<span>.</span>no</p>
-  <h1 class="gr-title">Her var det ingen hamster</h1>
-  <p class="gr-lead">Adressen er skrevet feil, eller så er siden flyttet. Har du fått en lenke, åpne den en gang til rett fra meldingen.</p>
-  <p><a class="btn btn-ink btn-big" id="hjem" href="/">Til forsiden</a></p>
+<body class="gr-page">
+<main id="ingen">
+  <div class="gr"><section class="gr-closed"><div class="gr-duk">
+    <h1 class="gr-title">Her var det ingen hamster</h1>
+    <p class="gr-lead">Adressen er skrevet feil, eller så er siden flyttet. Har du fått en lenke, åpne den en gang til rett fra meldingen.</p>
+    <a class="btn" href="/">Til forsiden</a>
+  </div></section></div>
 </main>
-<script>if (/^\/frekk\//.test(location.pathname)) document.getElementById('hjem').href = '/frekk/';</script>
+<script src="/js/innhold.js?side=varm"></script>
+<script src="/js/config.js"></script>
+<script src="/js/hamstere.js"></script>
+<script src="/js/felles.js"></script>
+<script src="/js/store.js"></script>
+<script src="/js/greeting.js"></script>
+<script>
+(function () {
+  var hjem = /^\/frekk\//.test(location.pathname) ? '/frekk/' : '/';
+  if (window.HH && HH.ingenting) HH.ingenting(document.getElementById('ingen'), 'INGEN|HAMSTER|HER', 'Her var det ingen hamster', 'Adressen er skrevet feil, eller så er siden flyttet. Har du fått en lenke, åpne den en gang til rett fra meldingen.', '<a class="btn" href="' + hjem + '">Til forsiden</a>');
+  else document.querySelector('.btn').href = hjem;
+})();
+</script>
 </body>
 </html>
