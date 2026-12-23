@@ -71,4 +71,4 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).
 6. **Supabase Pro:** gratisversjonen settes på pause når den ikke brukes, og har ingen sikkerhetskopi.
 7. **Ekte bilder** av hamsterne som faktisk er heklet.
-8. **Rydd bort prøvene** under «Tall» i Verkstedet, og ta bort kodelåsen.
+8. **Åpne:** rydd bort prøvene under «Tall» i Verkstedet. Legg inn `HH_APEN` med verdien `ja` hos Netlify, og publiser på nytt. Da er kodelåsen borte, og søkemotorene slipper til. Tar dere den bort igjen og publiserer, er siden låst som før.

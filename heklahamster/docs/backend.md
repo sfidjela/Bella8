@@ -80,7 +80,7 @@ insert into hh.invites (code_hash, name, role, expires_at) values ('<kontrollsum
 
 **Serverfunksjonen:** `api`, med `index.ts`, `app.js` og `deno.json`. `verify_jwt` skal være av, for funksjonen har sin egen dør og egne økter. Den trenger ingen egne nøkler; Supabase gir den det den skal ha.
 
-**Netlify:** miljøvariablene `HH_KODE` (koden til nettsidene) og `HH_DOR` (hemmeligheten serverfunksjonen krever). Begge trer i kraft ved neste publisering. `sh tools/build-site.sh` lager `dist/` med bare det som skal ut.
+**Netlify:** miljøvariablene `HH_KODE` (koden til nettsidene) og `HH_DOR` (hemmeligheten serverfunksjonen krever). Den dagen butikken åpner, legges `HH_APEN` med verdien `ja` inn også. Da er kodelåsen borte, og søkemotorene slipper til. Alle trer i kraft ved neste publisering. `sh tools/build-site.sh` lager `dist/` med bare det som skal ut.
 
 **E-post som går av seg selv:** legg `RESEND_API_KEY` og `EPOST_FRA` (`Heklahamster <hei@heklahamster.no>`) inn som hemmeligheter på serverfunksjonen. Da sendes e-postene med en gang, og SMS-ene sendes fortsatt for hånd.
 

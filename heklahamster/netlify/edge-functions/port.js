@@ -96,7 +96,8 @@ export default async (request, context) => {
   const url = new URL(request.url);
   const erApi = url.pathname.startsWith('/api/');
 
-  if (!APENT.some((m) => m.test(url.pathname))) {
+  // HH_APEN=ja hos Netlify åpner butikken for alle. Til da må man ha koden.
+  if (Netlify.env.get('HH_APEN') !== 'ja' && !APENT.some((m) => m.test(url.pathname))) {
     const kode = Netlify.env.get('HH_KODE');
     if (!kode) return html(side(url, false, url.pathname), 503);
     const nokkel = await hash('heklahamster:' + kode);

@@ -1,7 +1,8 @@
 // Prøver nettstedet slik det er lagt ut, uten tilgang til databasen. Trygg å kjøre: lager bare prøvebestillinger, og avbestiller dem igjen.
 //   HH_KODE=<koden til nettsidene> node tests/live.mjs https://heklahamster-demo.netlify.app
+//   Er butikken åpnet (HH_APEN=ja hos Netlify), kjøres den med HH_APEN=ja her også.
 //   Med HH_EPOST og HH_PASSORD (en bruker i Verkstedet) prøves også løpet fra ny ordre til sendt.
-const BASE = (process.argv[2] || 'http://localhost:4173').replace(/\/$/, ''), KODE = process.env.HH_KODE || 'hamster';
+const BASE = (process.argv[2] || 'http://localhost:4173').replace(/\/$/, ''), KODE = process.env.HH_KODE || 'hamster', APEN = process.env.HH_APEN === 'ja';
 let ok = 0, feil = 0, hoppet = 0;
 const er = (navn, sant, mer = '') => { if (sant) { ok++; console.log('  ok   ' + navn); } else { feil++; console.log('  FEIL ' + navn, typeof mer === 'string' ? mer : JSON.stringify(mer)); } return !!sant; };
 const hopp = (navn, hvorfor) => { hoppet++; console.log('  hopp ' + navn + ': ' + hvorfor); };
@@ -20,14 +21,21 @@ class Klient {
 const gjest = new Klient(), k = new Klient();
 
 console.log('Porten');
-for (const v of ['/', '/frekk/', '/index.html', '/vilkar.html', '/products.json']) er('stengt uten kode: ' + v, (await gjest.kall(v)).s === 401);
+if (APEN) {
+  for (const v of ['/', '/frekk/', '/index.html', '/vilkar.html']) { const r = await gjest.kall(v); er('åpen for alle: ' + v, r.s === 200 && !/noindex/.test(r.h.get('x-robots-tag') || ''), [r.s, r.h.get('x-robots-tag')]); }
+  const kart = await gjest.kall('/sitemap.xml'); er('søkemotorene får en liste over sidene', kart.s === 200 && kart.t.includes('/frekk/') && !/hilsen|adresse|bestilling|verksted/.test(kart.t), kart.t.slice(0, 200));
+  er('søkemotorene slipper til', /Sitemap: http/.test((await gjest.kall('/robots.txt')).t));
+} else {
+  for (const v of ['/', '/frekk/', '/index.html', '/vilkar.html', '/products.json']) er('stengt uten kode: ' + v, (await gjest.kall(v)).s === 401);
+  er('bestille uten kode går ikke', (await gjest.api('bestilling', {})).s === 401);
+  er('feil kode', (await gjest.kall('/__kode', new URLSearchParams({ kode: 'feil' }))).s === 401);
+  er('riktig kode', (await k.kall('/__kode', new URLSearchParams({ kode: KODE }))).s === 303);
+}
 for (const v of ['/hilsen.html', '/adresse.html', '/bestilling.html', '/personvern.html', '/frekk/hilsen.html', '/frekk/adresse.html', '/frekk/bestilling.html', '/verksted/', '/css/skrifter.css', '/js/store.js']) er('åpen uten kode: ' + v, (await gjest.kall(v)).s === 200);
-er('bestille uten kode går ikke', (await gjest.api('bestilling', {})).s === 401);
-er('feil kode', (await gjest.kall('/__kode', new URLSearchParams({ kode: 'feil' }))).s === 401);
-er('riktig kode', (await k.kall('/__kode', new URLSearchParams({ kode: KODE }))).s === 303);
+for (const v of ['/hilsen.html', '/adresse.html', '/bestilling.html', '/frekk/hilsen.html', '/frekk/adresse.html', '/frekk/bestilling.html', '/verksted/']) er('aldri i søk: ' + v, /<meta name="robots" content="noindex/.test((await gjest.kall(v)).t));
 const forside = await k.kall('/');
 er('forsiden', forside.s === 200 && /<main/.test(forside.t)); er('den frekke forsiden', (await k.kall('/frekk/')).s === 200);
-er('siden er ikke i søk', /noindex/.test(forside.h.get('x-robots-tag') || ''), forside.h.get('x-robots-tag'));
+if (!APEN) er('siden er ikke i søk', /noindex/.test(forside.h.get('x-robots-tag') || ''), forside.h.get('x-robots-tag'));
 er('sikkerhetsregler i hodet', /default-src 'self'/.test(forside.h.get('content-security-policy') || ''));
 for (const v of ['/tests/api.mjs', '/supabase/migrations/01_tabeller.sql', '/tools/lokal.mjs', '/docs/backend.md', '/README.md', '/netlify.toml']) er('ligger ikke ute: ' + v, (await k.kall(v)).s === 404, (await k.kall(v)).s);
 er('gammel lenke til ordreoversikten', (await k.kall('/admin.html')).h.get('location')?.endsWith('/verksted/'));

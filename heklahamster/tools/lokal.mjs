@@ -1,7 +1,7 @@
 // Kjører hele Heklahamster lokalt: nettsidene slik Netlify serverer dem, API-et, og en liten etterligning av Supabase.
 //   npm i --prefix tools        (én gang)
 //   sh tools/lokal-pg.sh        (starter en egen Postgres på port 5439)
-//   node tools/lokal.mjs --port 4173 [--rot dist] [--behold]
+//   node tools/lokal.mjs --port 4173 [--rot dist] [--behold] [--apen]      (--apen: uten kodelås, slik det blir når butikken åpner)
 // Nettsiden: http://localhost:4173 (kode: hamster). Første eier lages på lenken som skrives ut.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ const HER = path.dirname(fileURLToPath(import.meta.url)), ROT = path.resolve(HER
 const PORT = Number(arg('port', 4173)), SBPORT = PORT + 1000;
 const PG = process.env.HH_PG || 'postgres://postgres@127.0.0.1:5439/', DB = 'hh_' + PORT;
 const NETT = `http://localhost:${PORT}`, SB = `http://localhost:${SBPORT}`, EKTE = 'https://wtfjeflnyuofarpopzjy.supabase.co';
-const env = { HH_KODE: 'hamster', HH_DOR: 'lokal-dor', HH_API: SB + '/functions/v1/api/' };
+const env = { HH_KODE: 'hamster', HH_DOR: 'lokal-dor', HH_API: SB + '/functions/v1/api/', HH_APEN: arg('apen', false) ? 'ja' : '' };
 const NOKKEL = 'lokal-hemmelig-nokkel';
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -100,7 +100,7 @@ async function supabase(req) {
 globalThis.Netlify = { env: { get: (k) => env[k] } };
 const port = (await import(pathToFileURL(path.resolve(HER, '../netlify/edge-functions/port.js')))).default;
 const innhold = (await import(pathToFileURL(path.resolve(HER, '../netlify/edge-functions/innhold.js')))).default;
-const hoder = fs.readFileSync(HER + '/hoder.txt', 'utf8').split('\n').slice(1).filter((l) => l.includes(':')).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim().replaceAll(EKTE, SB)]);
+const hoder = fs.readFileSync(fs.existsSync(ROT + '/_headers') ? ROT + '/_headers' : HER + '/hoder.txt', 'utf8').split('\n').slice(1).filter((l) => l.includes(':')).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim().replaceAll(EKTE, SB)]);
 const TYPE = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript', json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', glb: 'model/gltf-binary', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
 async function statisk(req) {
   const u = new URL(req.url);
