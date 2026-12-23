@@ -81,7 +81,7 @@
     var valgt = lapp.valg.hamstere.filter(function (h) { return h.id === svar.hamster; })[0], feil = function (hva) { return galt.indexOf(hva) >= 0; };
     var figur = function (tekst, h) { return '<figure><figcaption>' + tekst + '</figcaption>' + (h ? '<img src="' + esc(h.bilde) + '" alt=""><b>' + esc(h.navn) + '</b>' : '<span class="ml-ukjent">Ingen av dem</span>') + '</figure>'; };
     vis(rot, '<section class="ml-stopp" role="alert"><h1>Stopp. Dette stemmer ikke</h1><p>Merkelappen hører til ' + esc(lapp.nr) + '.</p>' +
-      (feil('hamster') ? '<div class="ml-par">' + figur('Du har denne', valgt) + figur('Det skal være denne', lapp.hamster) + '</div>' : '') +
+      (feil('hamster') ? '<div class="ml-par">' + figur('Du har', valgt) + figur('Det skal være', lapp.hamster) + '</div>' : '') +
       (feil('ord') ? '<div class="ml-feilord"><p><b>Du leste</b><br>' + (svar.ord === null ? 'Noe annet' : svar.ord ? '«' + esc(svar.ord) + '»' : 'Ingenting, magen er bar') + '</p><div><b>Det skal stå</b>' + (lapp.brodering ? M.ruter(lapp.brodering) : '<p>Ingenting. Magen skal være bar.</p>') + '</div></div>' : '') +
       '<h2>Hva nå?</h2><ul class="ml-hjelp">' + hjelp.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul><div class="knapper">' + knapper + '</div></section>');
   };

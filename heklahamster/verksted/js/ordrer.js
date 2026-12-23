@@ -100,7 +100,7 @@
       if (o.vent) return '<h2>På vent</h2><p>' + esc(o.vent) + '</p>' + (hekler ? '<p class="hjelp">Vent med denne til den er tatt av vent.</p>' : '<div class="knapper"><button type="button" class="knapp knapp-hoved" data-gjor="fortsett">Ta av vent</button></div>');
       if (!V.steg[o.steg].kort) return '<h2>' + V.steg[o.steg].skal + '</h2><p>Vent med denne til den er betalt.</p>';
       var f = V.frist(o), s = o.steg, angre = siste ? knapp('angre', 'Angre «' + V.steg[siste].gjort + '»') : '';
-      var ut = '<h2>' + (hekler && s === 'hekle' ? 'Denne skal du lage' : V.steg[s].skal) + '</h2><p class="' + (f.haster ? 'haster' : '') + '">' + f.tekst + (f.haster && o.dagerIgjen < 0 ? '. Skulle vært sendt ' + V.dato(o.frist) : '') + '</p>' +
+      var ut = '<h2>' + (hekler && s === 'hekle' ? (o.laget || o.erHeklet ? 'Denne skal du gjøre klar' : 'Denne skal du lage') : V.steg[s].skal) + '</h2><p class="' + (f.haster ? 'haster' : '') + '">' + f.tekst + (f.haster && o.dagerIgjen < 0 ? '. Skulle vært sendt ' + V.dato(o.frist) : '') + '</p>' +
         (o.arkGammelt ? '<p class="feil">Noe er endret. ' + (hekler ? 'Spør den som ga deg arket, om et nytt.' : 'Ta tilbake arket som er skrevet ut, og kast det.') + '</p>' : '') +
         (o.lappFeil ? '<p class="feil">Det stemte ikke da merkelappen ble skannet ' + V.tid(o.lappFeil) + '. Se på hamsteren, og skann den på nytt.</p>' : '');
       if (hekler && s !== 'hekle') return ut + '<p class="hjelp">' + (s === 'sjekk' ? 'Vent med denne. Arket er ikke klart.' : 'Du trenger ikke gjøre mer med denne.') + '</p>' + (angre ? '<div class="knapper">' + angre + '</div>' : '');

@@ -203,7 +203,7 @@ a.rad:hover b, a.rad:hover .rad-navn { text-decoration: underline; }
 .bunke-ute .rad p { min-width: 0; overflow-wrap: anywhere; }
 .bunke-ute .rad p a { display: inline-block; padding: 3px 0; }
 .bunke-ute .hjelp.haster { color: var(--nype); }
-@media (min-width: 1000px) { .bunke-ute { column-count: 2; column-gap: 48px; } .bunke-ute .rad { break-inside: avoid; } }
+@media (min-width: 1000px) { .bunke-ute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; } .bunke-ute .rad:nth-child(2) { border-top: 0; } }
 .slip-stopp { margin: 0 0 12px; }
 .stasjon-knapper { display: flex; flex-wrap: wrap; gap: 8px; }
 .bunke { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
