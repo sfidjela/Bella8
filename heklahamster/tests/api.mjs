@@ -350,6 +350,8 @@ await eier.v('ordre_endre', { id: p3.id, hamster: 'skjev' }); lik('byttet tilbak
   lik('er den alene om postnummeret, er det nok', await posten(), 'sende'); await eier.v('steg', { ids: [o.id], steg: 'pakke', angre: true });
   await til('Berit Bakke'); lik('skal to dit, trengs navnet også', [await posten(), await posten({ navn: 'b' }), await posten({ navn: 'Bakke' }), await posten({ navn: 'berit' })], [['feil_adresselapp', 'navn', 'Flere pakker'], ['feil_adresselapp', 'navn', 'Flere pakker'], ['feil_adresselapp', 'navn', 'Stopp'], ['feil_adresselapp', 'navn', 'passer på flere']]);
   lik('så mye som skiller dem, er nok', await posten({ navn: ' berit  BERG ' }), 'sende'); }
+{ const o = await nyordre(), nett = new Klient(); await skriv('ark', o.id); nett.ip = '10.0.9.9'; const kode = (await papir(o.id))[0].lappLenke.split('#')[1], r = await Promise.all(Array.from({ length: 60 }, () => nett.api('min/endre', { nokkel: kode, lapp: { svar: {} } })));
+  lik('et helt verksted kan svare fra det samme nettet', r.filter((x) => x.s === 429).length, 0); }
 { const o = await nyordre(); lik('to skriver ut det samme arket: den siste får vite det', [(await skriv('ark', o.id)).j.dobbelt, (await skriv('ark', o.id)).j.dobbelt], [[], [o.nr]]); }
 // ---------- En gammel merkelapp kan henge på en hamster fra hylla, og havne hos en annen ----------
 { const o = await nyordre({ brodering: '', hilsen: { type: 'tekst', tekst: 'Bare til deg', visAvsender: false } }), lapp = async () => (await papir(o.id))[0].lappLenke.split('#')[1]; await gjor(o, 'sjekk', 'hekle'); const gml = await lapp();

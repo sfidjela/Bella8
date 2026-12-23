@@ -85,7 +85,7 @@
   /* Det man svarte, ved siden av det som skulle vært der. hjelp: hva man gjør nå, som korte setninger. */
   M.stopp = function (rot, lapp, svar, galt, hjelp, knapper) {
     var valgt = lapp.valg.hamstere.filter(function (h) { return h.id === svar.hamster; })[0], feil = function (hva) { return galt.indexOf(hva) >= 0; };
-    var figur = function (tekst, h) { return '<figure><figcaption>' + tekst + '</figcaption>' + (h ? '<img src="' + esc(h.bilde) + '" alt=""><b>' + esc(h.navn) + '</b>' : '<span class="ml-ukjent">Ingen av dem</span>') + '</figure>'; };
+    var figur = function (tekst, h) { return '<figure><figcaption>' + tekst + '</figcaption>' + (h ? '<img src="' + esc(h.bilde) + '" alt=""><b>' + esc(h.navn).replace(/(.{3,})(hamsteren)$/, '$1&shy;$2') + '</b>' : '<span class="ml-ukjent">Ingen av dem</span>') + '</figure>'; };
     vis(rot, '<section class="ml-stopp" role="alert"><h1>Stopp. Dette stemmer ikke</h1><p>Merkelappen hører til ' + esc(lapp.nr) + '.</p>' +
       (feil('hamster') ? '<div class="ml-par">' + figur('Du har', valgt) + figur('Det skal være', lapp.hamster) + '</div>' : '') +
       (feil('ord') ? '<div class="ml-feilord"><p><b>Du leste</b><br>' + (svar.ord === null ? 'Noe annet' : svar.ord ? '«' + esc(svar.ord) + '»' : 'Ingenting, magen er bar') + '</p><div><b>Det skal stå</b>' + (lapp.brodering ? M.ruter(lapp.brodering) : '<p>Ingenting. Magen skal være bar.</p>') + '</div></div>' : '') +

@@ -18,6 +18,15 @@ alter table hh.greetings add column if not exists tag_token text not null defaul
 create unique index if not exists greetings_tag on hh.greetings (tag_token);
 alter table hh.hamsters add column if not exists recipe text not null default '' check (char_length(recipe) <= 6000);      -- oppskriften på arket
 
+-- Som i 02. Svarene fra merkelappen kommer gjerne mange på en gang fra det samme nettet, og 30 på ti minutter er for lite for et verksted.
+create or replace function hh.hit(p_key text, p_max int, p_seconds int) returns boolean language plpgsql as $$
+declare w timestamptz := to_timestamp(floor(extract(epoch from clock_timestamp()) / p_seconds) * p_seconds); c int;
+begin
+  insert into hh.hits (key, win) values (p_key, w)
+    on conflict (key, win) do update set n = hh.hits.n + 1 returning n into c;
+  return c <= case when p_key like 'skriv:%' then greatest(p_max, 300) else p_max end;
+end $$;
+
 -- ---------- Hvor den er ----------
 -- Seks tegn for hvilken hamster det er og hva som skal stå på magen. De står på arket og bakerst i koden på merkelappen.
 create or replace function hh.sheet_for(o hh.orders) returns text language sql immutable as $$ select left(md5(o.hamster_id || '|' || o.embroidery), 6) $$;
