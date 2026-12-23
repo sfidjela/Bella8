@@ -420,6 +420,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 /* Tilbake fra Vipps, mens vi venter på svar. */
 .betaler { min-height: 48svh; display: flex; flex-direction: column; justify-content: center; }
 .betaler-traad { height: 11px; width: min(340px, 100%); border-radius: 0 6px 6px 0; background: repeating-linear-gradient(115deg, var(--penn) 0 6px, #8f1408 6px 9px); }
+.done-betalt { margin-bottom: 28px; overflow-wrap: anywhere; }
 .betaler-valg { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 @media (prefers-reduced-motion: no-preference) { .betaler-traad { animation: betaler 3s linear infinite; } }
 @keyframes betaler { 0% { clip-path: inset(0 100% 0 0); } 70%, 85% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }

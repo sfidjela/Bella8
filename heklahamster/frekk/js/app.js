@@ -810,7 +810,7 @@
       '<h2 class="done-title" tabindex="-1">Nå er det gjort.</h2>' +
       '<p class="done-lead">' + esc(p.name) + ' skal til ' + esc(o.recipient.name) + ', som ikke vet noe ennå. ' +
         (o.dueDate ? 'Den sendes senest ' + HH.dateText(o.dueDate) + '.' : 'Den sendes innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.') + '</p>' +
-      (o.test ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '<p>' + o.priceNok + ' kr er reservert i Vipps, og trekkes når hamsteren er sendt. Kvitteringen kommer til ' + esc(o.buyerEmail) + '.</p>') +
+      (o.test ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '<p class="done-betalt">' + o.priceNok + ' kr er reservert i Vipps, og trekkes når hamsteren er sendt. Kvitteringen kommer til ' + esc(o.buyerEmail) + '.</p>') +
       (addr
         ? '<div class="ask-note"><h3>Vi mangler adressen.</h3><p>Vi spør ' + esc(first) + ' på SMS til ' + esc(o.recipient.phone.replace(/(\d{3})(\d{2})(\d{3})/, '$1 $2 $3')) + '. Vi sier at noen vil sende en liten pakke. Vi har ikke lov å si hvem.</p>' +
           '<p>Går det fortere å spørre selv? Send denne lenken:<br><a href="' + esc(addr) + '" target="_blank" rel="noopener" id="addrLink">' + esc(addr.replace(/^https?:\/\//, '').replace(/#(.{6}).*/, '#$1…')) + '</a></p>' +

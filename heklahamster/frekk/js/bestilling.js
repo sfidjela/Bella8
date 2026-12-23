@@ -36,18 +36,18 @@
 
   /* Veggen: hver målestrek er et steg. Hamsteren er en ukjent skikkelse til den er heklet, og når den er sendt, står bare skyggen igjen. */
   function wall() {
-    var p = HH.known[o.hamster.id], henlagt = o.steg === 'avbestilt', hidden = /^(venter_betaling|sjekk|hekle)$/.test(o.steg), fig;
+    var p = HH.known[o.hamster.id], henlagt = o.steg === 'avbestilt', ubetalt = o.steg === 'venter_betaling', hidden = /^(venter_betaling|sjekk|hekle)$/.test(o.steg), fig;
     var line = function (text, date, now) {
       return '<li class="' + (now ? 'er-naa' : date ? 'er-gjort' : '') + '"' + (now ? ' aria-current="step"' : '') + '><span>' + text + '</span>' +
         (now ? '' : date ? ' <small>' + day(date) + '</small>' : ' <span class="visually-hidden">(ikke ennå)</span>') + '</li>';
     };
-    var steps = STEPS.filter(function (s) { return (s[0] !== 'brodere' || o.brodering) && (!henlagt || o.gjort[s[0]]); });
-    var lines = line('Bestilt', o.bestilt) + steps.map(function (s) { var now = o.steg === s[0]; return line(now ? s[2] : s[1], o.gjort[s[0]], now); }).join('') + (henlagt ? line('Henlagt', '', true) : '');
-    for (var i = steps.length + (henlagt ? 2 : 1); i < 6; i++) if (henlagt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
+    var steps = STEPS.filter(function (s) { return (s[0] !== 'brodere' || o.brodering) && !ubetalt && (!henlagt || o.gjort[s[0]]); });
+    var lines = line('Bestilt', o.bestilt) + steps.map(function (s) { var now = o.steg === s[0]; return line(now ? s[2] : s[1], o.gjort[s[0]], now); }).join('') + (henlagt ? line('Henlagt', '', true) : ubetalt ? line('Ikke betalt', '', true) : '');
+    for (var i = steps.length + (henlagt || ubetalt ? 2 : 1); i < 6; i++) if (henlagt || ubetalt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
     if (HH.safeImg(o.dittBilde)) fig = HH.polaroid(o.dittBilde, o.steg === 'sendt' ? 'Siste kjente bilde' : 'Dette er din', '', 'Bilde av hamsteren som er laget til ' + first());
     else if (hidden && !p.cut) fig = HH.polaroid(HH.config.img(p.id), 'Ikke fremkalt ennå', HH.lapp(p.belly, o.brodering, p.id, 'cut-lapp'), p.name + ', ikke heklet ennå');
     else fig = HH.cutout(p, o.brodering, p.name + (hidden ? ', ikke heklet ennå' : ', heklet hamster'));
-    return '<div class="gr-wall sak-vegg">' + HH.brandLine() + '<ol class="sak-steg">' + lines + '</ol>' +
+    return '<div class="gr-wall sak-vegg' + (ubetalt ? ' er-ubetalt' : '') + '">' + HH.brandLine() + '<ol class="sak-steg">' + lines + '</ol>' +
       '<div class="sak-ham er-' + esc(o.steg) + (o.dittBilde ? ' har-bilde' : '') + '" id="sakHam">' + fig + '</div></div>';
   }
 

@@ -53,7 +53,7 @@ export default async function nett({ start, folk, er, lik, til, PORT, MAPPE, BAR
     await tilVipps(); await p.getByRole('button', { name: 'Avbryt' }).click(); await p.waitForURL(/bestilling\.html#/);
     await p.locator(varm ? '#betal' : '#bBetal').waitFor();
     const tekst = await p.locator('main').innerText(); er(navn + 'avbrutt: ingen penger er trukket', /ingen penger er trukket/.test(tekst) && /Betal 449 kr/.test(tekst) && !/Avbestill|Rett adressen/.test(tekst), tekst);
-    await bilde(p, N + '-3-avbrutt'); er(navn + 'ikke for bred', await bredde(p) <= 0);
+    er(navn + 'avbrutt: knappen synes uten å rulle', await p.locator(varm ? '#betal' : '#bBetal').evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight)); await bilde(p, N + '-3-avbrutt'); er(navn + 'ikke for bred', await bredde(p) <= 0);
 
     // Tilbake for å endre: alt står der
     await p.getByRole('link', { name: 'Endre bestillingen' }).click(); await p.waitForURL((u) => !/bestilling/.test(u.pathname));
