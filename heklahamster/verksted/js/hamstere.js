@@ -110,8 +110,8 @@
   function hent(url) { return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(les, function () { throw new Error('Vi fikk ikke hentet bildet. Prøv igjen.'); }); }
   /* ferdig(jobb, url): jobb er opplastingen, url er bildet med en gang. */
   function beskjaer(bilde, navn, ferdig, avbryt) {
-    var W = 1000, H = 1250, grunn = Math.max(W / bilde.width, H / bilde.height), k = 1, cx = bilde.width / 2, cy = bilde.height / 2, fingre = {};
-    var d = side('<div class="side-hode"><div><h1>' + esc(navn) + '</h1><p>Dra i bildet til hele hamsteren er med og magen synes godt.</p></div></div>' +
+    var W = 1000, H = 1250, grunn = Math.max(W / bilde.width, H / bilde.height), k = 1, cx = bilde.width / 2, cy = bilde.height / 2, fingre = {}, trykk = null;
+    var d = side('<div class="side-hode"><div><h1>' + esc(navn) + '</h1><p>Dra i bildet, eller trykk der midten skal være. Hele hamsteren skal være med, og magen skal synes godt.</p></div></div>' +
       '<section class="lapp ut"><canvas width="' + W + '" height="' + H + '" tabindex="0" role="application" aria-label="Utsnittet av bildet. Flytt med piltastene, pluss og minus går nærmere og lenger bort."></canvas>' +
       '<div class="felt"><label for="utK">Gå nærmere</label><input id="utK" type="range" min="1" max="4" step="0.01" value="1"></div>' +
       '<div class="knapper"><button type="button" class="knapp knapp-hoved" data-bruk>Bruk dette utsnittet</button><button type="button" class="knapp" data-annet>Velg et annet bilde</button></div></section>');
@@ -121,12 +121,18 @@
       x.drawImage(bilde, W / 2 - cx * s, H / 2 - cy * s, bilde.width * s, bilde.height * s);
     }
     var avstand = function () { var p = Object.keys(fingre).map(function (i) { return fingre[i]; }); return p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0; };
-    c.addEventListener('pointerdown', function (e) { c.setPointerCapture(e.pointerId); fingre[e.pointerId] = { x: e.clientX, y: e.clientY }; });
+    c.addEventListener('pointerdown', function (e) { c.setPointerCapture(e.pointerId); fingre[e.pointerId] = { x: e.clientX, y: e.clientY }; trykk = Object.keys(fingre).length === 1 ? { x: e.clientX, y: e.clientY } : null; });
     c.addEventListener('pointermove', function (e) {
-      var f = fingre[e.pointerId]; if (!f) return; var for_ = avstand(), n = Object.keys(fingre).length, m = W / c.clientWidth / (grunn * k) / n;
+      var f = fingre[e.pointerId]; if (!f) return; if (trykk) { if (Math.hypot(e.clientX - trykk.x, e.clientY - trykk.y) < 6) return; trykk = null; } var for_ = avstand(), n = Object.keys(fingre).length, m = W / c.clientWidth / (grunn * k) / n;
       cx -= (e.clientX - f.x) * m; cy -= (e.clientY - f.y) * m; f.x = e.clientX; f.y = e.clientY; if (for_) k = klem(k * avstand() / for_, 1, 4); tegn();
     });
-    ['pointerup', 'pointercancel'].forEach(function (t) { c.addEventListener(t, function (e) { delete fingre[e.pointerId]; }); });
+    ['pointerup', 'pointercancel'].forEach(function (t) { c.addEventListener(t, function (e) {
+      if (trykk && t === 'pointerup') {        // et trykk uten å dra: det stedet blir midten
+        var r = c.getBoundingClientRect(), m = W / r.width / (grunn * k);
+        cx += (e.clientX - r.left - r.width / 2) * m; cy += (e.clientY - r.top - r.height / 2) * m; tegn();
+      }
+      trykk = null; delete fingre[e.pointerId];
+    }); });
     c.addEventListener('wheel', function (e) { e.preventDefault(); k = klem(k * (e.deltaY < 0 ? 1.06 : .94), 1, 4); tegn(); }, { passive: false });
     c.addEventListener('keydown', function (e) {
       var p = 40 / (grunn * k), t = { ArrowLeft: [-p, 0, 1], ArrowRight: [p, 0, 1], ArrowUp: [0, -p, 1], ArrowDown: [0, p, 1], '+': [0, 0, 1.08], '-': [0, 0, .925] }[e.key];

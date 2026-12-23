@@ -12,7 +12,7 @@
     { id: 'broder', navn: 'Broderiliste', om: 'Alle ordene som skal sys, store og med rute til å krysse av.' }
   ];
   var ARKHOYDE = 272, PER_LISTE = 9;                       // millimeter til lapper på et A4-ark, og linjer på broderilisten
-  var ordrer = [], valgt = {}, lenker = {}, firma = {}, visFirma = true, liste = false;
+  var ordrer = [], valgt = {}, lenker = {}, firma = {}, visFirma = true, liste = false, papir = {};      // papir: hvilke av de to lappene hver bestilling har fått på dette besøket
 
   // ---------- Små deler ----------
   /* QR-koden som én svart flate, så det ikke blir glipper mellom rutene på papiret. Den hvite kanten er med. */
@@ -145,13 +145,22 @@
     return Promise.all([document.fonts ? document.fonts.ready : null].concat([].map.call(bord.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })));
   }
   function skrivUt(rot) {
-    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false;
-    var nye = !valgt.hals && !valgt.adresse ? [] : ordrer.filter(function (o) { return !o.avbestilt && !o.skrevetUt; });
+    var knapp = rot.querySelector('[type=submit]'), bord = rot.querySelector('.ut-bord'), spurt = false, slag = ['hals', 'adresse'].filter(function (s) { return valgt[s]; });
+    var nye = !slag.length ? [] : ordrer.filter(function (o) { return !o.avbestilt && !o.skrevetUt; });
+    /* Pakken trenger begge lappene. Først når begge har kommet ut, er bestillingen skrevet ut. */
+    function merk() {
+      nye.forEach(function (o) { slag.forEach(function (s) { if (s === 'hals' || o.harAdresse) (papir[o.id] = papir[o.id] || {})[s] = true; }); });
+      var hele = nye.filter(function (o) { return papir[o.id].hals && papir[o.id].adresse; });
+      return hele.length ? V.api('lapper', { ids: hele.map(function (o) { return o.id; }), rev: V.rev(hele), skrevetUt: true }).then(function () { return hele; }) : hele;
+    }
     function spor() {
       if (spurt || !nye.length || !bord.isConnected) return; spurt = true;
-      V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: 'Da merker vi ' + (nye.length === 1 ? nye[0].nr : V.flertall(nye.length, 'bestilling', 'bestillinger')) + ' som skrevet ut.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå',
-        utfor: function () { return V.api('lapper', { ids: nye.map(function (o) { return o.id; }), rev: V.rev(nye), skrevetUt: true }); } }).then(function (r) {
-        if (r) { nye.forEach(function (o) { o.skrevetUt = true; }); V.si('Merket som skrevet ut.'); }
+      V.sporr({ tittel: 'Kom lappene ut av skriveren?', tekst: nye.length === 1 ? 'De hører til ' + nye[0].nr + '.' : 'De hører til ' + V.flertall(nye.length, 'bestilling', 'bestillinger') + '.', ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (hele) {
+        if (!hele) return;
+        hele.forEach(function (o) { o.skrevetUt = true; });
+        V.si(hele.length === nye.length ? 'Merket som skrevet ut.' : !slag[1] ? (slag[0] === 'hals' ? 'Fint. Nå mangler bare adresselappen.' : 'Fint. Nå mangler bare hamsterlappen.') : 'Fint. De som mangler adresse, skriver du ut når dere har den.');
+        var pakkes = ordrer.filter(function (o) { return o.steg === 'pakke' && o.skrevetUt; }), n = rot.querySelector('.ut-neste');
+        if (n && pakkes.length && V.kan('skann')) { n.hidden = false; n.innerHTML = '<a class="knapp knapp-hoved" href="#skann/' + (pakkes.length === 1 ? encodeURIComponent('pakke/' + pakkes[0].nr) : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>'; n.firstChild.focus({ preventScroll: true }); }
       });
     }
     knapp.disabled = true;
@@ -172,7 +181,7 @@
   }
   V.side('utskrift', {
     tittel: 'Utskrift', under: 'ordrer', roller: ['eier', 'verksted', 'hekler'],
-    forlat: function () { lenker = {}; ordrer = []; },
+    forlat: function () { lenker = {}; ordrer = []; papir = {}; },
     tegn: function (rot, param) {
       var hekler = V.meg.rolle === 'hekler', slag = PAPIR.filter(function (p) { return !hekler || !p.privat; });
       liste = param === 'brodere';
@@ -194,7 +203,7 @@
           '<div class="ut-side"><form class="lapp ut-valg"><fieldset><legend>Hva skal på papir?</legend>' + slag.map(function (p) {
             return '<label class="ut-kryss"><input type="checkbox" name="' + p.id + '"' + (valgt[p.id] ? ' checked' : '') + '><span><b>' + p.navn + '</b>' + p.om + '</span></label>';
           }).join('') + '</fieldset><label class="ut-kryss ut-firmavalg" hidden><input type="checkbox" name="firma"' + (visFirma ? ' checked' : '') + '><span><b>Firmanavnet på pakken</b>La det være av hvis navnet røper hva som er inni.</span></label>' +
-          '<ul class="ut-merk"></ul><button type="submit" class="knapp knapp-hoved">Skriv ut</button>' +
+          '<ul class="ut-merk"></ul><button type="submit" class="knapp knapp-hoved">Skriv ut</button><p class="ut-neste" hidden></p>' +
           '<p class="hjelp">Velg 100 % i utskriftsvinduet, ikke «Tilpass til siden». Da blir lappene riktig store.</p>' +
           '<p class="hjelp ut-kodehjelp">Ikke prøv koden med kameraet på mobilen. Da åpner du en privat hilsen.' + (V.kan('skann') ? ' <a href="#skann">Skann den her i verkstedet</a> i stedet.' : '') + '</p></form><div class="ut-bord" role="region" aria-label="Slik blir arkene"></div></div>';
         var form = rot.querySelector('.ut-valg');

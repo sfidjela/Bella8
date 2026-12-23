@@ -118,7 +118,7 @@ alter table hh.made add column if not exists from_order uuid references hh.order
 create or replace function hh.made_json(m hh.made) returns jsonb language sql stable as $$
   select jsonb_build_object('id', m.id, 'nr', m.no, 'hamster', m.hamster_id, 'hamsterNavn', (select name from hh.hamsters where id = m.hamster_id),
     'navn', m.name, 'ord', m.words, 'lagetAv', m.maker, 'notat', m.note, 'bildePath', m.image_path, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
-    'publisert', m.published, 'ordre', (select jsonb_build_object('id', o.id, 'nr', o.no, 'steg', hh.stage(o)) from hh.orders o where o.id = m.order_id), 'laget', m.created_at)
+    'publisert', m.published, 'ordre', (select jsonb_build_object('id', o.id, 'nr', o.no, 'steg', hh.stage(o)) from hh.orders o where o.id = m.order_id), 'laget', m.created_at, 'lagtInnAv', m.created_by)
 $$;
 -- Tar hamsteren fra bestillingen. Svarer med nummeret på hylla, eller ingenting hvis den ikke var heklet.
 create or replace function hh.shelve(o hh.orders, p_staff uuid) returns integer language plpgsql as $$
@@ -148,7 +148,14 @@ end $$;
 create or replace function hh.a_laget_lagre(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
 declare m hh.made; o hh.orders; ny boolean := coalesce(p ->> 'id', '') = ''; annen integer;
 begin
-  if ny then insert into hh.made (created_by) values (p_staff) returning * into m;
+  if ny then
+    -- Kom ikke svaret frem forrige gang, sender telefonen det samme bildet en gang til. Da er den alt lagret.
+    if coalesce(p ->> 'bildePath', '') <> '' then
+      perform pg_advisory_xact_lock(hashtext('laget:' || (p ->> 'bildePath')));
+      select * into m from hh.made where image_path = p ->> 'bildePath' and created_by = p_staff and created_at > now() - interval '1 day' order by created_at limit 1;
+      if found then return hh.made_json(m); end if;
+    end if;
+    insert into hh.made (created_by) values (p_staff) returning * into m;
   else select * into m from hh.made where id::text = p ->> 'id' for update; if not found then perform hh.fail('finnes_ikke', 'Vi fant ikke den hamsteren.'); end if; end if;
   if p ? 'hamster' then m.hamster_id := nullif(p ->> 'hamster', ''); end if;
   if p ? 'navn' then m.name := left(hh.line(p ->> 'navn'), 40); end if;
@@ -313,6 +320,9 @@ create or replace function hh.order_brief(o hh.orders, p_skjul boolean default f
       'steg', hh.stage(o), 'frist', o.due_date, 'dagerIgjen', o.due_date - hh.today(), 'vent', o.hold, 'harAdresse', o.address is not null,
       'gjort', jsonb_build_object('sjekk', o.checked_at, 'hekle', o.made_at, 'brodere', o.stitched_at, 'pakke', o.packed_at, 'sende', o.shipped_at),
       'skrevetUt', o.printed_at,
+      'lappGammel', o.printed_at is null and exists (select 1 from hh.events e where e.order_id = o.id and e.kind = 'utskrift'),      -- det finnes en lapp på papir, men den viser ikke det som gjelder nå
+      'notat', (select jsonb_build_object('tekst', e.text, 'hvem', (select name from hh.staff where user_id = e.staff_id), 'tid', e.at) from hh.events e where e.order_id = o.id and e.kind = 'notat' order by e.id desc limit 1),
+      'paaHylla', case when o.cancelled_at is not null then (select m.no from hh.made m where m.from_order = o.id and m.order_id is null order by m.no desc limit 1) end,
       'tildelt', (select jsonb_build_object('id', s.user_id, 'navn', s.name) from hh.staff s where s.user_id = o.assigned_to),
       'laget', (select jsonb_build_object('id', m.id, 'nr', m.no, 'navn', m.name, 'bilde', case when m.image_path is not null then '/bilder/' || m.image_path end) from hh.made m where m.order_id = o.id),
       'meldt', g.reported_at is not null and g.hidden_at is null)
@@ -324,16 +334,43 @@ create or replace function hh.order_brief(o hh.orders, p_skjul boolean default f
   from hh.greetings g where g.order_id = o.id
 $$;
 
+-- «test 107» er det samme som «TEST-107», både i søket og når nummeret skrives i skanneren.
+create or replace function hh.order_no(t text) returns text language sql immutable as $$ select regexp_replace(t, '^\s*(hh|test)[\s_-]*(\d+)\s*$', '\1-\2', 'i') $$;
+create or replace function hh.a_ordrer(p jsonb) returns jsonb language sql stable as $$
+  with inn as (select coalesce(p ->> 'filter', 'aktive') f, hh.order_no(hh.line(p ->> 'sok')) q, greatest(coalesce((p ->> 'fra')::int, 0), 0) fra,
+      least(greatest(coalesce((p ->> 'antall')::int, 50), 1), 200) antall),
+    treff as (select o from hh.orders o, inn where hh.order_match(o, inn.f, inn.q))
+  select jsonb_build_object('antall', (select count(*) from treff),
+    'ordrer', coalesce((select jsonb_agg(hh.order_brief(x.o)) from (select o from treff order by (o).created_at desc offset (select fra from inn) limit (select antall from inn)) x), '[]'))
+$$;
+-- Det som er på gang. En hamster som var laget da bestillingen ble stoppet, kan ligge ferdig pakket i bunken med adresse på. Derfor nevnes den i to dager.
+create or replace function hh.a_idag(p_rolle text) returns jsonb language plpgsql stable as $$
+declare skjul boolean := p_rolle = 'hekler'; r jsonb;
+begin
+  select jsonb_build_object(
+    'ordrer', coalesce((select jsonb_agg(hh.order_brief(o, skjul) order by o.hold is not null, o.due_date nulls last, o.created_at)
+      from hh.orders o where o.shipped_at is null and o.cancelled_at is null and (not skjul or hh.stage(o) in ('hekle', 'brodere'))), '[]'),
+    'hylla', coalesce((select jsonb_agg(hh.made_json(m) order by m.no) from hh.made m where m.order_id is null), '[]'),
+    'idag', hh.today(), 'erVirkedag', hh.is_workday(hh.today())) into r;
+  if skjul then return r; end if;
+  return r || jsonb_build_object(
+    'meldinger', coalesce((select jsonb_agg(hh.message_json(m) order by m.created_at) from hh.messages m where m.status = 'klar'), '[]'),
+    'meldt', coalesce((select jsonb_agg(hh.order_brief(o)) from hh.orders o join hh.greetings g on g.order_id = o.id where g.reported_at is not null and g.hidden_at is null), '[]'),
+    'stoppet', coalesce((select jsonb_agg(jsonb_build_object('nr', o.no, 'hylle', m.no) order by o.cancelled_at desc) from hh.orders o join hh.made m on m.from_order = o.id and m.order_id is null where o.cancelled_at > now() - interval '2 days'), '[]'),
+    'butikk', hh.shop_state(),
+    'sendtUka', (select count(*) from hh.orders where shipped_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'),
+    'nyeUka', (select count(*) from hh.orders where cancelled_at is null and created_at >= date_trunc('week', now() at time zone 'Europe/Oslo') at time zone 'Europe/Oslo'));
+end $$;
+
 -- Ett steg ferdig (eller angret) for én eller mange bestillinger.
 create or replace function hh.a_steg(p_staff uuid, p jsonb, p_rolle text) returns jsonb language plpgsql as $$
 declare v_id text; o hh.orders; s text := p ->> 'steg'; angre boolean := coalesce((p ->> 'angre')::boolean, false); t timestamptz; ut jsonb := '[]'; varslet jsonb := '[]';
-  navn text; v_spor text; ny_spor boolean; gjort boolean;
+  navn text; v_spor text; ny_spor boolean; gjort boolean; samme jsonb := '[]'; annen text;
 begin
   if s is null or s not in ('sjekk', 'hekle', 'brodere', 'pakke', 'sende') then perform hh.fail('ugyldig', 'Ukjent steg.'); end if;
   if p_rolle = 'hekler' and s not in ('hekle', 'brodere') then perform hh.fail('ingen_tilgang', 'Det steget gjør noen andre.'); end if;
   navn := (jsonb_build_object('sjekk', 'Ordene er sjekket', 'hekle', 'Ferdig heklet', 'brodere', 'Ferdig brodert', 'pakke', 'Pakket', 'sende', 'Sendt')) ->> s;
   t := case when angre then null else now() end;
-  v_spor := nullif(upper(regexp_replace(coalesce(p ->> 'sporing', ''), '[^A-Za-z0-9]', '', 'g')), '');
   -- Alltid i samme rekkefølge, så to som velger de samme bestillingene ikke låser hverandre ute.
   for v_id in select x from jsonb_array_elements_text(p -> 'ids') x order by x loop
     select * into o from hh.orders where id::text = v_id for update;
@@ -342,7 +379,9 @@ begin
     if o.payment = 'venter' then perform hh.fail('ikke_betalt', o.no || ' er ikke betalt ennå.'); end if;
     if o.shipped_at is not null and s <> 'sende' then perform hh.fail('sendt', o.no || ' er allerede sendt.'); end if;
     gjort := (case s when 'sjekk' then o.checked_at when 'hekle' then o.made_at when 'brodere' then o.stitched_at when 'pakke' then o.packed_at else o.shipped_at end) is not null;
-    ny_spor := s = 'sende' and not angre and v_spor is not null and v_spor is distinct from o.tracking;
+    -- Sporingsnummeret: ett for alle, eller ett for hver i «sporinger». Et tomt felt tar bort det gamle nummeret, men ikke hvis en annen alt har sendt den.
+    v_spor := nullif(upper(regexp_replace(coalesce(p -> 'sporinger' ->> o.id::text, p ->> 'sporing', ''), '[^A-Za-z0-9]', '', 'g')), '');
+    ny_spor := s = 'sende' and not angre and (p ? 'sporing' or coalesce(p -> 'sporinger', '{}') ? o.id::text) and v_spor is distinct from o.tracking and (v_spor is not null or not gjort);
     if angre then      -- bare det siste som ble gjort kan angres. Ellers kan noe hoppes over når den kommer tilbake.
       if s <> 'sende' and (o.packed_at is not null and s <> 'pakke' or s = 'hekle' and o.stitched_at is not null) then
         perform hh.fail('rekkefolge', o.no || ' er ' || case when o.packed_at is not null then 'pakket' else 'brodert' end || '. Angre det først.'); end if;
@@ -378,12 +417,19 @@ begin
       if angre then
         if exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt' and status = 'sendt') then varslet := varslet || to_jsonb(o.no); end if;
         delete from hh.messages where order_id = o.id and kind = 'sendt' and status = 'klar';
+        update hh.messages set status = 'klar', error = null where order_id = o.id and status = 'droppet' and error = 'sendt';
+        perform hh.refresh_messages(o.id);
       elsif exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt' and status = 'klar') then perform hh.refresh_messages(o.id);
       elsif ny_spor or not exists (select 1 from hh.messages where order_id = o.id and kind = 'sendt') then perform hh.queue_message(o, 'sendt'); end if;
+      if not angre then      -- «vi er i gang» skal ikke komme etter «den er sendt»
+        update hh.messages set status = 'droppet', error = 'sendt' where order_id = o.id and kind = 'bekreftelse' and status = 'klar';
+        select x.no into annen from hh.orders x where ny_spor and x.tracking = v_spor and x.id <> o.id and x.cancelled_at is null order by x.shipped_at desc nulls last limit 1;
+        if found then samme := samme || to_jsonb(annen); end if;
+      end if;
     end if;
     ut := ut || jsonb_build_array(hh.order_brief(o, p_rolle = 'hekler'));
   end loop;
-  return jsonb_build_object('ordrer', ut, 'varslet', varslet);      -- varslet: kjøperen har alt fått vite at den er sendt
+  return jsonb_build_object('ordrer', ut, 'varslet', varslet, 'sammeSpor', samme);      -- varslet: kjøperen har alt fått vite at den er sendt. sammeSpor: andre bestillinger med det samme sporingsnummeret
 end $$;
 
 create or replace function hh.a_ordre_endre(p_staff uuid, p jsonb) returns jsonb language plpgsql as $$
@@ -565,7 +611,7 @@ declare rolle text; filer jsonb; g hh.greetings; r jsonb;
 begin
   select s.role into rolle from hh.staff s where s.user_id = p_staff and s.active;
   if not found then perform hh.fail('ingen_tilgang', 'Du har ikke tilgang lenger.'); end if;
-  if rolle = 'hekler' and p_handling not in ('idag', 'ordre', 'steg', 'notat', 'laget', 'laget_lagre', 'finn', 'hamstere') then
+  if rolle = 'hekler' and p_handling not in ('idag', 'ordre', 'steg', 'notat', 'laget', 'laget_lagre', 'laget_slett', 'finn', 'hamstere') then
     perform hh.fail('ingen_tilgang', 'Det har du ikke tilgang til.'); end if;
   if rolle <> 'eier' and p_handling in ('innstilling_lagre', 'tekst_lagre', 'mal_lagre', 'folk', 'inviter', 'folk_endre', 'tall', 'eksport', 'rydd_prove', 'hilsen_vis', 'hilsen_skjul') then
     perform hh.fail('ingen_tilgang', 'Det er det bare eieren som kan gjøre.'); end if;
@@ -578,10 +624,13 @@ begin
     when 'ordre_endre' then return hh.a_ordre_endre(p_staff, p);
     when 'avbestill' then return hh.a_avbestill(p_staff, p);
     when 'lapper' then return hh.a_lapper(p_staff, p);
-    when 'finn' then return hh.a_finn(p);
+    when 'finn' then return hh.a_finn(p || jsonb_build_object('tekst', hh.order_no(hh.line(p ->> 'tekst'))));
     when 'notat' then
       if hh.lines(p ->> 'tekst') = '' then perform hh.fail('mangler', 'Skriv noe først.', 'tekst'); end if;
-      perform hh.log((p ->> 'id')::uuid, p_staff, 'notat', left(hh.lines(p ->> 'tekst'), 1000));
+      perform 1 from hh.orders where id = (p ->> 'id')::uuid for update;
+      -- Det samme notatet to ganger på rad er et trykk som kom frem to ganger.
+      if not exists (select 1 from hh.events where order_id = (p ->> 'id')::uuid and kind = 'notat' and staff_id = p_staff and text = left(hh.lines(p ->> 'tekst'), 1000) and at > now() - interval '10 minutes') then
+        perform hh.log((p ->> 'id')::uuid, p_staff, 'notat', left(hh.lines(p ->> 'tekst'), 1000)); end if;
       return hh.a_ordre(p, rolle);
 
     when 'meldinger' then return hh.a_meldinger(p);
@@ -603,6 +652,8 @@ begin
     when 'laget' then return jsonb_build_object('laget', coalesce((select jsonb_agg(hh.made_json(x) order by x.no desc) from hh.made x), '[]'));
     when 'laget_lagre' then return hh.a_laget_lagre(p_staff, p, rolle);
     when 'laget_slett' then
+      if rolle = 'hekler' and not exists (select 1 from hh.made where id = (p ->> 'id')::uuid and created_by = p_staff and created_at > now() - interval '1 day') then
+        perform hh.fail('ingen_tilgang', 'Du kan bare slette det du selv har lagt inn i dag.'); end if;
       if exists (select 1 from hh.made where id = (p ->> 'id')::uuid and order_id is not null) then perform hh.fail('i_bruk', 'Den hører til en bestilling. Legg den tilbake på hylla først.'); end if;
       delete from hh.made where id = (p ->> 'id')::uuid;
       return hh.admin(p_staff, 'laget', '{}');
@@ -624,8 +675,10 @@ begin
       perform hh.log(g.order_id, p_staff, 'hilsen', 'Åpnet den meldte hilsenen');
       return jsonb_build_object('type', g.kind, 'tekst', g.body, 'mediePath', g.media_path, 'medieType', g.media_type, 'avsender', g.sender_name, 'grunn', g.report_reason);
     when 'hilsen_skjul' then
-      update hh.greetings set hidden_at = case when (p ->> 'skjul')::boolean then now() end, reported_at = case when (p ->> 'skjul')::boolean then reported_at end where order_id = (p ->> 'id')::uuid;
-      perform hh.log((p ->> 'id')::uuid, p_staff, 'hilsen', case when (p ->> 'skjul')::boolean then 'Hilsenen er tatt bort' else 'Hilsenen er sett på og beholdt' end);
+      -- «Angre» setter den tilbake slik den var: fortsatt meldt, til noen har sett på den og bestemt seg.
+      update hh.greetings set hidden_at = case when (p ->> 'skjul')::boolean then now() end,
+        reported_at = case when coalesce((p ->> 'skjul')::boolean, false) or coalesce((p ->> 'tilbake')::boolean, false) then reported_at end where order_id = (p ->> 'id')::uuid;
+      perform hh.log((p ->> 'id')::uuid, p_staff, 'hilsen', case when (p ->> 'skjul')::boolean then 'Hilsenen er tatt bort' when (p ->> 'tilbake')::boolean then 'Hilsenen er lagt tilbake. Den er fortsatt meldt' else 'Hilsenen er sett på og beholdt' end);
       return hh.a_ordre(p, rolle);
     when 'rydd_prove' then
       select coalesce(jsonb_agg(u.path), '[]') into filer from hh.uploads u join hh.orders o on o.id = u.order_id where o.is_test;

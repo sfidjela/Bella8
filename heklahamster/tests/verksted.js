@@ -39,7 +39,8 @@ async function run(label, vis) {
   const browser = await chromium.launch();
   let page = await lagSide(browser);
   const shot = async (name, hel) => { if (shots) { await page.waitForTimeout(150); await page.screenshot({ path: path.join(shots, label + '-' + name + '.png'), fullPage: !!hel }); } };
-  const ga = async (h) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(50); };
+  // Man går via menyen, så siste trykk er et annet sted enn den neste knappen. Ellers tror siden det er et dobbelttrykk (kjerne.js).
+  const ga = async (h) => { await page.mouse.click(1, 1); await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(50); };
   const beskjed = t => til(async () => t.test(await page.locator('#beskjed').innerText()));
   const smal = async (navn) => { const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); check(o <= 0, 'ingen sidelengs rulling: ' + navn, o + 'px'); };
   const antall = steg => page.locator('.maal a', { hasText: steg }).locator('b').innerText().then(Number);
@@ -73,7 +74,7 @@ async function run(label, vis) {
   check(await til(async () => await page.locator('.forseg', { hasText: 'Mangler adresse' }).filter({ hasText: spor.nr }).count() === 1), 'den uten adresse ligger for seg'); await smal('I dag'); await shot('1-idag', true);
   await ga('#idag/sjekk');
   check(await til(() => lapp(o.nr, 'sjekk').isVisible()), 'bestillingen ligger i bunken som skal sjekkes');
-  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.kun-lest').innerText()), 'ordene vises tegn for tegn');
+  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.ruter .kun-lest').innerText()), 'ordene vises tegn for tegn');
   await smal('Sjekke ordene');
   const for_ = await antall('Sjekk');
   await lapp(o.nr, 'sjekk').locator('[data-gjor]').click();
@@ -150,7 +151,9 @@ async function run(label, vis) {
   await page.locator('.forst .rad', { hasText: feilOrdre.nr }).locator('a').click(); await page.locator('[data-gjor=hilsen]').click();
   check(await til(async () => /Dette er en privat hilsen/.test(await boks().innerText())), 'da kan en eier se den');
   await boks().locator('[type=submit]').click(); check(await til(async () => /er tatt bort/.test(await page.locator('#hilsenen').innerText())), 'og ta den bort');
-  await page.locator('#beskjed button').click(); check(await til(async () => /Innholdet er privat/.test(await page.locator('#hilsenen').innerText())), 'og angre');
+  await page.locator('#beskjed button').click(); check(await til(async () => /Meldt av den som fikk den/.test(await page.locator('#hilsenen').innerText())), 'og angre. Den er fortsatt meldt til noen har bestemt seg');
+  await page.locator('[data-gjor=hilsen]').click(); await boks().getByText('Den er grei, behold den').click();
+  check(await til(async () => /Innholdet er privat/.test(await page.locator('#hilsenen').innerText())), 'eller beholde den');
 
   // ---------- Rette opp, vente og avbestille ----------
   await ga('#ordre/' + spor.nr); await til(async () => (await page.locator('#innhold h1').innerText()) === spor.nr);
@@ -220,7 +223,7 @@ async function run(label, vis) {
   await page.fill('#notatTekst', 'Garnet er litt tykkere'); await page.locator('#notat button').click(); check(await til(async () => /litt tykkere/.test(await page.locator('.notater').innerText())), 'hekleren kan skrive et notat');
   await ga('#skann/pakke'); check(await til(async () => /Skann en lapp/.test(await page.locator('#innhold h1').innerText())), 'hekleren kan skanne, men ikke pakke');
   await ga('#ordrer'); check(await til(() => page.locator('.idag').isVisible()), 'sider hekleren ikke har, går til «I dag»');
-  await page.click('#loggUt'); check(await til(() => page.locator('#dEpost').isVisible()), 'logget ut'); await page.context().close(); page = eier;
+  await page.click('#loggUt'); check(/Vil du logge ut/.test(await boks().innerText()), 'spør før den logger ut'); await boks().locator('[type=submit]').click(); check(await til(() => page.locator('#dEpost').isVisible()), 'logget ut'); await page.context().close(); page = eier;
 
   check(errors.length === 0, 'ingen feil i nettleseren', [...new Set(errors)].join(' | '));
   await medKamera.close(); await browser.close();

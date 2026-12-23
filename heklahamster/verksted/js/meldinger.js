@@ -42,14 +42,14 @@
 
   // ---------- Klar til å sendes ----------
   function lapp(m) {
-    var s = slag(m), app = m.kanal === 'sms' ? 'meldinger' : 'e-post', spor = apnet(m.id), sms = m.kanal === 'sms';
+    var s = slag(m), app = m.kanal === 'sms' ? 'meldinger' : 'e-post', spor = apnet(m.id), sms = m.kanal === 'sms', om = V.hvem('om ' + m.ordre.nr);
     return '<li class="lapp mel" data-id="' + esc(m.id) + '"><div class="mel-hva"><h2 tabindex="-1">' + esc(s.gjor(m.ordre.mottaker)) + '</h2>' +
       '<p class="mel-til">' + esc(til(m)) + '</p><p>' + esc(s.hvorfor(fornavn(m))) + ' <a href="#ordre/' + encodeURIComponent(m.ordre.nr) + '">' + esc(m.ordre.nr) + '</a>' + (blandet && prove(m) ? ' <span class="prove">Prøve</span>' : '') + '</p>' +
       (m.feil ? '<p class="feil">Den skulle gått av seg selv, men kom ikke frem. Send den herfra.</p>' : '') + '</div>' +
       (sms ? '<p class="mel-tekst">' + esc(m.tekst) + '</p>' : '<details class="mel-tekst"><summary>Les den: <b>' + esc(m.emne) + '</b></summary><p>' + esc(m.tekst) + '</p></details>') +
-      '<div class="mel-gjor">' + (spor ? '<div class="mel-spor"><p><b>Fikk du sendt den?</b></p><div class="knapper"><button type="button" class="knapp knapp-hoved" data-ja>Ja, den er sendt</button><button type="button" class="knapp" data-nei>Nei, ikke ennå</button></div></div>'
-        : '<div class="knapper"><a class="knapp knapp-hoved" href="' + esc(lenke(m)) + '" data-apne>Åpne i ' + app + '</a><button type="button" class="knapp" data-kopier="tekst">Kopier teksten</button></div>') +
-      '<div class="mel-mer"><button type="button" class="lenke" data-kopier="til">Kopier ' + (sms ? 'nummeret' : 'adressen') + '</button>' + (sms ? '' : '<button type="button" class="lenke" data-kopier="emne">Kopier emnet</button>') + '<button type="button" class="lenke" data-dropp>Skal ikke sendes</button></div></div></li>';
+      '<div class="mel-gjor">' + (spor ? '<div class="mel-spor"><p><b>Fikk du sendt den?</b></p><div class="knapper"><button type="button" class="knapp knapp-hoved" data-ja>Ja, den er sendt' + om + '</button><button type="button" class="knapp" data-nei>Nei, ikke ennå' + om + '</button></div></div>'
+        : '<div class="knapper"><a class="knapp knapp-hoved" href="' + esc(lenke(m)) + '" data-apne>Åpne i ' + app + om + '</a><button type="button" class="knapp" data-kopier="tekst">Kopier teksten' + om + '</button></div>') +
+      '<div class="mel-mer"><button type="button" class="lenke" data-kopier="til">Kopier ' + (sms ? 'nummeret' : 'e-postadressen') + om + '</button>' + (sms ? '' : '<button type="button" class="lenke" data-kopier="emne">Kopier emnet' + om + '</button>') + '<button type="button" class="lenke" data-dropp>Skal ikke sendes' + om + '</button></div></div></li>';
   }
   /* Bestillinger uten adresse der ingen melding ligger klar: enten har det gått to dager, eller så er ingen spurt. */
   function utenSvar(ordrer, klare, sendte) {
@@ -62,8 +62,8 @@
     return !liste.length ? '' : '<section class="lapp"><h2>Har ikke svart</h2><ul>' + liste.map(function (p) {
       var o = p.o, nok = p.minnet >= 2;
       return '<li class="rad"><p><b>' + esc(o.mottaker) + '</b> ' + (!p.sist ? 'er ikke spurt om adressen.' : nok ? 'er minnet to ganger. Kanskje den som bestilte har adressen?' : 'ble ' + (p.minnet ? 'minnet' : 'spurt') + ' om adressen ' + siden(p.sist) + '.') + ' <a href="#ordre/' + encodeURIComponent(o.nr) + '">' + esc(o.nr) + '</a></p>' +
-        (nok ? '<a class="knapp knapp-liten" href="mailto:' + esc(encodeURIComponent(o.epost).replace('%40', '@')) + '?subject=' + encodeURIComponent('Adressen til ' + o.mottaker + ', ' + o.nr) + '">Skriv til kjøperen</a>'
-          : '<button type="button" class="knapp knapp-liten" data-ny="' + esc(o.id) + '" data-type="' + (p.sist ? 'purring_adresse' : 'spor_adresse') + '">' + (p.sist ? 'Lag en påminnelse' : 'Lag en melding') + '</button>') + '</li>';
+        (nok ? '<a class="knapp knapp-liten" href="mailto:' + esc(encodeURIComponent(o.epost).replace('%40', '@')) + '?subject=' + encodeURIComponent('Adressen til ' + o.mottaker + ', ' + o.nr) + '">Skriv til kjøperen' + V.hvem('av ' + o.nr) + '</a>'
+          : '<button type="button" class="knapp knapp-liten" data-ny="' + esc(o.id) + '" data-type="' + (p.sist ? 'purring_adresse' : 'spor_adresse') + '">' + (p.sist ? 'Lag en påminnelse' : 'Lag en melding') + V.hvem('til ' + o.mottaker) + '</button>') + '</li>';
     }).join('') + '</ul></section>';
   }
 
@@ -81,9 +81,9 @@
       function marker(m, status, sagt) {
         return V.api('melding', { id: m.id, status: status }).then(function () {
           apnet(m.id, false);
-          return V.oppdater().then(function () {
-            fokus();
-            V.si(sagt, { angre: function () { V.api('melding', { id: m.id, status: 'klar' }).then(function () { return V.oppdater(); }).then(function () { fokus(m.id); }).catch(V.siFeil); } });
+          var etter = function (id) { return rot.isConnected ? V.oppdater().then(function () { fokus(id); }) : V.friskOpp(); };      // er man gått videre, blir man der
+          return Promise.resolve(etter()).then(function () {
+            V.si(sagt, { angre: function () { V.api('melding', { id: m.id, status: 'klar' }).then(function () { return etter(m.id); }).catch(V.siFeil); } });
           });
         });
       }
@@ -111,7 +111,7 @@
       V.teller('meldinger', r.meldinger.length - ferdig.length);
       rot.innerHTML = hode('Det som er sendt, og det dere valgte å ikke sende.', 'sendt') + (ferdig.length ? '<ul class="lapp">' + ferdig.map(function (m) {
         return '<li class="rad"><div><b>' + esc((SLAG[m.type] || {}).navn || m.emne) + '</b>' + (m.status === 'droppet' ? ' (ikke sendt)' : '') + '<br>' + esc(til(m)) + '<br><span class="hjelp">' + (m.sendt ? (m.auto ? 'Gikk av seg selv ' : 'Sendt ') + esc(V.tid(m.sendt)) + ', ' : '') + '<a href="#ordre/' + encodeURIComponent(m.ordre.nr) + '">' + esc(m.ordre.nr) + '</a></span></div>' +
-          (m.auto ? '' : '<button type="button" class="knapp knapp-liten" data-tilbake="' + esc(m.id) + '">' + (m.sendt ? 'Ble ikke sendt likevel' : 'Send den likevel') + '</button>') + '</li>';
+          (m.auto ? '' : '<button type="button" class="knapp knapp-liten" data-tilbake="' + esc(m.id) + '">' + (m.sendt ? 'Ble ikke sendt likevel' : 'Send den likevel') + V.hvem('til ' + til(m) + ' om ' + m.ordre.nr) + '</button>') + '</li>';
       }).join('') + '</ul>' : '<div class="tomt"><h2>Ingen er sendt ennå</h2><p>Her ligger meldingene når de er sendt.</p></div>');
       kobleFaner(rot);
       [].forEach.call(rot.querySelectorAll('[data-tilbake]'), function (b) {
