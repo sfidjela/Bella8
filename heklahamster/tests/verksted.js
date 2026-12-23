@@ -64,7 +64,7 @@ async function run(label, vis) {
   // ---------- Bestille slik nettsiden gjør det ----------
   const iButikken = async () => { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.fill('#kode', KODE); await b.locator('[type=submit]').click(); await b.waitForLoadState('load'); } return b; };
   const butikk = await iButikken();
-  const bestill = (mer, b = butikk) => b.evaluate(d => { HH.store.clearDraft(); return HH.store.createOrder(Object.assign({ product: 'stripe', embroidery: 'Du er savnet', email: 'prove@eksempel.no', greetType: 'tekst', greetText: 'Dette er en privat hilsen', reveal: false, addrMode: 'har', toName: 'Ingrid Prøve', toAddress: 'Eksempelveien 4', toZip: '7030', toCity: 'Trondheim' }, d)); }, mer || {}).then(r => ({ nr: r.order.id, token: r.order.greetingToken }));
+  const bestill = (mer, b = butikk) => b.evaluate(d => { HH.store.clearDraft(); return HH.store.createOrder(Object.assign({ product: 'stripe', embroidery: 'Du er savnet', buyerName: 'Kjersti Kjøpersen', email: 'prove@eksempel.no', greetType: 'tekst', greetText: 'Dette er en privat hilsen', reveal: false, addrMode: 'har', toName: 'Ingrid Prøve', toAddress: 'Eksempelveien 4', toZip: '7030', toCity: 'Trondheim' }, d)); }, mer || {}).then(r => ({ nr: r.order.id, token: r.order.greetingToken }));
   const o = await bestill(), feilOrdre = await bestill({ product: 'glis', embroidery: 'Hvorfor?', toName: 'Jonas Prøve' }), spor = await bestill({ product: 'bust', embroidery: 'God bedring', toName: 'Aud Prøve', addrMode: 'spor', toPhone: '40000001' });
   check(/^(TEST|HH)-\d+$/.test(o.nr), 'bestillingen er sendt fra nettsiden', o.nr);
   await butikk.context().close();
@@ -179,7 +179,7 @@ async function run(label, vis) {
   // ---------- Flere om gangen, og en ferdig fra hylla ----------
   await page.evaluate(async () => { for (const h of ['stripe', 'glis']) await V.api('laget_lagre', { hamster: h, lagetAv: 'Test' }); });
   const nye = []; { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.fill('#kode', KODE); await b.locator('[type=submit]').click(); await b.waitForLoadState('load'); }
-    for (const hamster of ['stripe', 'glis']) nye.push(await b.evaluate(h => { HH.store.clearDraft(); return HH.store.createOrder({ product: h, embroidery: '', email: 'prove@eksempel.no', greetType: 'tekst', greetText: '', reveal: false, addrMode: 'har', toName: 'Bo Prøve', toAddress: 'Vei 1', toZip: '0150', toCity: 'Oslo' }).then(r => r.order.id); }, hamster)); await b.context().close(); }
+    for (const hamster of ['stripe', 'glis']) nye.push(await b.evaluate(h => { HH.store.clearDraft(); return HH.store.createOrder({ product: h, embroidery: '', buyerName: 'Kjersti Kjøpersen', email: 'prove@eksempel.no', greetType: 'tekst', greetText: '', reveal: false, addrMode: 'har', toName: 'Bo Prøve', toAddress: 'Vei 1', toZip: '0150', toCity: 'Oslo' }).then(r => r.order.id); }, hamster)); await b.context().close(); }
   await ga('#idag'); await ga('#idag/sjekk'); await til(() => lapp(nye[1], 'sjekk').isVisible());
   await page.locator('[data-velger=sjekk]').click();
   for (const nr of nye) await page.locator('.slip', { hasText: nr }).locator('[data-velg]').check();
@@ -210,7 +210,7 @@ async function run(label, vis) {
   await lagring('365', '365'); check(await til(async () => /Adresser: 1 år\. Hilsener: 1 år\./.test(await page.locator('.nt-liste').innerText())), 'og så er det som før');
 
   // ---------- Slette når noen ber om det ----------
-  const butikk2 = await iButikken(), bort = await bestill({ embroidery: 'Slett meg', toName: 'Sletta Prøve', email: 'sletta@eksempel.no' }, butikk2), kladd = await bestill({ embroidery: '' }, butikk2); await butikk2.context().close();
+  const butikk2 = await iButikken(), bort = await bestill({ embroidery: 'Slett meg', toName: 'Sletta Prøve', buyerName: 'Kjersti Slettesen', email: 'sletta@eksempel.no' }, butikk2), kladd = await bestill({ embroidery: '' }, butikk2); await butikk2.context().close();
   await ga('#ordre/' + bort.nr); await til(async () => (await page.locator('.ordre h1').innerText()) === bort.nr);
   check(/Ingen angrerett, for ordene er kjøperens egne/.test(await page.locator('#prisen').innerText()), 'bestillingen sier om kjøperen har angrerett');
   await page.locator('[data-gjor=hilsenSlett]').click(); await shot('13-slett-hilsen'); await boks().locator('[data-nei]').click(); check(await til(async () => await boks().count() === 0) && /Innholdet er privat/.test(await page.locator('#hilsenen').innerText()), '«Behold den» sletter ingenting');
@@ -219,7 +219,7 @@ async function run(label, vis) {
   check(await page.locator('[data-gjor=slettAlt]').count() === 0, 'alt om en åpen bestilling kan ikke slettes');
   await page.locator('[data-gjor=avbestill]').click(); await boks().locator('[type=submit]').click(); await til(async () => /Avbestilt/.test(await page.locator('.neste h2').innerText()));
   await page.locator('[data-gjor=slettAlt]').click(); await boks().locator('[type=submit]').click(); check(await til(async () => /Ordene er slettet/.test(await page.locator('.ordre').innerText())), 'alt om en avbestilt kan slettes');
-  { const t = await page.locator('.ordre').innerText(); check(!/Slett meg|Sletta|sletta@|til Slettet|Ta den opp igjen/.test(t) && /449 kr/.test(t) && await page.locator('[data-gjor=slettAlt], [data-gjor=epost], [data-gjor=kopierAdresse]').count() === 0, 'da står bare det regnskapet trenger', t.slice(0, 300)); }
+  { const t = await page.locator('.ordre').innerText(); check(!/Slett meg|Sletta|sletta@|Slettesen|til Slettet|Ta den opp igjen/.test(t) && /Navnet og e-posten er slettet/.test(t) && /449 kr/.test(t) && await page.locator('[data-gjor=slettAlt], [data-gjor=kjoper], [data-gjor=kopierAdresse]').count() === 0, 'da står bare det regnskapet trenger', t.slice(0, 300)); }
   await smal('slettet bestilling'); await shot('14-slettet');
 
   // Lange e-poster: nettlesere på Windows åpner ikke lenker over 2048 tegn. Da kopieres teksten i stedet.
@@ -255,8 +255,12 @@ async function run(label, vis) {
   await ga('#idag/pakke'); check(await til(async () => /må skrives ut på nytt/.test(await page.locator('.slip', { hasText: nye[1] }).innerText())), 'bunken sier at lappen som er skrevet ut, er gammel'); await shot('17-gammel-lapp');
   await ga('#skann/pakke/' + nye[1]); check(await til(async () => /Lappene gjelder ikke lenger/.test(await page.locator('.stoppskilt').innerText())), 'en gammel lapp kan ikke pakkes'); await shot('18-gammel-lapp-stopp');
   await ga('#ordre/' + nye[1]); await til(() => page.locator('.klippekort').isVisible());
-  await page.locator('[data-gjor=epost]').click(); await boks().locator('[name=epost]').fill('rettet@eksempel.no'); await boks().locator('[type=submit]').click();
-  check(await til(async () => /rettet@eksempel\.no/.test(await page.locator('.ordre').innerText())), 'en feil e-postadresse kan rettes');
+  const kjop = () => page.locator('#prisen').innerText(), rettKjoper = async (felt, v) => { await page.locator('[data-gjor=kjoper]').click(); await boks().locator('[name=' + felt + ']').fill(v); await boks().locator('[type=submit]').click(); };
+  check(/Kjersti Kjøpersen/.test(await kjop()) && /Bare vi ser hvem det er\. Ikke gi navnet videre/.test(await kjop()), 'bestillingen sier hvem som har bestilt, og at det blir hos oss'); await page.locator('#prisen').scrollIntoViewIfNeeded(); await shot('18b-kjoper');
+  await rettKjoper('epost', 'rettet@eksempel.no'); check(await til(async () => /rettet@eksempel\.no/.test(await kjop()) && /Kjersti Kjøpersen/.test(await kjop())), 'en feil e-postadresse kan rettes');
+  await rettKjoper('kjoper', ' '); check(await til(async () => /Skriv navnet til kjøperen/.test(await boks().innerText())), 'navnet til kjøperen kan ikke tas bort'); await shot('18c-rett-kjoper'); await page.keyboard.press('Escape'); await boks().waitFor({ state: 'hidden' });
+  await rettKjoper('kjoper', 'Kjersti Rettetsen'); check(await til(async () => /Kjersti Rettetsen/.test(await kjop())), 'men det kan rettes');
+  await page.locator('#beskjed button').click(); check(await til(async () => /Kjersti Kjøpersen/.test(await kjop()) && /rettet@eksempel\.no/.test(await kjop())), 'og angres'); await smal('kjøperen');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id }); }, nye[1]);
   await ga('#idag'); check(await til(async () => new RegExp(nye[1] + ' er avbestilt\\. Hamsteren er nr\\. \\d+ på hylla').test((await page.locator('.idag').innerText()).replace(/\s+/g, ' '))), '«I dag» sier hvor hamsteren til en avbestilt ligger'); await shot('19-avbestilt-i-dag');
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('avbestill', { id: o.id, angre: true }); }, nye[1]);
@@ -264,6 +268,7 @@ async function run(label, vis) {
   // ---------- Utskriften: begge lappene må ut før den er merket ----------
   await page.evaluate(() => { window.print = () => { window.skrevet = (window.skrevet || 0) + 1; }; }); const idNy = await page.evaluate(nr => V.api('ordre', { id: nr }).then(o => o.id), nye[1]);
   await ga('#utskrift/' + idNy); check(await til(() => page.locator('.ut-lapp').first().isVisible()), 'lappene vises på skjermen'); await smal('utskrift'); await shot('20-utskrift', true);
+  check(!/Kjersti|Kjøpersen/.test(await page.locator('body').innerText()), 'navnet til kjøperen står ikke på lappene, og ikke på siden der de skrives ut');
 
   // ---------- Økta går ut mens man jobber ----------
   await ga('#ordre/' + nye[0]); await til(() => page.locator('.klippekort').isVisible()); await page.fill('#notatTekst', 'Dette må ikke bli borte');
@@ -291,11 +296,11 @@ async function run(label, vis) {
   check(await til(() => page.locator('.idag').isVisible()), 'hekleren er inne');
   const h = await page.locator('body').innerText();
   check(await page.locator('.maal a').count() === 2 && !/undefined|null|NaN/.test(h), 'hekleren ser bare hekling og brodering');
-  check(!/Prøve,|Ingrid|Jonas|eksempel\.no|\d kr/.test(h), 'og ingen navn, adresser eller priser'); await smal('hekleren'); await shot('13-hekler', true);
+  check(!/Prøve,|Ingrid|Jonas|Kjersti|Kjøpersen|eksempel\.no|\d kr/.test(h), 'og ingen navn, adresser eller priser'); await smal('hekleren'); await shot('13-hekler', true);
   await ga('#idag/hekle'); await til(() => lapp(nye[1], 'hekle').isVisible());
   await lapp(nye[1], 'hekle').locator('[data-gjor]').click(); check(await beskjed(/er heklet/), 'hekleren gjør ferdig');
   await page.locator('#beskjed button').click(); check(await beskjed(/Angret/), 'og kan angre');
-  await ga('#ordre/' + nye[1]); check(await til(() => page.locator('.klippekort').isVisible()) && !/undefined|null|NaN/.test(await page.locator('.ordre').innerText()), 'bestillingen vises uten hull'); await smal('hekleren, bestillingen'); await shot('14-hekler-ordre', true);
+  await ga('#ordre/' + nye[1]); check(await til(() => page.locator('.klippekort').isVisible()) && !/undefined|null|NaN|Kjersti|Kjøpersen/.test(await page.locator('.ordre').innerText()), 'bestillingen vises uten hull, og uten hvem som har bestilt'); await smal('hekleren, bestillingen'); await shot('14-hekler-ordre', true);
   await page.fill('#notatTekst', 'Garnet er litt tykkere'); await page.locator('#notat button').click(); check(await til(async () => /litt tykkere/.test(await page.locator('.notater').innerText())), 'hekleren kan skrive et notat');
   await ga('#skann/pakke'); check(await til(async () => /Skann en lapp/.test(await page.locator('#innhold h1').innerText())), 'hekleren kan skanne, men ikke pakke');
   await ga('#ordrer'); check(await til(() => page.locator('.idag').isVisible()), 'sider hekleren ikke har, går til «I dag»');

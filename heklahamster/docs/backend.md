@@ -28,7 +28,7 @@ Lenken «Første eier» lager brukeren din. `--behold` beholder databasen fra si
 |---|---|---|
 | `GET innhold?side=varm\|frekk` | | priser, levering, butikk, firma, forslag, tekster, hamstere, laget |
 | `POST opplasting` | `type` lyd/video, `mime`, `storrelse` | `id`, `url` (PUT filen dit), `mime` |
-| `POST bestilling` | `klientRef, forrigeRef[], side, hamster, brodering, visteSum, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
+| `POST bestilling` | `klientRef, forrigeRef[], side, hamster, brodering, visteSum, kjoper, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
 | `POST hilsen`, `hilsen/meld` | `nokkel`, `grunn` | hilsenen, `medieUrl` virker i to timer |
 | `POST adresse`, `adresse/lagre` | `nokkel, adresse, postnr, sted` | `fornavn, ferdig` |
 | `POST min`, `min/endre` | `nokkel` + `brodering` / `navn,adresse,postnr,sted,ventet` / `avbestill: true` | bestillingen slik kjøperen ser den. `egneOrd: true` = kjøperen fant på ordene selv, og har ikke angrerett. `slettet`, `ordSlettet` og `hilsenSlettet` sier hva som er borte |
@@ -43,13 +43,15 @@ Døra (kodelåsen) svarer 200 på vanlige sider, så lenken får bilde og tekst 
 
 Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (bare hva som skal hekles og broderes, uten navn, adresse, e-post og pris).
 
+**Kjøperen.** `kjoper` er for- og etternavnet til den som bestilte. Det er påkrevd, og ligger i `orders.buyer_name`. Bare eier og verksted får det. Det er ikke med i kvitteringen, på kjøperens egen side, i meldingene, på lappene eller i eksporten. `hilsen.avsender` er noe annet: det kjøperen selv har valgt å fortelle mottakeren. Bestillinger fra før 23. desember 2026 har tomt navn.
+
 | Handling | Inn | Ut |
 |---|---|---|
 | `idag` | | `ordrer` (alle åpne, sortert på frist), `hylla`, `meldinger` (klare), `meldt`, `stoppet` (avbestilt de siste to dagene, med nummeret på hylla), `butikk`, `sendtUka`, `nyeUka`, `idag`, `erVirkedag` |
 | `ordrer` | `filter` aktive/alle/vent/adresse/sjekk/hekle/brodere/pakke/sende/sendt/avbestilt, `sok, fra, antall` | `antall, ordrer` |
 | `ordre` | `id` (id eller nummer) | alt om én |
 | `steg` | `ids[], steg` sjekk/hekle/brodere/pakke/sende, `rev{id: tall}`, `angre`, `sporing` (alle) eller `sporinger{id: nummer}` | `ordrer`, `varslet` (kjøpere som alt har fått beskjed), `sammeSpor` (andre pakker med samme nummer) |
-| `ordre_endre` | `id` + `mottaker, mobil, epost, adresse+postnr+sted, brodering, hamster, frist, sporing, tildelt, vent` (tom = ikke på vent) | ordren |
+| `ordre_endre` | `id` + `mottaker, mobil, kjoper, epost, adresse+postnr+sted, brodering, hamster, frist, sporing, tildelt, vent` (tom = ikke på vent) | ordren |
 | `avbestill` | `id, grunn` eller `angre` | ordren |
 | `ordre_slett` | `id, hva` hilsen (når som helst) / alt (bare sendt eller avbestilt) | ordren og `slettFiler`. Bare eier, og kan ikke angres |
 | `notat` | `id, tekst` | ordren |
@@ -81,7 +83,7 @@ Stegene: `sjekk` (er ordene greie?) → `hekle` → `brodere` (bare med ord) →
 
 ## Legge ut
 
-**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 06 er inne hos Supabase. Endringer etterpå legges i en ny fil (`07_…sql`), aldri i de gamle. Etterpå:
+**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 08 er inne hos Supabase. Endringer etterpå legges i en ny fil (`09_…sql`), aldri i de gamle. Etterpå:
 
 ```sql
 -- kontrollsummen (SHA-256) av HH_DOR hos Netlify, og adressen lenkene i meldingene skal ha

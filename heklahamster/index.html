@@ -288,7 +288,7 @@
           </div>
           <div class="panel" id="panelSender" hidden>
             <label for="senderName">Navnet ditt, slik mottakeren får se det</label>
-            <input id="senderName" type="text" maxlength="60" autocomplete="name" placeholder="Tante Bjørg" aria-describedby="senderErr">
+            <input id="senderName" type="text" maxlength="60" autocomplete="nickname" placeholder="Tante Bjørg" aria-describedby="senderErr">
             <p class="err" id="senderErr" role="alert" hidden></p>
           </div>
           <p class="err" id="revealErr" role="alert" hidden></p>
@@ -350,6 +350,12 @@
           </div>
         </div>
         </div>
+        </div>
+        <div class="field">
+          <label for="buyerName">Ditt navn</label>
+          <input id="buyerName" type="text" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-describedby="buyerNameHelp buyerNameErr">
+          <p class="field-meta" id="buyerNameHelp"><span>Fornavn og etternavn. Bare vi får se det.</span></p>
+          <p class="err" id="buyerNameErr" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="email">Din e-post</label>

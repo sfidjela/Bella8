@@ -30,7 +30,7 @@
     ['Det står at lappene må skrives ut på nytt', 'Da har noen rettet navnet, adressen eller ordene etter at lappene kom ut av skriveren. Kast de gamle, og skriv ut nye før du pakker.', 'pakker'],
     ['Pakken kom i retur', 'Åpne bestillingen, angre at den er sendt, og rett adressen. Skriv ut en ny adresselapp, og send den en gang til.', 'pakker'],
     ['Vi rekker ikke fristen', 'Åpne bestillingen og endre fristen. Kjøperen ser den nye datoen på sin side, men får ingen melding. Skriv til dem, for det har vi lovet i vilkårene. Kommer det inn mer enn dere klarer, kan en eier stenge butikken en stund under «Nettsidene».', 'pakker'],
-    ['Mottakeren er støtt eller krenket', 'Tar de kontakt fra hilsensiden, står det på bestillingen, sammen med det de skrev. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting. Ta det opp med kjøperen på e-post. Har mottakeren skrevet hvordan vi når dem, svarer vi dem også. Vi sier aldri hvem kjøperen er. Krever mottakeren å få vite det, tar en eier seg av det.', 'pakker'],
+    ['Mottakeren er støtt eller krenket', 'Tar de kontakt fra hilsensiden, står det på bestillingen, sammen med det de skrev. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting. Ta det opp med kjøperen på e-post. Navnet og e-posten står under «Kjøper og pris». Har mottakeren skrevet hvordan vi når dem, svarer vi dem også. Vi sier aldri hvem kjøperen er. Krever mottakeren å få vite det, tar en eier seg av det.', 'pakker'],
     ['Noen vil ha opplysningene sine slettet', 'Åpne bestillingen. «Slett hilsenen» tar bort tekst, lyd og video for godt. Er pakken sendt eller avbestilt, kan du trykke «Slett alt om den» nederst. Da forsvinner navn, adresse, e-post, ord, hilsen og meldinger. Ordrenummer, dato og beløp blir stående til regnskapet. Slett også SMS-ene og e-postene om bestillingen, der dere sendte dem fra.', 'eier'],
     ['Gamle SMS-er og e-poster', 'Verkstedet sletter av seg selv når tiden er ute, men det når ikke telefonen og e-posten dere sender fra. Gå gjennom dem to ganger i året, og slett det som er eldre enn det vi lover på personvernsiden.', 'pakker'],
     ['Kameraet vil ikke skanne', 'Skriv bestillingsnummeret i feltet under kameraet. Det står på verkstedlappen.'],
@@ -39,7 +39,7 @@
   ];
   var HEMMELIG = [
     ['Hilsenen er privat.', 'Den er mellom den som sender og den som får. Vi leser den ikke.'],
-    ['Avsenderen kan være hemmelig.', 'Ringer noen og spør hvem den er fra, svarer vi at vi ikke kan si det.'],
+    ['Avsenderen kan være hemmelig.', 'Navnet til kjøperen står på bestillingen, men det er bare for oss. Ringer noen og spør hvem den er fra, svarer vi at vi ikke kan si det.'],
     ['Pakken skal ikke røpe noe.', 'Det skal ikke stå utenpå at det er en hamster inni.']
   ];
 

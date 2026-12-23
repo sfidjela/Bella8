@@ -102,7 +102,7 @@
       var spor = draft.addrMode === 'spor', type = draft.greetType;
       return (type === 'tekst' ? Promise.resolve(null) : lastOpp(type, mediaFile, opts.onProgress)).then(function (fil) {
         var inn = {
-          side: BRAND, hamster: draft.product, brodering: draft.embroidery, visteSum: HH.priceOf(draft).total, epost: draft.email,
+          side: BRAND, hamster: draft.product, brodering: draft.embroidery, visteSum: HH.priceOf(draft).total, kjoper: draft.buyerName, epost: draft.email,
           hilsen: { type: type, tekst: type === 'tekst' ? draft.greetText : '', opplasting: fil, visAvsender: !!draft.reveal, avsender: draft.reveal ? draft.senderName : '' },
           mottaker: spor ? { modus: 'spor', navn: draft.toName, mobil: draft.toPhone } : { modus: 'har', navn: draft.toName, adresse: draft.toAddress, postnr: draft.toZip, sted: draft.toCity }
         };

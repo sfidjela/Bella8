@@ -30,7 +30,7 @@
   // ---------- Tilstand ----------
   var blank = function () {
     return { step: 1, reached: 1, product: null, embroidery: '', greetType: 'tekst', greetText: '',
-             reveal: false, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', email: '' };
+             reveal: false, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', buyerName: '', email: '' };
   };
   var saved = HH.store.loadDraft();
   var state = Object.assign(blank(), saved || {});
@@ -640,6 +640,7 @@
     ['toAddress', function (v) { return v ? '' : 'Vi trenger en gateadresse å sende den til.'; }],
     ['toZip', function (v) { return /^\d{4}$/.test(v) ? '' : 'Fire sifre.'; }],
     ['toCity', function (v) { return v ? '' : 'Skriv poststedet.'; }],
+    ['buyerName', function (v) { return !v ? 'Skriv navnet ditt. Bare vi får se det.' : /\s/.test(v) ? '' : 'Det er bare halve navnet. Skriv etternavnet også.'; }],
     ['email', emailErr]
   ];
   // Si hva som er galt, ikke bare at noe er det.
@@ -681,7 +682,7 @@
     $('toAddress').value = a.address; $('toZip').value = a.zip; $('toCity').value = a.city;
     ['toAddress', 'toZip', 'toCity'].forEach(function (id) { clearErr(id); });
     $('toZipNote').textContent = '';
-    save(); $('email').focus();
+    save(); $('buyerName').focus();
   });
 
   function validate3() {
@@ -712,6 +713,7 @@
   function renderStep3() {
     fields3.forEach(function (f) { $(f[0]).value = state[f[0]]; });
     $('toPhone').value = state.toPhone; $('toZipNote').textContent = '';
+    $('buyerNameHelp').firstElementChild.textContent = 'Fornavn og etternavn. Bare vi får se det. ' + (state.reveal ? 'Mottakeren får se «' + state.senderName + '».' : 'Mottakeren må fortsatt gjette.');
     syncAddrMode(); renderSummary(); say('');
     $('payNote').hidden = cfg.paymentEnabled;
   }
@@ -789,7 +791,7 @@
   }
 
   // Feltnavnene serveren bruker → feltet i skjemaet, hvilket steg det står i, og hvor feilen skrives om det ikke er <felt>Err.
-  var FIELDS = { navn: ['toName', 3], adresse: ['toAddress', 3], postnr: ['toZip', 3], sted: ['toCity', 3], mobil: ['toPhone', 3], epost: ['email', 3],
+  var FIELDS = { navn: ['toName', 3], adresse: ['toAddress', 3], postnr: ['toZip', 3], sted: ['toCity', 3], mobil: ['toPhone', 3], kjoper: ['buyerName', 3], epost: ['email', 3],
                  avsender: ['senderName', 2, 'senderErr'], brodering: ['emb', 2], hilsen: ['media', 2], hamster: ['pick', 1] };
   function orderFailed(e) {
     go(3, { keepFocus: true });

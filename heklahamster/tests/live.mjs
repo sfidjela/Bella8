@@ -49,7 +49,7 @@ er('betaling er av', c.betaling?.aktiv === false, c.betaling);
 
 console.log('Bestilling');
 const sum = c.priser.hamster + c.priser.brodering + c.priser.frakt;
-const bestill = (mer) => k.api('bestilling', { klientRef: crypto.randomUUID(), side: 'varm', hamster: c.hamstere[0].id, brodering: 'Prøve æøå', visteSum: sum, epost: 'prove@eksempel.no',
+const bestill = (mer) => k.api('bestilling', { klientRef: crypto.randomUUID(), side: 'varm', hamster: c.hamstere[0].id, brodering: 'Prøve æøå', visteSum: sum, kjoper: 'Prøve Prøvesen', epost: 'prove@eksempel.no',
   hilsen: { type: 'tekst', tekst: 'Hei!\nHemmelig 4711.', visAvsender: false, avsender: 'Skal ikke vises' }, mottaker: { modus: 'har', navn: 'Per Prøve', adresse: 'Eksempelveien 1', postnr: '0150', sted: 'Oslo' }, ...mer });
 const a = await bestill({}); er('med tekst', a.s === 201 && /^TEST-/.test(a.j.nr), a.j); console.log('       ' + a.ms + ' ms');
 er('feil pris blir stoppet', (await bestill({ visteSum: 1 })).j?.feil?.kode === 'pris_endret');

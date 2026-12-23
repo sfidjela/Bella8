@@ -18,7 +18,7 @@
   // utenOrd: kunden har fått vite at magen er tom, og vil ha den slik. reveal: null til kunden selv har valgt.
   var blank = function () {
     return { step: 1, reached: 1, product: null, embroidery: '', utenOrd: false, greetType: 'tekst', greetText: '',
-             reveal: null, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', email: '' };
+             reveal: null, senderName: '', toName: '', addrMode: 'har', toPhone: '', toAddress: '', toZip: '', toCity: '', buyerName: '', email: '' };
   };
   var saved = HH.store.loadDraft();
   var state = Object.assign(blank(), saved || {});
@@ -624,6 +624,7 @@
     ['toAddress', function (v) { return v ? '' : 'Vi trenger en gateadresse å sende den til.'; }],
     ['toZip', function (v) { return /^\d{4}$/.test(v) ? '' : 'Fire sifre.'; }],
     ['toCity', function (v) { return v ? '' : 'Skriv poststedet.'; }],
+    ['buyerName', function (v) { return !v ? 'Skriv navnet ditt. Bare vi får se det.' : /\s/.test(v) ? '' : 'Skriv både fornavn og etternavn.'; }],
     ['email', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '' : v ? 'Det mangler noe i e-postadressen. Den skal se ut som navn@eksempel.no.' : 'Skriv e-postadressen din, så du får kvittering.'; }]
   ];
   fields3.forEach(function (f) {
@@ -648,7 +649,7 @@
     state.toAddress = a.address; state.toZip = a.zip; state.toCity = a.city;
     $('toAddress').value = a.address; $('toZip').value = a.zip; $('toCity').value = a.city;
     ['toAddress', 'toZip', 'toCity'].forEach(function (id) { clearErr(id); });
-    save(); $('email').focus();
+    save(); $('buyerName').focus();
   });
   $('toZip').addEventListener('input', function (e) {
     var zip = e.target.value;
@@ -690,6 +691,7 @@
   function renderStep3() {
     fields3.forEach(function (f) { $(f[0]).value = state[f[0]]; });
     $('toPhone').value = state.toPhone;
+    $('buyerNameHelp').firstElementChild.textContent = 'Fornavn og etternavn. Bare vi får se det.' + (state.reveal ? ' Mottakeren får se «' + state.senderName + '».' : '');
     syncAddrMode();
     tegnOppsummering();
   }
@@ -716,7 +718,7 @@
         (HH.ownWords(state.embroidery) ? 'Du kan endre ordene eller avbestille helt til de er brodert. Etter det er det ingen angrerett, siden hamsteren er laget med dine egne ord.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke.</p>';
     HH.broder($('summary'));
     $('payNote').innerHTML = cfg.paymentEnabled ? '' :
-      'Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster blir sendt. <span class="hel">E-post</span> og SMS går ikke av seg selv ennå. Bruk gjerne et oppdiktet navn og en oppdiktet adresse.';
+      'Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster blir sendt. <span class="hel">E-post</span> og SMS går ikke av seg selv ennå. Bruk gjerne oppdiktede navn og en oppdiktet adresse.';
     $('payNote').hidden = cfg.paymentEnabled;
   }
   function row(label, value, goto) {
@@ -772,7 +774,8 @@
   // Feltet som er feil, i det steget der kunden kan rette det: [steg, felt, feilmelding].
   var FELT = {
     hamster: [1, null, 'pickErr'], brodering: [2, 'emb', 'embErr'], hilsen: [2, null, 'mediaErr'], avsender: [2, 'senderName', 'senderErr'],
-    navn: [3, 'toName', 'toNameErr'], adresse: [3, 'toAddress', 'toAddressErr'], postnr: [3, 'toZip', 'toZipErr'], sted: [3, 'toCity', 'toCityErr'], mobil: [3, 'toPhone', 'toPhoneErr'], epost: [3, 'email', 'emailErr']
+    navn: [3, 'toName', 'toNameErr'], adresse: [3, 'toAddress', 'toAddressErr'], postnr: [3, 'toZip', 'toZipErr'], sted: [3, 'toCity', 'toCityErr'], mobil: [3, 'toPhone', 'toPhoneErr'],
+    kjoper: [3, 'buyerName', 'buyerNameErr'], epost: [3, 'email', 'emailErr']
   };
   function visFeil(e) {
     var f = e.kode !== 'nett' && FELT[e.felt];
