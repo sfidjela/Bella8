@@ -5,7 +5,7 @@
 :root {
   color-scheme: light;
   --gul: #f7e83d; --rosa: #ff8db7; --blaa: #314ee8; --blekk: #171717; --papir: #fffdf5; --hvit: #ffffff;
-  --penn: #c9200f;          /* rødt garn og rød penn */
+  --penn: #c61f0e;          /* rødt garn og rød penn */
   --traad: #2b1b12;         /* broderitråd */
   --dempet: #55524a;
   --tint-rosa: #ffc6d9; --tint-blaa: #c9d3ff; --tint-gul: #fff0a4; --tint-fersken: #ffcbb0;
@@ -64,6 +64,7 @@ h3 { font-size: 1.5rem; }
 .btn-small { min-height: 46px; padding: 8px 18px; font-size: .98rem; outline-offset: -6px; }
 .btn-ghost { --f: transparent; --t: var(--blekk); outline: 0; padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
 @media (hover: hover) { .btn-ghost:hover { --f: var(--blekk); --t: var(--gul); } }
+.nobr { white-space: nowrap; }
 .link { background: none; border: 0; padding: 10px 0; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; color: inherit; }
 
 /* ---------- Topp ---------- */
@@ -79,7 +80,11 @@ h3 { font-size: 1.5rem; }
 .resume b { color: var(--gul); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 @media (hover: hover) { .resume:hover b { text-decoration-thickness: 4px; } }
 .resume:focus-visible { outline-color: var(--gul); outline-offset: -5px; }
-body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
+/* Kvitteringen som er lukket. Navnet kan være langt, veien dit skal alltid synes. */
+.resume + .resume { border-top: 1px solid #6b675c; }
+#sisteSak span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sisteSak b { flex: none; }
+body:has(.resume:not([hidden])) .hero { --stripe: 48px; }
+body:has(#resume:not([hidden]) + #sisteSak:not([hidden])) .hero { --stripe: 97px; }
 
 /* ---------- Sperrebånd når det er stengt ---------- */
 .sperret { background: var(--papir); border-bottom: var(--strek); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 0 var(--gutter-r) 12px var(--gutter-l); font-weight: 600; font-size: 1.1rem; line-height: 1.3; }
@@ -88,7 +93,8 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .sperret p { flex: 1 1 16em; }
 
 /* ---------- Politilinja: fire ruter à 3 cm. Overskrift, felt og hamster står i samme mål. ---------- */
-.hero { --rad: clamp(112px, calc((100svh - 64px - 112px - var(--stripe, 0px)) / 4), 210px); border-bottom: var(--strek); }
+.hero { --rad: clamp(112px, calc((100svh - 64px - 29px - var(--fot, 83px) - var(--stripe, 0px)) / 4), 210px); border-bottom: var(--strek); }
+.hero:has(.hero-prove:not([hidden])) { --fot: 122px; }      /* prøvebeskjeden trenger to linjer til i foten */
 .wall { position: relative; height: calc(var(--rad) * 4 + 26px); padding-top: 26px; background: linear-gradient(90deg, var(--gul) 53%, var(--rosa) 53%); }
 .wall-lines i, .art-lines i { position: absolute; left: 0; right: 0; height: 0; border-top: 5px solid var(--blekk); font: 700 1rem/1 var(--tekst); text-align: right; padding: 7px var(--gutter-r) 0 0; }
 .art-lines { display: none; }
@@ -103,6 +109,9 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .hero-field input { width: 100%; height: 62px; padding: 6px 62px 4px 16px; font-family: var(--hand); font-size: 1.75rem; background: var(--filt); color: var(--traad); border: var(--strek); border-radius: var(--lapp); }
 .hero-field input::placeholder { color: #6d675c; opacity: 1; }
 .hero-field .count { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-size: .9rem; }
+/* Lappen med beskjed ligger over feltet bare når det er noe å si, og flytter ingenting */
+.hero-si { position: absolute; left: 0; bottom: calc(100% + 7px); z-index: 3; max-width: 100%; }
+.hero-si:not(:empty) { padding: 9px 14px; background: var(--papir); border: 3px solid var(--blekk); font-weight: 700; font-size: 1rem; line-height: 1.25; }
 .hero-line .btn { flex: none; padding-inline: 24px; }
 .hero-art { position: absolute; left: 53%; right: 0; top: 0; bottom: 0; }
 .hero-cut { position: absolute; inset: 26px 70px 0 24px; padding: 0; border: 0; background: none; display: grid; place-items: end center; container-type: size; }
@@ -115,6 +124,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .hero-sign { font-size: 1.08rem; font-weight: 600; line-height: 1.25; }
 .hero-sign b { font-family: var(--display); font-weight: 400; font-size: 1.15em; color: var(--gul); hyphens: manual; }
 .hero-fine { font-size: .95rem; margin-top: 3px; }
+.hero-prove { color: var(--gul); font-weight: 600; }
 .hero-thumbs { display: flex; }
 .hero-thumbs.er-mange { flex: 0 1 60%; flex-wrap: wrap; justify-content: flex-end; }
 .hero-thumbs button { width: 54px; height: 64px; padding: 4px; border: 0; background: none; }
@@ -215,7 +225,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 
 /* ---------- Mistenk alle ---------- */
 .suspects { background: var(--blaa); color: var(--hvit); padding: clamp(48px, 7vw, 96px) var(--gutter-r) clamp(44px, 5vw, 72px) var(--gutter-l); }
-.suspects-head { display: grid; grid-template-columns: auto minmax(0, 30em); justify-content: space-between; align-items: end; gap: 20px 48px; margin-bottom: 34px; }
+.suspects-head { display: grid; grid-template-columns: auto minmax(0, 30em); justify-content: space-between; align-items: end; gap: 20px 48px; max-width: 1240px; margin: 0 auto 34px; }
 .suspects h2 { font-size: clamp(3.4rem, 9.4vw, 9rem); color: var(--gul); line-height: .86; }
 .suspects-head p { font-size: 1.15rem; font-weight: 600; }
 .board { position: relative; max-width: 1240px; margin-inline: auto; }
@@ -226,11 +236,14 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .threads path { fill: none; stroke: var(--penn); stroke-width: 6; vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .threads .t-over path { stroke: rgba(0, 0, 0, .35); stroke-dasharray: 1.6 3.6; stroke-linecap: butt; }
 .notes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 44px; position: relative; }
-.notes li:nth-child(odd) { rotate: -1.6deg; } .notes li:nth-child(even) { rotate: 1.3deg; translate: 0 8px; }
-.note-card { width: 100%; min-height: 158px; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 5px; padding: 20px 14px 12px; background: var(--papir); color: var(--blekk); border: 0; font-weight: 600; line-height: 1.25; }
+/* Hver lapp er så stor som det som står på den, og henger der tråden slutter */
+.notes { align-items: start; min-height: 232px; }
+.notes li:nth-child(1) { rotate: -2.2deg; } .notes li:nth-child(2) { rotate: 1.4deg; translate: 0 26px; } .notes li:nth-child(3) { rotate: -.7deg; translate: 0 7px; } .notes li:nth-child(4) { rotate: 2.1deg; translate: 0 34px; } .notes li:nth-child(5) { rotate: -1.5deg; translate: 0 13px; }
+.note-card { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 5px; padding: 20px 14px 12px; background: var(--papir); color: var(--blekk); border: 0; font-weight: 600; line-height: 1.25; }
 .note-card b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1; }
 .note-card i { font-style: normal; color: var(--penn); }
 .note-card em { font-style: normal; font-size: 1.4rem; line-height: 1; margin-top: auto; padding-top: 6px; }
+.note-card u { align-self: flex-start; margin-top: 8px; font: 400 1.4rem/1 var(--hand); color: var(--penn); text-underline-offset: 4px; text-decoration-thickness: 2px; } .note-card.is-asked u { display: none; }
 .note-card:hover, .note-card.is-asked { background: var(--gul); }
 .suspects :focus-visible { outline-color: var(--hvit); }
 .verdict { min-height: 1.4em; margin-top: 32px; text-align: center; font-family: var(--display); font-size: clamp(1.3rem, 2.4vw, 2rem); line-height: 1.15; }
@@ -253,7 +266,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .ledig-ham[data-kutt="lang"] img { height: calc(var(--r) * 3.95); }
 .ledig-ham[data-kutt="feit"] img { height: calc(var(--r) * 2.2); }
 .ledig-plass { position: relative; flex: none; display: grid; place-items: center; }
-.ledig-plass svg { height: calc(var(--r) * 3.6); width: auto; overflow: visible; }
+.ledig-plass svg { height: calc(var(--r) * 3.6); width: auto; overflow: visible; translate: calc(var(--r) * .22) calc(var(--r) * .15); }      /* står på gulvet, med knappen midt i */
 .ledig-plass path { fill: none; stroke: var(--penn); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
 .ledig-plass .y2 { stroke: rgba(0, 0, 0, .3); stroke-dasharray: 2.6 5.4; stroke-linecap: butt; }
 .ledig-plass .btn { position: absolute; top: 52%; white-space: nowrap; }
@@ -316,7 +329,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .pick-card:hover .pick-ham, .pick-card[aria-pressed="true"] .pick-ham { background-color: var(--gul); }
 .pick-card:focus-visible { outline-offset: -5px; }
 .pick-name { font-family: var(--display); font-size: 1.2rem; line-height: 1; hyphens: manual; padding-inline: 6px; }
-.pick-line { font-size: .98rem; line-height: 1.25; font-weight: 600; padding: 6px 14px 0; max-width: 17em; justify-self: center; }
+.pick-line { text-wrap: balance; font-size: .98rem; line-height: 1.25; font-weight: 600; padding: 6px 14px 0; max-width: 17em; justify-self: center; }
 
 .fstep-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 64px); align-items: start; }
 .preview { position: sticky; top: 20px; }
@@ -326,6 +339,11 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .preview-cap span { margin-right: auto; }
 .preview-cap b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; hyphens: manual; color: var(--gul); }
 .pv3d { container-type: inline-size; aspect-ratio: 4 / 5; overflow: hidden; }
+/* Bildet er aldri høyere enn at navnet og «Bilde / Se rundt» står over knappelinja */
+@media (min-width: 861px) {
+  .preview .hamster, .pv3d { width: 100%; max-height: max(320px, calc(100svh - 312px)); }
+  .preview .hamster .cut { width: min(84cqw, calc(112cqw * (var(--ar))), calc(max(290px, 100svh - 342px) * (var(--ar)))); }
+}
 .pv3d model-viewer { width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: var(--blaa); cursor: grab; }
 .pv-toggle { display: flex; gap: 18px; margin-top: 6px; }
 .pv-toggle button { min-height: 44px; border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
@@ -344,6 +362,10 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 #emb::placeholder { color: #6d675c; opacity: 1; }
 .field-meta { display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; color: var(--dempet); }
 .count { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.count.is-full, .field-meta b { color: var(--penn); }
+.field-lead { margin: -4px 0 12px; }
+.se-forst { align-self: flex-start; min-height: 46px; text-align: left; line-height: 1.3; }
+.send-info { font-weight: 600; font-size: 1.1rem; line-height: 1.4; margin-top: -8px; }
 .err { color: var(--penn); font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-family: var(--hand); font-size: 1.2rem; line-height: 1; padding: 9px 16px 7px; min-height: 44px; background: var(--filt); color: var(--traad); border: 0; outline: 1.5px dashed rgba(43, 27, 18, .6); outline-offset: -5px; border-radius: 46% 54% 48% 52% / 56% 48% 52% 44%; }
@@ -357,6 +379,8 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .seg span { display: grid; place-items: center; min-height: 52px; height: 100%; padding: 8px 10px; text-align: center; line-height: 1.15; font-weight: 700; }
 .seg input:checked + span { background: var(--blekk); color: var(--gul); }
+/* Høy kontrast i Windows tar bort fargene. Det som er valgt, må synes likevel. */
+@media (forced-colors: active) { .seg input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; } #heroTitle { forced-color-adjust: none; color: CanvasText; } }
 .panel { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 #panelAddr, .panel-ask { display: flex; flex-direction: column; gap: 26px; }
 .file { display: grid; place-items: center; width: 100%; min-height: 64px; padding: 12px; border: 3px dashed var(--blekk); border-radius: var(--lapp); background: var(--hvit); font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: center; }
@@ -370,6 +394,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .media-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; font-size: .92rem; overflow-wrap: anywhere; }
 .field-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; align-items: start; }
 .note { background: var(--tint-gul); padding: 13px 16px; }
+.zip-note { font-weight: 600; margin-top: -6px; } .zip-note:empty { position: absolute; padding: 0; margin: 0; }
 .pay-terms { margin-top: -14px; }
 /* Forslagene ligger rett under feltet. Feltet er derfor en vanlig blokk, så lista beholder plassen sin i rekka. */
 .field:has(.suggest), .field:has(.suggest) > label, .field:has(.suggest) > input { display: block; }
@@ -379,7 +404,8 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .suggest li { padding: 12px 14px; min-height: 44px; cursor: pointer; border-bottom: 1px solid var(--blekk); line-height: 1.25; }
 .suggest li:last-child { border-bottom: 0; }
 .suggest li span { color: var(--dempet); white-space: nowrap; }
-.suggest li:hover, .suggest li[aria-selected="true"] { background: var(--gul); }
+.suggest li[role="option"]:hover, .suggest li[aria-selected="true"] { background: var(--gul); }
+.suggest .suggest-tips { min-height: 0; color: var(--dempet); font-size: .95rem; cursor: default; }
 .plus { font-family: var(--hand); font-weight: 400; font-size: 1.25rem; color: var(--dempet); margin-left: 6px; white-space: nowrap; }
 .plus.is-on { color: var(--penn); }
 
@@ -406,6 +432,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 .summary-total dt, .summary-total dd { font-family: var(--display); font-weight: 400; }
 
 .flow-bar { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; background: var(--papir); border-top: var(--strek); padding: 12px var(--gutter-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); }
+.flow-bar { padding-inline: max(var(--gutter-l), calc((100% - 1140px) / 2 + var(--gutter-l))) max(var(--gutter-r), calc((100% - 1140px) / 2 + var(--gutter-r))); }      /* knappene slutter der skjemaet slutter */
 .flow-bar .btn { white-space: nowrap; }
 .send-si { flex: 0 0 100%; font-weight: 700; color: var(--penn); line-height: 1.3; }
 .send-si:focus { outline: none; }
@@ -534,7 +561,8 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
   .notes li + li { border-top: 2px solid var(--blekk); }
   .note-card { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: 2px 0; min-height: 0; height: auto; padding: 13px var(--gutter-r) 13px var(--gutter-l); }
   .note-card b { display: contents; } .note-card i { grid-row: 1 / 4; }
-  .note-card span, .note-card em { grid-column: 2; padding: 0; margin: 0; }
+  .note-card span, .note-card em, .note-card u { grid-column: 2; padding: 0; margin: 0; } .note-card u { margin-top: 3px; }
+  .notes { min-height: 0; }
   .honest img { height: auto; aspect-ratio: 4 / 3; }
   .honest-copy { grid-template-columns: 1fr; }
   .ledig { --r: clamp(66px, 20.5vw, 110px); } .ledig-rad { gap: 18px; } .ledig-ham[data-kutt="glis"], .ledig-ham[data-kutt="feit"] { display: none; }
@@ -562,7 +590,7 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
   .tag-thread { top: -8px; }
   .done-next .btn { flex: 0 0 100%; }
 }
-@media (max-width: 599px) { .resume span { display: none; } }
+@media (max-width: 599px) { #resume span { display: none; } }
 @media (max-width: 359px) { .flow-steps button { font-size: .88rem; } .flow-bar .btn-next { font-size: 1rem; padding-inline: 12px; } .btn-small { padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

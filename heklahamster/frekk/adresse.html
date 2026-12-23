@@ -36,10 +36,11 @@
   /* fix: skjemaet åpnes igjen for å rette. Adressen vi har fra før vises aldri, for lenken kan ligge hos avsenderen også. */
   function form(fix) {
     root.innerHTML = HH.brandLine() +
-      (fix ? '<h1 class="gr-title">Ny forklaring?</h1><p class="gr-lead">' + (written ? 'Rett det som ble feil.' : 'Skriv hele adressen på nytt. Den vi har, viser vi ikke til noen.') + '</p>'
+      (fix ? '<h1 class="gr-title">Hvor var det du bodde, igjen?</h1><p class="gr-lead">' + (written ? 'Rett det som ble feil.' : 'Skriv hele adressen på nytt. Den vi har, viser vi ikke til noen.') + '</p>'
         : '<h1 class="gr-title">' + (name ? '<span class="ask-name' + (HH.chars(name).length > 9 ? ' is-long' : '') + '">' + esc(name) + ',</span> noen' : 'Noen') + ' vil sende deg noe.</h1>' +
-          '<p class="gr-lead">Vi kan ikke si hva det er eller hvem det er fra, men vi trenger adressen din.</p>') +
-      (test ? '<p class="note prove">Vi øver fortsatt. Dette er en prøve, så det kommer ingen pakke.</p>' : '') +
+          '<p class="gr-lead">Vi har ikke lov å si hvem det er fra, men vi trenger adressen din.</p>' +
+          '<p>Det koster deg ingenting, og vi spør aldri om kort, passord eller BankID. Tror du det er svindel? Ring den du mistenker.</p>') +
+      (test ? '<p class="note prove">Vi øver fortsatt. Dette er en prøve, så det kommer ingen pakke. Skriv gjerne en oppdiktet adresse.</p>' : '') +
       '<form class="form ask-form" id="askForm" novalidate>' +
         '<div class="field"><label for="aAddress">Gateadresse</label>' +
           '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
@@ -50,15 +51,13 @@
         '<div class="field"><label for="aCity">Sted</label>' +
           '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
           '<p class="err" id="aCityErr" role="alert" hidden></p></div></div>' +
+        '<p class="note zip-note" id="aZipNote" role="status"></p>' +
         '<p class="err" id="askErr" role="alert" hidden></p>' +
         '<button class="btn btn-big" type="submit" id="askGo">Send hit</button>' +
-        '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken. <a href="../personvern.html">Personvern</a></p>' +
+        '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken. <a href="../personvern.html?frekk">Personvern</a></p>' +
       '</form>';
-    HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; ['aAddress', 'aZip', 'aCity'].forEach(fine); });
-    $('aZip').addEventListener('input', function (e) {
-      var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-      if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip') && $('aZip').value === zip) { $('aCity').value = c; fine('aCity'); } });
-    });
+    HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; $('aZipNote').textContent = ''; ['aAddress', 'aZip', 'aCity'].forEach(fine); });
+    HH.zipField($('aZip'), $('aZipNote'), function (city) { $('aCity').value = city; fine('aCity'); });
     $('askForm').addEventListener('input', function (e) { fine(e.target.id); });      // feilen forsvinner når man begynner å rette
     $('askForm').addEventListener('submit', send);
     if (fix) {
