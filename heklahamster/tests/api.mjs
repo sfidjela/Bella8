@@ -1,8 +1,9 @@
 // Prøver hele API-et gjennom porten, slik nettsidene gjør. Krever at tools/lokal.mjs kjører.
 //   node tests/api.mjs http://localhost:4173 <koden fra «Første eier»-lenken>
 import postgres from '../tools/node_modules/postgres/src/index.js';
-const BASE = process.argv[2] || 'http://localhost:4173', OPPSETT = process.argv[3], PORT = new URL(BASE).port, SB = `http://localhost:${+PORT + 1000}`;
-const db = postgres(`postgres://postgres@127.0.0.1:5439/hh_${PORT}`, { max: 1 });
+const BASE = process.argv[2] || 'http://localhost:4173', OPPSETT = process.argv[3], PORT = new URL(BASE).port;
+// HH_SB og HH_DB brukes når serverfunksjonen kjører for seg selv, for eksempel i Deno (docs/backend.md).
+const SB = process.env.HH_SB || `http://localhost:${+PORT + 1000}`, db = postgres(`postgres://postgres@127.0.0.1:5439/${process.env.HH_DB || 'hh_' + PORT}`, { max: 1 });
 let ok = 0, feil = 0, ipNr = 0;
 const er = (navn, sant, mer = '') => { if (sant) ok++; else { feil++; console.log('FEIL  ' + navn, mer); } };
 const fast = (v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, fast(v[k])])) : v;   // rekkefølgen på feltene teller ikke

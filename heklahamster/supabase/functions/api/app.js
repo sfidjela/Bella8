@@ -20,7 +20,8 @@ const tegn = (t) => [...new Intl.Segmenter('nb', { granularity: 'grapheme' }).se
 const sjekkOrd = (inn) => { if (tegn(inn.brodering) > ORD_MAKS) throw new Feil(400, 'for_langt', `Det er plass til ${ORD_MAKS} tegn på magen.`, 'brodering'); };
 const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409 };
 
-/* sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til. */
+/** sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til.
+ * @param {{ sql: any, lager: any, auth: any, epost?: ((m: any) => Promise<void>) | null, senere?: (p: Promise<unknown>) => Promise<unknown> }} deler */
 export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
   const kall = async (rad) => { const r = await rad; return r[0]?.r ?? null; };
   const brems = async (ip, hva, maks, sekunder) => {

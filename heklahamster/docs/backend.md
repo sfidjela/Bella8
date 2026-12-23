@@ -48,13 +48,13 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `ordre_endre` | `id` + `mottaker, mobil, epost, adresse+postnr+sted, brodering, hamster, frist, sporing, tildelt, vent` (tom = ikke på vent) | ordren |
 | `avbestill` | `id, grunn` eller `angre` | ordren |
 | `notat` | `id, tekst` | ordren |
-| `lapper` | `ids[]` | `lapper` med adresse og `hilsenLenke` (til QR). Merker dem som skrevet ut |
+| `lapper` | `ids[]`, `skrevetUt: true` når utskriften er gjort | `lapper` med adresse og `hilsenLenke` (til QR). Uten `skrevetUt` merkes ingenting |
 | `finn` | `tekst` (skannet QR, lenke eller nummer) | `id, nr, steg, treff` hilsen/lenke/nummer |
 | `meldinger`, `melding` | `status` / `id, status` klar/sendt/droppet | |
 | `melding_ny` | `id, type` bekreftelse/spor_adresse/purring_adresse/sendt/avbestilt | meldingen, klar til å sendes |
-| `maler`, `mal_lagre` | `type, side, emne, tekst` | `maler`. Felter: `{{mottaker}} {{fornavn}} {{ordre}} {{hamster}} {{ord}} {{sum}} {{sendes}} {{sporing}} {{adresselenke}} {{bestillingslenke}}` |
+| `maler`, `mal_lagre` | `type, side, emne, tekst` | `maler` med `originalEmne` og `originalTekst`. En ny mal gjelder også det som ligger klart. Felter: `{{mottaker}} {{fornavn}} {{ordre}} {{hamster}} {{ord}} {{sum}} {{sendes}} {{sporing}} {{adresselenke}} {{bestillingslenke}}` |
 | `hamstere`, `hamster_lagre`, `hamster_rekkefolge`, `hamster_slett` | `id` (tom = ny), `navn, bildePath, utklippPath, mage{x,y,w} (prosent), bred, farge, tekster{varm{line},frekk{line,mark,alibi}}, aktiv` / `ids[]` / `id` | `hamstere` |
-| `laget`, `laget_lagre`, `laget_slett` | `id` (tom = ny), `hamster, navn, lagetAv, notat, bildePath, publisert, ordre` (id, eller tom = tilbake på hylla) | `laget` |
+| `laget`, `laget_lagre`, `laget_slett` | `id` (tom = ny), `hamster, navn, lagetAv, notat, bildePath, publisert, ordre` (id, eller tom = tilbake på hylla, og da må bestillingen hekles igjen) | `laget` |
 | `bilde` | `mime` | `path, url` (PUT), `bilde` |
 | `innstillinger`, `innstilling_lagre` | `nokkel, verdi`: priser, levering, butikk, firma, forslag_varm, forslag_frekk, storrelse_cm, lagring | |
 | `tekster`, `tekst_lagre` | `side, tekster{nøkkel: tekst, eller null = originalen}` | |
@@ -62,4 +62,35 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `tall`, `eksport`, `rydd_prove` | `prove` true/false, `fra, til` | |
 | `hilsen_vis`, `hilsen_skjul` | `id` / `id, skjul` | bare meldte hilsener, bare eier |
 
+En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt). Meldinger som ligger klare, skrives om når ordren endres.
+
 Stegene: `sjekk` (er ordene greie?) → `hekle` → `brodere` (bare med ord) → `pakke` → `sende` → `sendt`. `steg` på en ordre er alltid det neste som skal gjøres.
+
+## Legge ut
+
+**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. Endringer etterpå legges i en ny fil (`06_…sql`), aldri i de gamle. Etterpå:
+
+```sql
+-- kontrollsummen (SHA-256) av HH_DOR hos Netlify, og adressen lenkene i meldingene skal ha
+update hh.settings set value = to_jsonb('<kontrollsum>'::text) where key = 'dor';
+update hh.settings set value = to_jsonb('https://…'::text) where key = 'nettsted';
+-- den første eieren: kontrollsummen av en lang, tilfeldig kode. Lenken er https://…/verksted/#inviter=<koden>
+insert into hh.invites (code_hash, name, role, expires_at) values ('<kontrollsum>', '', 'eier', now() + interval '14 days');
+```
+
+**Serverfunksjonen:** `api`, med `index.ts`, `app.js` og `deno.json`. `verify_jwt` skal være av, for funksjonen har sin egen dør og egne økter. Den trenger ingen egne nøkler; Supabase gir den det den skal ha.
+
+**Netlify:** miljøvariablene `HH_KODE` (koden til nettsidene) og `HH_DOR` (hemmeligheten serverfunksjonen krever). Begge trer i kraft ved neste publisering. `sh tools/build-site.sh` lager `dist/` med bare det som skal ut.
+
+**E-post som går av seg selv:** legg `RESEND_API_KEY` og `EPOST_FRA` (`Heklahamster <hei@heklahamster.no>`) inn som hemmeligheter på serverfunksjonen. Da sendes e-postene med en gang, og SMS-ene sendes fortsatt for hånd.
+
+**Hver natt** kjører `hh-rydd` (pg_cron): sletter opplastinger som aldri ble brukt, personopplysninger som er eldre enn fristen, og prøver e-poster som ikke kom frem på nytt.
+
+## Prøve i samme miljø som når det er lagt ut
+
+Supabase og Netlify kjører Deno. `tests/api.mjs` kan peke på en serverfunksjon som kjører der:
+
+```
+SUPABASE_URL=http://localhost:5174 SUPABASE_SERVICE_ROLE_KEY=lokal-hemmelig-nokkel SUPABASE_DB_URL=postgres://postgres@127.0.0.1:5439/hh_4174 DENO_SERVE_ADDRESS=tcp:127.0.0.1:8123 deno run -A supabase/functions/api/index.ts
+HH_SB=http://127.0.0.1:8123 HH_DB=hh_4174 node tests/api.mjs <nettsiden som bruker den> <kode>
+```

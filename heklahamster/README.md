@@ -2,112 +2,73 @@
 
 Nettbutikk for heklede hamstere med egne ord på magen og en personlig QR-hilsen. Målet er en bedrift som gir arbeid til folk som har stått utenfor arbeidslivet.
 
-To nettsider fra samme selskap, med de samme hamsterne:
+Tre deler, samme selskap og samme hamstere:
 
-- **Varm** (roten): et lappeteppe der én rød tråd syr sammen hamsteren, ordene og pakken.
-- **Frekk** (`frekk/`): noen har sendt en hamster anonymt, og siden er etterforskningen. Det spøkes aldri med dem som lager hamsterne.
+- **Den varme nettsiden** (roten): et lappeteppe der én rød tråd syr sammen hamsteren, ordene og pakken.
+- **Den frekke nettsiden** (`frekk/`): noen har sendt en hamster anonymt, og siden er etterforskningen. Det spøkes aldri med dem som lager hamsterne.
+- **Verkstedet** (`verksted/`): der dere jobber. Ordre fra ny til sendt, meldinger, utskrift, hamstere, tekster og priser.
 
-Hamsterne ligger i `js/hamstere.js`, og kommentaren øverst sier hvordan en ny legges inn. Tekstene ligger i hver sides `config.js`.
-`vilkar.html` og `personvern.html` er utkast med markerte felt, og må kvalitetssikres før salg.
+Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
-Ren HTML, CSS og JavaScript. Ingen byggesteg, ingen avhengigheter.
+**Status:** Alt virker med prøvebestillinger. Betaling er slått av og kan ikke slås på fra Verkstedet. Prisen er 449 kr, alt inkludert.
+Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast med markerte felt.
 
-**Status: fungerende demo.** Hele bestillingsflyten virker, men ingenting sendes til en server.
-Betaling er slått av. Bildene er AI-genererte konseptbilder. Prisene er besluttet: hamster 249 kr, brodering 79 kr, frakt 59 kr.
-
-## Kjør lokalt
-
-```
-cd heklahamster
-python3 -m http.server 4173
-```
-
-Åpne http://localhost:4173. Hilsensiden (`hilsen.html`) må åpnes via samme adresse, ikke som fil.
-
-## Innhold
+## Hvor ting er
 
 | Fil | Hva |
 |---|---|
-| `index.html` | Forside og bestilling i tre steg (velg, tilpass, send) |
-| `hilsen.html` | Siden mottakeren ser når QR-koden skannes. `noindex`, nøkkelen ligger etter `#` |
-| `adresse.html` | Siden mottakeren får på SMS når avsenderen ikke har adressen |
-| `admin.html`, `js/admin.js` | Ordreoversikt med status, brodering, adresse og utskrift av QR-lapper |
-| `js/lookup.js` | Adresseforslag og poststed fra Kartverkets åpne adresseregister |
-| `docs/betalingsplan.md` | Plan for betaling (Vipps anbefalt), steg for steg |
-| `css/style.css` | All stil. Farger og skrifter ligger som variabler øverst |
-| `js/config.js` | Produkter, pris, grenser og flagg. **Start her for å endre tekst, pris eller hamstere** |
-| `js/store.js` | Datalaget. Lagrer lokalt i dag, byttes mot Supabase senere |
-| `js/app.js` | Forside og bestillingsflyt |
-| `js/view3d.js` | 3D-visning av hamsteren i steg 2 (modeller i `assets/3d/`, laget med Meshy) |
-| `js/greeting.js` | Hilsenvisningen (brukes både av `hilsen.html` og «se som mottaker») |
+| `index.html`, `js/app.js`, `css/style.css` | Den varme forsiden og bestillingen i tre steg |
+| `hilsen.html`, `js/greeting.js` | Det mottakeren ser når QR-koden skannes. Nøkkelen står etter `#` |
+| `adresse.html` | Der mottakeren skriver adressen selv, når avsenderen ikke har den |
+| `bestilling.html` | Kjøperens egen side: se status, rette ord og adresse, avbestille |
+| `frekk/` | Det samme på den frekke siden, med egne tekster og eget utseende |
+| `js/hamstere.js` | Hamsterne som følger med. Nye legges inn i Verkstedet |
+| `js/config.js`, `frekk/js/config.js` | Det som vises hvis lageret ikke svarer. Priser og tekster endres i Verkstedet |
+| `js/store.js` | Det eneste stedet nettsidene snakker med lageret |
+| `js/felles.js` | Legger inn det som er endret i Verkstedet |
+| `verksted/` | Verkstedet |
+| `supabase/` | Databasen og serverfunksjonen |
+| `netlify/edge-functions/` | Porten (kodelås og veien inn til lageret) og innholdet fra Verkstedet |
+| `docs/backend.md` | **Slik henger det sammen bak nettsidene**, og hvordan det kjøres og legges ut |
+| `docs/betalingsplan.md` | Plan for betaling, Vipps anbefalt |
+| `docs/produksjon-og-brodering.md`, `docs/kostnadsoverslag.md` | Produksjon, brodering, CE-merking og kostnader |
 | `products.json` | Produktfeed for søk og AI-assistenter |
-| `docs/supabase-schema.sql` | Forslag til tabeller og tilgangsregler |
-| `docs/handoff/` | Opprinnelige overleveringsnotater |
-| `tests/smoke.js` | Automatisk test av hele flyten på mobil og desktop |
-| `tools/build-preview.py` | Pakker alt til én HTML-fil for deling |
 
-## Test
+Ren HTML, CSS og JavaScript. Ingen byggesteg og ingen rammeverk. Skriftene ligger i `assets/skrifter/`, så ingen andre får vite hvem som er innom.
+
+## Kjøre og prøve lokalt
 
 ```
-npm i -D playwright
-python3 -m http.server 4173 &
-node tests/smoke.js
-node tests/smoke-frekk.js
+npm i --prefix tools && sh tools/lokal-pg.sh
+node tools/lokal.mjs --port 4173
 ```
 
-Testen sjekker blant annet at alle bilder lastes, at brodering stopper på 20 tegn, at ingenting
-forsvinner når kunden går tilbake eller laster siden på nytt, og at hilsensiden aldri inneholder
-adresse eller e-post.
+Nettsiden ligger på http://localhost:4173 (kode: `hamster`), og Verkstedet på http://localhost:4173/verksted/. Lenken «Første eier» som skrives ut, lager brukeren din.
 
-## Adresse, pris og ordreflyt
+| Prøve | Hva |
+|---|---|
+| `node tests/api.mjs <adresse> <kode>` | Reglene: pris, hvem som får se hva, hva som kan endres når |
+| `node tests/verksted.js <adresse> <kode>` | Verkstedet fra ny ordre til sendt pakke, på mobil og stor skjerm |
+| `node tests/smoke.js <adresse>`, `node tests/smoke-frekk.js <adresse>` | Begge nettsidene, hele veien fra forsiden til hilsenen |
 
-- **Adresseforslag:** når kunden skriver gateadresse, hentes forslag fra Kartverket (`ws.geonorge.no`, gratis og uten nøkkel).
-  Postnummer og sted fylles ut. Skriver kunden bare postnummer, hentes poststedet.
-- **Har ikke adressen:** kunden velger «Spør mottakeren» og oppgir mobilnummer. Mottakeren får en SMS med lenke til
-  `adresse.html#<nøkkel>` og skriver adressen selv. Siden røper verken avsender eller innhold. SMS-utsending er ikke koblet til ennå.
-- **Oppslag på navn eller telefon:** finnes ikke som åpen tjeneste i Norge. 1881 og Gule Sider selger slike oppslag,
-  men det krever avtale, koster per søk, og gir adresser til folk som ikke har bedt om det. «Spør mottakeren» løser det samme uten det.
-- **Pris og fakta:** `priceNok`, `embroideryPriceNok`, `shippingNok`, `sizeCm` og `shipWithinDays` i `js/config.js`. Brodering er valgfritt.
-- **Ordreoversikt:** `admin.html` viser alle ordre med status (venter på adresse → ny → brodert → sendt). I demoen leses de fra nettleseren.
-- **QR-lapp per ordre:** «Skriv ut QR-lapp» gir en lapp til hamsteren og en pakkseddel med samme ordrenummer.
-  Skanner du lappen i søkefeltet i ordreoversikten (QR-leser eller mobil), kommer riktig ordre opp.
+Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lager bestillinger, så bruk dem bare på en testbase.
 
-## Slik er personvernet tenkt
+## Personvern
 
-- Hver hilsen får en tilfeldig nøkkel på 128 bit. Lenken er `hilsen.html#<nøkkel>`.
-- Hilsen og leveringsadresse lagres hver for seg. Hilsensiden får aldri adressen eller kjøperens e-post.
-- Velger avsender å være hemmelig, lagres ikke navnet på hilsenen i det hele tatt.
-- Mottakeren kan melde fra om en hilsen. I demoen registreres det bare lokalt.
-- En lenke som ikke kan gjettes er likevel en nøkkel: den som har lenken, kommer inn. Vurder PIN for sensitive hilsener.
+- Nøklene i lenkene er på 128 bit og kan ikke gjettes. De står etter `#`, så de havner ikke i logger.
+- Hilsenen er privat. I Verkstedet ser dere bare at den finnes. En eier kan åpne den hvis mottakeren har meldt fra, og det blir loggført.
+- Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet på en hemmelig avsender.
+- Den som hekler, ser ikke navn, adresse eller pris.
+- Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet.
+- Kartverket får det kunden skriver i adressefeltet, for å foreslå adresser. Ellers går ingenting til andre.
 
-## Før butikken kan åpne
+## Før dere åpner
 
-Dette mangler, i anbefalt rekkefølge:
-
-1. **Godkjente produktbilder og pris.** Bytt bildene i `assets/` og sett `priceNok` og `priceIsPlaceholder` i `js/config.js`.
-2. **Supabase.** Opprett prosjekt, kjør `docs/supabase-schema.sql`, og bytt innmaten i `js/store.js`
-   (`createOrder`, `getGreeting`, `reportGreeting`) mot kall til serverfunksjoner. Lyd og video lastes opp
-   til en privat bøtte med signerte lenker. Broderingsgrensen på 20 tegn må også håndheves på serveren.
-3. **Betaling (Vipps eller Stripe).** Krever avtale og nøkler. Flyten skal være: ordrekladd på server → betaling hos
-   leverandør → webhook setter ordren til betalt. Sett først da `paymentEnabled: true`. Koblingspunktet er `pay()` i `js/app.js`.
-4. **Frakt.** Avtale med fraktleverandør og sporingsnummer (Bring/Posten). Fraktprisen (59 kr) er satt.
-5. **Administrasjon.** En enkel side over ordre med status (betalt → brodert → sendt), broderingstekst og utskrift av QR-etikett.
-   Tabellen `orders` har allerede statusfeltet.
-6. **API for AI-assistenter.** `products.json` er første byggekloss. Neste er et endepunkt som tar imot en ordrekladd
-   og svarer med en betalingslenke kunden selv må bekrefte.
-7. **Juridisk.** Firmaopplysninger, kjøpsvilkår, angrerett for personaliserte varer, og personvernerklæring.
-
-Nøkler som trengs (ingen finnes i koden): Supabase URL og nøkler, Vipps eller Stripe-nøkler, fraktleverandørens API-nøkkel.
-
-## Publisering
-
-Demoen ligger på Netlify (prosjektet `heklahamster-demo`) bak en kode.
-
-- `netlify.toml` kjører `tools/build-site.sh`, som lager `dist/` med bare det som skal ut.
-- `netlify/edge-functions/kode.js` stopper alle forespørsler uten gyldig kode, også bilder, skript og 3D-modeller.
-- Koden ligger som miljøvariabelen `HH_KODE` hos Netlify, ikke i koden. Bytt den der for å stenge ute alle som har den gamle.
-  Mangler variabelen, slipper ingen inn.
-- Hele demoen er merket `noindex`.
-
-Kodelåsen er for å dele en forhåndsvisning med noen få. Den erstatter ikke innlogging på ordreoversikten når ekte ordre kommer.
-Fjern kodelåsen (slett edge-funksjonen) først når pris, bilder, backend og betaling er på plass.
+1. **Firma:** org.nr og kontaktopplysninger, under «Nettsidene» i Verkstedet. Da fylles de inn overalt.
+2. **Betaling:** avtale med Vipps, og koble den til etter `docs/betalingsplan.md`. Blir ikke slått på før den er godkjent.
+3. **Merking og sikkerhet:** CE-vurdering og test per design, etter `docs/produksjon-og-brodering.md`.
+4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det.
+5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).
+6. **Supabase Pro:** gratisversjonen settes på pause når den ikke brukes, og har ingen sikkerhetskopi.
+7. **Ekte bilder** av hamsterne som faktisk er heklet.
+8. **Rydd bort prøvene** under «Tall» i Verkstedet, og ta bort kodelåsen.

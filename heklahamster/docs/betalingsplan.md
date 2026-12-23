@@ -49,13 +49,13 @@ Tre regler som ikke skal brytes:
 
 | Steg | Hva | Avhenger av |
 |---|---|---|
-| 1 | Supabase-prosjekt, tabeller fra `docs/supabase-schema.sql`, innlogging for ordreoversikten | Ingenting |
-| 2 | `create-order`: validerer, regner pris, lagrer ordre og hilsen | Steg 1 |
+| 1 | Databasen, serverfunksjonen og Verkstedet (`docs/backend.md`) | Gjort |
+| 2 | Bestillingen kontrolleres, prises og lagres på serveren (`hh.create_order`) | Gjort |
 | 3 | Vipps testmiljø: opprett betaling, ta imot webhook, sett «betalt» | Vipps-avtale, steg 2 |
 | 4 | Kvittering på e-post og SMS til mottaker ved «spør mottakeren» | SMS-leverandør |
-| 5 | Prøvekjøp med ekte penger og refusjon, så `paymentEnabled: true` | Steg 3–4 |
+| 5 | Prøvekjøp med ekte penger og refusjon, så slås innstillingen `betaling` på i databasen | Steg 3–4 |
 
-Koblingspunktet i koden er `pay()` i `js/app.js` og `createOrder` i `js/store.js`.
+Når `betaling` er på, lagres nye ordrer som `venter`, og de kommer ikke på arbeidslisten før de er betalt. Koblingspunktet er ruten `POST bestilling` i `supabase/functions/api/app.js`: den må svare med lenken til Vipps, og en ny rute må ta imot beskjeden fra Vipps.
 
 ## Nøkler som trengs
 
