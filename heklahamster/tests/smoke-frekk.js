@@ -7,6 +7,7 @@
 'use strict';
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
+const merke = require('./merke');
 const postgres = require('../tools/node_modules/postgres');
 
 const arg = process.argv.slice(2);
@@ -291,11 +292,13 @@ async function run(label, contextOpts) {
   check(await page.locator('#revealNo').isChecked() && await viVet() && !/lagrer ikke navnet/.test(await page.locator('.fstep[data-step="2"]').innerText()), 'den hemmelige får vite at vi vet hvem de er, og at mottakeren kan ta kontakt');
   await page.locator('#revealYes').check({ force: true });
   check(await viVet(), 'og det står der også når navnet skal vises');
+  await merke.legg(page); check(!(await merke.under(page)).length, 'merket fra Netlify dekker ingen knapper i steg 2', (await merke.under(page)).join(', '));
   await page.locator('#flowNext').click();
   check(await page.locator('#senderErr').isVisible(), 'avsløring uten navn stoppes');
   await page.locator('#senderName').fill('Tante Bjørg');
   await page.locator('#flowNext').click();
   check(await page.locator('.fstep[data-step="3"]').isVisible(), 'gyldig steg 2 → steg 3');
+  check(!(await merke.under(page)).length && await merke.bort(page), 'eller i steg 3, og plassen er borte når merket er det');
 
   // Steg 3
   check(/^449 kr, alt er med\. En ekte bestilling ville blitt sendt senest [a-zø]+dag \d+\.\s[a-z]+\./.test(await tekst('#sendInfo')), 'prisen og datoen står rett under tittelen i steg 3', await tekst('#sendInfo'));

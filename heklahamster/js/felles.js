@@ -163,3 +163,12 @@ document.addEventListener('click', function (e) {
 HH.copyField = function (id, url, knapp) {
   return '<p class="kopi"><input id="' + id + '" type="text" readonly value="' + HH.esc(url) + '" aria-label="Lenken"><button class="btn" type="button" data-kopier="' + id + '">' + HH.esc(knapp) + '</button></p>';
 };
+
+/* Netlify legger et merke nederst til høyre når prosjektet står på gratisplanen. Vi skjuler det ikke, men flytter knappene våre så ingen havner under (.har-merke i stilarkene). */
+(function () {
+  function start() {
+    var se = function () { document.documentElement.classList.toggle('har-merke', !!document.getElementById('nl-badge-frame')); };
+    se(); new MutationObserver(se).observe(document.body, { childList: true });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

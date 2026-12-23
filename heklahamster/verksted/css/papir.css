@@ -29,6 +29,7 @@
 .ut-prove { position: absolute; padding: 0 .3em; border: .1em solid #b0353a; color: #b0353a; font: 700 1em/1.35 var(--tekst); letter-spacing: .06em; transform: rotate(-7deg); }
 .ut-maal { position: absolute; left: calc(12 * var(--mm)); bottom: calc(5.5 * var(--mm)); display: flex; align-items: center; gap: calc(3 * var(--mm)); font-size: calc(2.7 * var(--mm)); color: #555; }
 .ut-maal span { flex: none; width: calc(50 * var(--mm)); height: calc(2.4 * var(--mm)); border: solid #171717; border-width: 0 calc(.3 * var(--mm)) calc(.3 * var(--mm)); }
+.har-merke .ut-maal { max-width: calc(140 * var(--mm)); }      /* merket fra Netlify ligger i hjørnet, også på papiret. Lappene går klar av det. */
 [data-maks] { font-size: calc(var(--fs) * var(--mm)); }
 .er-delt { overflow-wrap: anywhere; }
 

@@ -387,3 +387,9 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
 .hj-hemmelig li:first-child { border-top: 0; padding-top: 0; }
 .meg a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; color: var(--matte-tekst); font-weight: 600; text-underline-offset: 3px; }
 @media (max-width: 860px) { .hj-to { grid-template-columns: minmax(0, 1fr); } .hj-rader li { padding-left: 54px; } .hj-rader li::before { font-size: 2.3rem; width: 40px; } }
+
+/* ---------- Merket fra Netlify, nederst til høyre (kjerne.js) ----------
+   Det dekker 189 × 61 px. På mobil får menyen en stripe under seg, ellers flyttes knappene til siden. */
+@media (max-width: 900px) { .har-merke { --bunn: 120px; } .har-merke #meny { padding-bottom: 58px; } }
+@media (min-width: 600px) and (max-width: 900px) and (max-height: 559px) { .har-merke { --bunn: calc(62px + env(safe-area-inset-bottom, 0px)); } .har-merke #meny { padding-right: 206px; padding-bottom: env(safe-area-inset-bottom, 0px); } }
+@media (min-width: 901px) { .har-merke .beskjed { bottom: 70px; } .har-merke .valglinje { padding-right: 206px; } }

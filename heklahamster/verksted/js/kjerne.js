@@ -239,6 +239,15 @@
     if (borte && nar && b.closest('button, a') && na - trykk.tid < 15000 && (na - endret < 600 || (mus && na - trykk.tid < 1000))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     trykk = { el: b, x: e.clientX, y: e.clientY, tid: na, mus: mus };
   }, true);
+  /* Har man skrevet eller valgt noe siden sist, har man sett siden, og da er det neste trykket ment. */
+  document.addEventListener('input', function () { trykk = null; }, true);
+
+  // ---------- Merket fra Netlify ----------
+  /* Ligger nederst til høyre når prosjektet står på gratisplanen. Vi skjuler det ikke, men flytter menyen og knappene så ingen havner under (.har-merke i stilarkene). */
+  document.addEventListener('DOMContentLoaded', function () {
+    var se = function () { document.documentElement.classList.toggle('har-merke', !!$('nl-badge-frame')); };
+    se(); new MutationObserver(se).observe(document.body, { childList: true });
+  });
   document.addEventListener('DOMContentLoaded', function () {
     new MutationObserver(function () { endret = performance.now(); finnPlassen(); }).observe($('innhold'), { childList: true, subtree: true });
   });

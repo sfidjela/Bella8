@@ -6,6 +6,7 @@
 'use strict';
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const merke = require('./merke');
 
 const BASE = process.env.HH_URL || 'http://localhost:4173/', KODE = process.env.HH_KODE || 'hamster';
 const shots = process.argv[2] || null;
@@ -214,11 +215,13 @@ async function run(label, contextOpts) {
   check(await viVet() && /men ikke hvem/.test(await page.locator('#revealHelp').innerText()), 'den som vil være hemmelig, får vite at vi vet hvem de er, og at mottakeren kan ta kontakt');
   await page.locator('#revealYes').check({ force: true });
   check(await viVet(), 'og det står der også når navnet skal vises');
+  await merke.legg(page); check(!(await merke.under(page)).length, 'merket fra Netlify dekker ingen knapper i steg 2', (await merke.under(page)).join(', '));
   await page.locator('#flowNext').click();
   check(await page.locator('#senderErr').isVisible(), 'avsløring uten navn stoppes');
   await page.locator('#senderName').fill('Tante Bjørg');
   await page.locator('#flowNext').click();
   check(await page.locator('.fstep[data-step="3"]').isVisible(), 'gyldig steg 2 → steg 3');
+  check(!(await merke.under(page)).length && await merke.bort(page), 'eller i steg 3, og plassen er borte når merket er det');
 
   // Steg 3
   await page.locator('#flowNext').click();
