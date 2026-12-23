@@ -27,7 +27,8 @@ const ordre = (mer = {}) => ({ klientRef: crypto.randomUUID(), side: 'varm', ham
 
 // ---------- Porten ----------
 const gjest = new Klient(), k = new Klient();
-for (const v of ['/', '/index.html', '/frekk/', '/vilkar.html']) lik('uten kode: ' + v, (await gjest.kall(v)).s, 401);
+// Døra svarer 200, ellers får ikke lenken bilde og tekst når noen deler den. Men den skal ikke vise noe annet enn seg selv.
+for (const v of ['/', '/index.html', '/frekk/', '/vilkar.html', '/products.json', '/finnes-ikke']) { const r = await gjest.kall(v); er('uten kode viser bare døra: ' + v, r.s === 200 && /id="kode"/.test(r.j) && /noindex/.test(r.h.get('x-robots-tag')) && !/js\/app\.js|Kjøpsvilkår/.test(r.j), r.s); }
 for (const v of ['/hilsen.html', '/adresse.html', '/frekk/hilsen.html', '/personvern.html', '/css/style.css', '/js/felles.js', '/js/innhold.js?side=varm']) lik('åpen uten kode: ' + v, (await gjest.kall(v)).s, 200);
 lik('bestille uten kode', (await gjest.api('bestilling', ordre())).s, 401);
 lik('laste opp uten kode', (await gjest.api('opplasting', { type: 'lyd', mime: 'audio/webm', storrelse: 5 })).s, 401);
@@ -36,7 +37,8 @@ lik('feil kode', (await k.kall('/__kode', new URLSearchParams({ kode: 'feil' }))
 for (const [til, mot] of [['/frekk/#ord', '/frekk/#ord'], ['//ond.no', '/'], ['https://ond.no/', '/'], ['/\\ond.no', '/'], ['javascript:alert(1)', '/']]) {
   const r = await k.kall('/__kode', new URLSearchParams({ kode: 'hamster', til })); lik('riktig kode sender videre: ' + til, [r.s, r.h.get('location')], [303, mot]);
 }
-lik('inne med kode', (await k.kall('/')).s, 200);
+{ const r = await k.kall('/'); er('inne med kode', r.s === 200 && /js\/app\.js/.test(r.j), r.s); }
+{ const r = await k.kall('/finnes-ikke'); er('egen side for adresser som ikke finnes', r.s === 404 && /ingen hamster/.test(r.j), r.s); }
 er('sikkerhetshoder', /frame-ancestors 'self'/.test((await k.kall('/')).h.get('content-security-policy')));
 lik('uten x-hh', (await k.kall('/api/bestilling', JSON.stringify(ordre()), { 'x-hh': '' })).s, 403);
 lik('annet opphav', (await k.kall('/api/bestilling', JSON.stringify(ordre()), { origin: 'https://ond.no' })).s, 403);

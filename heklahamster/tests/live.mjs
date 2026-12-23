@@ -26,7 +26,7 @@ if (APEN) {
   const kart = await gjest.kall('/sitemap.xml'); er('søkemotorene får en liste over sidene', kart.s === 200 && kart.t.includes('/frekk/') && !/hilsen|adresse|bestilling|verksted/.test(kart.t), kart.t.slice(0, 200));
   er('søkemotorene slipper til', /Sitemap: http/.test((await gjest.kall('/robots.txt')).t));
 } else {
-  for (const v of ['/', '/frekk/', '/index.html', '/vilkar.html', '/products.json']) er('stengt uten kode: ' + v, (await gjest.kall(v)).s === 401);
+  for (const v of ['/', '/frekk/', '/index.html', '/vilkar.html', '/products.json']) { const r = await gjest.kall(v); er('uten kode vises bare døra: ' + v, r.s === 200 && /id="kode"/.test(r.t) && !/js\/app\.js/.test(r.t), r.s); }
   er('bestille uten kode går ikke', (await gjest.api('bestilling', {})).s === 401);
   er('feil kode', (await gjest.kall('/__kode', new URLSearchParams({ kode: 'feil' }))).s === 401);
   er('riktig kode', (await k.kall('/__kode', new URLSearchParams({ kode: KODE }))).s === 303);
@@ -38,6 +38,7 @@ er('forsiden', forside.s === 200 && /<main/.test(forside.t)); er('den frekke for
 if (!APEN) er('siden er ikke i søk', /noindex/.test(forside.h.get('x-robots-tag') || ''), forside.h.get('x-robots-tag'));
 er('sikkerhetsregler i hodet', /default-src 'self'/.test(forside.h.get('content-security-policy') || ''));
 for (const v of ['/tests/api.mjs', '/supabase/migrations/01_tabeller.sql', '/tools/lokal.mjs', '/docs/backend.md', '/README.md', '/netlify.toml']) er('ligger ikke ute: ' + v, (await k.kall(v)).s === 404, (await k.kall(v)).s);
+{ const r = await k.kall('/finnes-ikke'); er('egen side for adresser som ikke finnes', r.s === 404 && /ingen hamster/.test(r.t), r.s); }
 er('gammel lenke til ordreoversikten', (await k.kall('/admin.html')).h.get('location')?.endsWith('/verksted/'));
 
 console.log('Innholdet fra Verkstedet');

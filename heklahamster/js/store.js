@@ -11,6 +11,8 @@
   function lsGet(key) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : (mem[key] || null); } catch (e) { return mem[key] || null; } }
   function lsSet(key, value) { mem[key] = value; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* privat modus e.l. */ } }
   function lsDel(key) { delete mem[key]; try { localStorage.removeItem(key); } catch (e) { /* ignorer */ } }
+  /* Et avtrykk av bestillingen, så vi kjenner den igjen uten å la navn, adresse og hilsen bli liggende i nettleseren. */
+  function avtrykk(s) { var a = 0xdeadbeef, b = 0x41c6ce57; for (var i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 2654435761); b = Math.imul(b ^ s.charCodeAt(i), 1597334677); } return s.length + '-' + (a >>> 0) + '-' + (b >>> 0); }
 
   // Lyd og video er for store for localStorage.
   function db() {
@@ -86,7 +88,8 @@
     // ----- Kladd (det kunden holder på å fylle ut) -----
     loadDraft: function () { return lsGet(DRAFT_KEY); },
     saveDraft: function (draft) { lsSet(DRAFT_KEY, draft); },
-    clearDraft: function () { lsDel(DRAFT_KEY); lsDel(REF_KEY); return HH.store.saveDraftMedia(null); },
+    /* huskRef: rett etter at bestillingen er sendt. Ligger den samme kladden åpen i en fane til, blir den ikke bestilt to ganger. */
+    clearDraft: function (huskRef) { lsDel(DRAFT_KEY); if (!huskRef) lsDel(REF_KEY); return HH.store.saveDraftMedia(null); },
     saveDraftMedia: function (file) { mem[MEDIA_KEY] = file; return kv('readwrite', function (s) { return file ? s.put(file, MEDIA_KEY) : s.delete(MEDIA_KEY); }); },
     loadDraftMedia: function () { return kv('readonly', function (s) { return s.get(MEDIA_KEY); }).then(function (v) { return v === undefined ? (mem[MEDIA_KEY] || null) : v; }); },
 
@@ -104,8 +107,8 @@
           mottaker: spor ? { modus: 'spor', navn: draft.toName, mobil: draft.toPhone } : { modus: 'har', navn: draft.toName, adresse: draft.toAddress, postnr: draft.toZip, sted: draft.toCity }
         };
         // Filen får nytt nummer når den lastes opp på nytt. Den er likevel den samme.
-        var innhold = JSON.stringify(inn, function (k, v) { return k === 'opplasting' && v ? mediaFile.size + mediaFile.type : v; }), ref = lsGet(REF_KEY);
-        if (!ref || ref.innhold !== innhold) {
+        var innhold = avtrykk(JSON.stringify(inn, function (k, v) { return k === 'opplasting' && v ? mediaFile.size + mediaFile.type : v; })), ref = lsGet(REF_KEY);
+        if (!ref || ref.innhold !== innhold || (ref.sendt && Date.now() - ref.sendt > 6e5)) {
           ref = { innhold: innhold, ubesvart: ref ? (ref.ubesvart || []).concat(ref.venter ? ref.id : []).slice(-5) : [], id: crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); }) };
           lsSet(REF_KEY, ref);
         }
@@ -115,7 +118,8 @@
           throw e;
         });
       }).then(function (r) {
-        lsDel(REF_KEY); sendt = { file: null, id: null };
+        var brukt = lsGet(REF_KEY); if (brukt) lsSet(REF_KEY, { innhold: brukt.innhold, id: brukt.id, sendt: Date.now() });      // gjelder i ti minutter, se clearDraft
+        sendt = { file: null, id: null };
         return {
           forste: !!r.forste,
           order: { id: r.nr, brand: r.side, createdAt: r.opprettet, test: r.prove, productId: r.hamster, embroidery: r.brodering, priceNok: r.pris.sum,

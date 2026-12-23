@@ -111,7 +111,7 @@ async function statisk(req) {
   if (!f.startsWith(ROT)) return new Response('nei', { status: 400 });
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) { if (!u.pathname.endsWith('/')) return new Response(null, { status: 301, headers: { location: u.pathname + '/' + u.search } }); f = path.join(f, 'index.html'); }
   if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f += '.html';
-  if (!fs.existsSync(f)) return new Response('Finnes ikke', { status: 404 });
+  if (!fs.existsSync(f)) return new Response(fs.existsSync(ROT + '/404.html') ? fs.readFileSync(ROT + '/404.html') : 'Finnes ikke', { status: 404, headers: { 'content-type': TYPE.html } });      // som hos Netlify
   return new Response(fs.readFileSync(f), { headers: [...hoder, ['content-type', TYPE[f.split('.').pop()] || 'application/octet-stream'], ['cache-control', 'no-cache']] });
 }
 

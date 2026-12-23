@@ -114,7 +114,7 @@ export default async (request, context) => {
         'set-cookie': `hh_kode=${nokkel}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`
       } });
     }
-    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(url, false, url.pathname + url.search), 401);
+    if (kake(request, 'hh_kode') !== nokkel) return erApi ? feil(401, 'kode', 'Du må ha koden for å bestille. Last siden på nytt.') : html(side(url, false, url.pathname + url.search), 200);      // 200, ellers viser ikke Messenger og SMS bilde og tekst når noen deler lenken
   }
   return erApi ? api(request, context, url) : context.next();
 };

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 rot=${URL:-https://heklahamster.no}
 rm -rf dist && mkdir -p dist
-cp index.html hilsen.html adresse.html bestilling.html vilkar.html personvern.html products.json dist/
+cp index.html hilsen.html adresse.html bestilling.html vilkar.html personvern.html 404.html products.json dist/
 cp -R css js assets frekk verksted dist/   # frekk/ er den andre nettsiden, med felles js/ og assets/
 for f in index.html frekk/index.html; do sed "s#https://heklahamster\.no/#$rot/#g" "$f" > "dist/$f"; done   # bildet som vises når noen deler lenken
 if [ "$HH_APEN" = ja ]; then
