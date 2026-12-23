@@ -9,6 +9,7 @@
   var ALFABET = {
     A: '...#...|..#.#..|..#.#..|.#...#.|.#####.|.#...#.|###.###', D: '#####.|.#...#|.#...#|.#...#|.#...#|.#...#|#####.',
     E: '######|.#...#|.#.#..|.###..|.#.#..|.#...#|######', G: '.####.|#....#|#.....|#..###|#....#|#....#|.####.',
+    H: '###.###|.#...#.|.#...#.|.#####.|.#...#.|.#...#.|###.###', S: '.####|#...#|#....|.###.|....#|#...#|####.',
     J: '..###|...#.|...#.|...#.|...#.|#..#.|.##..', K: '###.##|.#..#.|.#.#..|.##...|.#.#..|.#..#.|###.##',
     L: '###...|.#....|.#....|.#....|.#....|.#...#|######',
     I: '###|.#.|.#.|.#.|.#.|.#.|###', N: '##..###|.##..#.|.##..#.|.#.#.#.|.#..##.|.#..##.|###..#.',
@@ -180,13 +181,15 @@
     });
   };
 
+  /* En lenke som ikke fører noe sted, får den samme sydde hamsteren som en lukket hilsen. sydd: linjene i korssting, tittel: det samme for skjermlesere. */
+  HH.ingenting = function (root, sydd, tittel, tekst, knapp) {
+    root.innerHTML = '<div class="gr"><section class="gr-closed"><div class="gr-motiv">' + HH.korsstingHamster() + '</div>' +
+      '<div class="gr-duk"><h1 class="korssting" data-korssting="' + sydd + '">' + tittel + '</h1><p class="gr-lead">' + tekst + '</p>' + knapp + '</div></section></div>';
+    HH.korssting(root);
+  };
   function notFound(root, opts) {
-    root.innerHTML =
-      '<div class="gr gr-missing">' +
-        '<h1 class="gr-title">Vi fant ingen hilsen her</h1>' +
-        '<p>Skann koden på hamsteren en gang til. Virker det fortsatt ikke, er hilsenen slettet eller bestillingen avbestilt.</p>' +
-        '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>' +
-      '</div>';
+    HH.ingenting(root, 'INGEN|HILSEN|HER', 'Vi fant ingen hilsen her', 'Hold kameraet over koden på hamsteren en gang til, og få med hele koden. Virker det fortsatt ikke, finnes ikke hilsenen lenger.',
+      '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>');
   }
 
   /* Avspilleren for lyd: én tråd som sys mens stemmen snakker. Dra i den for å spole.
@@ -271,17 +274,17 @@
           '<button class="btn btn-blaa btn-big" type="button" id="grOpen">' + ({ lyd: 'Hør hilsenen', video: 'Se hilsenen' }[type] || 'Åpne hilsenen') + '</button>' +
           '<p class="gr-brand">heklahamster.no</p></div>' +
         '</section>' +
-        '<section class="gr-open" id="grOpened" tabindex="-1" aria-label="Hilsenen til deg" hidden>' +
+        '<section class="gr-open" id="grOpened" tabindex="-1" aria-labelledby="grTittel" hidden><h1 class="visually-hidden" id="grTittel">Hilsenen til deg</h1>' +
           HH.hamsterFigure(product, g.embroidery, { cls: 'gr-hamster' }) +
           '<div class="gr-ord"><div class="gr-card gr-' + type + '">' + body + '</div>' +
           '<button class="btn btn-big" type="button" id="grWhoBtn">Hvem er den fra?</button>' +
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
-          '<div class="gr-slutt"><p>Hamsteren din er heklet for seg, i Norge. Ingen andre har en som er helt lik.</p>' +
+          '<div class="gr-slutt"><p>Hamsteren din er heklet for hånd i Norge. Ingen andre har en helt lik.</p>' +
           '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
-          (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. Et menneske ser på saken.</p>' :
+          (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. En av oss ser på saken.</p>' :
           '<details class="gr-report">' +
             '<summary>Meld fra om denne hilsenen</summary>' +
-            '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så ser et menneske på saken.</p>' +
+            '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så åpner en av oss den og ser på saken.</p>' +
             '<div class="field"><label for="grGrunn">Vil du si hvorfor?</label><textarea id="grGrunn" rows="2" maxlength="500" placeholder="Du kan også la det stå tomt"></textarea></div>' +
             '<button class="btn" type="submit" id="grReport">Meld fra</button></form>' +
             '<p id="grReportStatus" role="status"></p>' +
@@ -310,7 +313,7 @@
       var b = $('grReport'), status = $('grReportStatus');
       b.disabled = true; status.textContent = 'Sender …';
       HH.store.reportGreeting(g.token, $('grGrunn').value.trim()).then(function () {
-        $('grReportForm').hidden = true; status.textContent = 'Takk for at du sa fra. Et menneske ser på saken.';
+        $('grReportForm').hidden = true; status.textContent = 'Takk for at du sa fra. En av oss ser på saken.';
       }, function (err) { b.disabled = false; status.textContent = err.kode === 'nett' ? 'Vi får ikke kontakt akkurat nå. Prøv en gang til.' : err.message; });
     });
     bindHome(root, opts);

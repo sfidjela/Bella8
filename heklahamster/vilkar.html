@@ -13,28 +13,36 @@
 <link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
+<script>
+/* Kommer man fra den frekke siden (?frekk), får siden skriften og fargene derfra, og logoen fører tilbake dit. Teksten er den samme. */
+if (/[?&]frekk\b/.test(location.search)) {
+  document.documentElement.className = 'fra-frekk'; document.querySelector('meta[name="theme-color"]').content = '#f7e83d';
+  var skrift = document.createElement('link'); skrift.rel = 'stylesheet'; skrift.href = 'frekk/css/skrifter.css'; document.head.appendChild(skrift);
+}
+</script>
 </head>
 <body>
 <header class="top"><a class="logo" href="index.html">heklahamster<span>.</span>no</a></header>
 <main class="jus">
 <h1>Kjøpsvilkår</h1>
-<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger. Det som er merket, fylles ut før vi åpner.</p>
+<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger.</p>
 <h2>Hvem du handler med</h2>
-<p><span data-firma="navn"><mark>[Firmanavn]</mark></span>, org.nr. <span data-firma="orgnr"><mark>[000 000 000]</mark></span><br><span data-firma="adresse"><mark>[Postadresse]</mark></span><br>E-post: <span data-firma="epost"><mark>[E-postadresse]</mark></span><br>Telefon: <span data-firma="telefon"><mark>[Telefonnummer]</mark></span></p>
+<p data-uten-firma>Firmaopplysningene kommer her før vi åpner for ekte bestillinger.</p>
+<p class="jus-firma" data-med-firma hidden><span><span data-firma="navn"></span><i>, org.nr. <span data-firma="orgnr"></span></i></span><span><span data-firma="adresse"></span></span><span>E-post: <span data-firma="epost"></span></span><span>Telefon: <span data-firma="telefon"></span></span></p>
 <h2>Hva du kjøper</h2>
-<p>En heklet hamster på omtrent <span id="vCm">12</span> cm, med en personlig hilsen bak en kode og, hvis du vil, dine egne ord på magen. Hver hamster hekles for seg. Den blir derfor litt annerledes enn på bildet, i farge, form og uttrykk.</p>
+<p>En heklet hamster på omtrent <span id="vCm">12</span> cm, med en personlig hilsen bak en kode og, hvis du vil, dine egne ord på magen. Hver hamster hekles for hånd. Den blir derfor litt annerledes enn på bildet, i farge, form og uttrykk.</p>
 <p>Hamsteren er pynt for voksne, ikke en leke.</p>
 <h2>Pris og betaling</h2>
 <p id="vPris"><b>449 kr, alt er med.</b> Det gjelder hamsteren, ordene på magen, hilsenen og frakten i Norge. Det kommer ingenting i tillegg.</p>
-<p>Du ser prisen før du bestiller. <span data-firma="mva"><mark>[Om prisen er med merverdiavgift.]</mark></span> <mark>[Hvordan du betaler, og når pengene trekkes.]</mark></p>
+<p>Du ser prisen før du bestiller. <span data-firma="mva"></span> <span id="vBetaling">Betaling er ikke åpnet ennå. Alt du sender nå, er prøvebestillinger, og ingen penger trekkes.</span></p>
 <h2>Levering</h2>
 <p>Vi sender til adresser i Norge, innen <span id="vDager">5 virkedager</span> fra du har bestilt. Har du bedt oss spørre mottakeren om adressen, regnes tiden fra vi har fått den. På siden «Følg bestillingen» ser du hvilken dag den sendes senest, og når den er sendt.</p>
 <p>Blir vi forsinket, sier vi fra, og du har de rettighetene forbrukerkjøpsloven gir.</p>
 <h2>Endre eller avbestille</h2>
-<p>På siden «Følg bestillingen» kan du selv endre ordene og avbestille, helt til vi begynner å brodere. Adressen kan du rette til hamsteren er pakket. Lenken til siden får du når du bestiller.</p>
+<p>På siden «Følg bestillingen» kan du selv endre ordene og avbestille, helt til ordene er brodert. Adressen kan du rette til hamsteren er pakket. Lenken til siden får du når du bestiller.</p>
 <h2>Angrerett</h2>
-<p>En hamster med dine egne ord på magen lages etter din bestilling og får et tydelig personlig preg. <strong>Da gjelder ikke angreretten</strong>, etter angrerettloven § 22. Det er derfor vi lar deg avbestille helt til vi begynner å brodere.</p>
-<p>Kjøper du en hamster uten ord på magen, har du 14 dagers angrerett fra du eller mottakeren får pakken. Skriv til oss, så får du skjemaet og returadressen. <mark>[Legg ved angreskjema, og avklar hvem som betaler returen.]</mark></p>
+<p>En hamster med dine egne ord på magen lages etter din bestilling og får et tydelig personlig preg. <strong>Da gjelder ikke angreretten</strong>, etter angrerettloven § 22. Det er derfor vi lar deg avbestille helt til ordene er brodert.</p>
+<p>Kjøper du en hamster uten ord på magen, har du 14 dagers angrerett fra du eller mottakeren får pakken. Skriv til oss, så får du skjemaet og returadressen. Hvem som betaler returen, står her før vi åpner.</p>
 <h2>Hvis noe er galt</h2>
 <p>Skriv til oss så snart du kan, gjerne med et bilde. Er det en feil ved varen, kan du klage etter forbrukerkjøpsloven. Fristen er minst to måneder fra du oppdaget feilen, og senest to år etter at du fikk varen, eller fem år for varer som er ment å vare vesentlig lenger.</p>
 <p>Blir vi ikke enige, kan du be Forbrukertilsynet om hjelp på <a href="https://www.forbrukertilsynet.no" rel="noopener">forbrukertilsynet.no</a>.</p>
@@ -49,6 +57,10 @@
 <script>
 (function () {
   var c = HH.config;
+  var firma = !!(c.company && c.company.navn);
+  document.querySelector('[data-uten-firma]').hidden = firma; document.querySelector('[data-med-firma]').hidden = !firma;
+  document.getElementById('vBetaling').hidden = !!c.paymentEnabled;
+  if (document.documentElement.className) document.querySelector('.logo').href = 'frekk/';
   if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
   document.getElementById('vCm').textContent = c.sizeCm;
   document.getElementById('vDager').textContent = c.shipWithinDays + (c.shipWithinDays === 1 ? ' virkedag' : ' virkedager');
