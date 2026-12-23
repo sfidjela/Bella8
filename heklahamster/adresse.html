@@ -7,9 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#e2e8da">
 <title>Hvor skal pakken?</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="assets/skrifter/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="ask-page">
@@ -30,36 +34,44 @@
 (function () {
   var body = document.getElementById('askBody'), esc = HH.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var token = '';
+  var token = '', prove = false, skrevet = null;      // skrevet: det mottakeren selv har skrevet mens siden er åpen
   function load() {
-    token = location.hash.replace(/^#/, '');
+    token = location.hash.replace(/^#/, ''); skrevet = null;
     HH.openLink(body, function () { return HH.store.getAddressRequest(token); }, tegn);
   }
   window.addEventListener('hashchange', load);
   load();
 
-  function si(tittel, tekst) {
-    body.innerHTML = '<h1 class="gr-title" tabindex="-1">' + tittel + '</h1><p class="gr-lead">' + tekst + '</p>';
+  /* rett: teksten på knappen som åpner skjemaet igjen. Adressen vi har fra før vises aldri, for lenken kan ligge hos avsenderen også. */
+  function si(tittel, tekst, rett) {
+    body.innerHTML = '<h1 class="gr-title" tabindex="-1">' + tittel + '</h1><p class="gr-lead">' + tekst + '</p>' + (rett ? '<p><button class="link" type="button" id="askRett">' + rett + '</button></p>' : '');
+    if (rett) $('askRett').addEventListener('click', function () { skjema('Hvor skal pakken?', skrevet ? 'Rett det som ble feil.' : 'Skriv hele adressen på nytt.', skrevet || {}); $('aAddress').focus(); });
     body.querySelector('h1').focus({ preventScroll: true });
   }
   function ukjent() { si('Denne lenken virker ikke', 'Åpne den rett fra SMS-en en gang til. Virker den fortsatt ikke, er pakken avbestilt.'); }
 
   function tegn(req) {
     if (!req) return ukjent();
-    if (req.done) return si('Vi har adressen din', 'Da trenger du ikke gjøre noe mer. Pakken er i gode hender.');
+    prove = req.test;
+    if (req.done) return si('Vi har adressen din', 'Da trenger du ikke gjøre noe mer. ' + (prove ? 'Dette var en prøve, så det kommer ingen pakke.' : 'Pakken er i gode hender.'), req.canFix ? 'Skriv en annen adresse' : '');
+    skjema((req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg', 'De vil gjerne sende deg en liten pakke. Hvor skal den?', {});
+  }
 
+  function skjema(tittel, tekst, v) {
+    var verdi = function (t) { return t ? ' value="' + esc(t) + '"' : ''; };
     body.innerHTML =
-      '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg</h1>' +
-      '<p class="gr-lead">De vil gjerne sende deg en liten pakke. Hvor skal den?</p>' +
+      '<h1 class="gr-title">' + tittel + '</h1>' +
+      '<p class="gr-lead">' + tekst + '</p>' +
+      (prove ? '<p class="ask-prove">Vi har ikke åpnet ennå. Dette er en prøve, så det kommer ingen pakke.</p>' : '') +
       '<form class="form ask-form" id="askForm" novalidate>' +
         '<div class="pakkelapp"><div class="field"><label for="aAddress">Gateadresse</label>' +
-          '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
+          '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr"' + verdi(v.address) + '>' +
           '<p class="err" id="aAddressErr" role="alert" hidden></p></div>' +
         '<div class="field-row"><div class="field"><label for="aZip">Postnr.</label>' +
-          '<input id="aZip" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" enterkeyhint="next" aria-describedby="aZipErr">' +
+          '<input id="aZip" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" enterkeyhint="next" aria-describedby="aZipErr"' + verdi(v.zip) + '>' +
           '<p class="err" id="aZipErr" role="alert" hidden></p></div>' +
         '<div class="field"><label for="aCity">Sted</label>' +
-          '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
+          '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr"' + verdi(v.city) + '>' +
           '<p class="err" id="aCityErr" role="alert" hidden></p></div></div></div>' +
         '<p class="err" id="askErr" role="alert" hidden></p>' +
         '<button class="btn btn-blaa btn-big" type="submit" id="askSend">Send den hit</button>' +
@@ -88,9 +100,12 @@
     if (forste) { forste.focus(); return; }
     var knapp = $('askSend'); knapp.disabled = true; knapp.textContent = 'Sender …';
     HH.store.saveAddress(token, v).then(function () {
-      si('Takk, da finner den frem', 'Vi pakker den så fint vi kan.');
+      skrevet = v;
+      si('Takk, da finner den frem', 'Vi har skrevet opp ' + esc(v.address) + ', ' + esc(v.zip) + '&nbsp;' + esc(v.city) + '. ' +
+        (prove ? 'Dette var en prøve, så det kommer ingen pakke.' : 'Vi pakker den så fint vi kan.'), 'Rett adressen');
     }, function (err) {
       if (err.kode === 'lenke') return ukjent();
+      if (err.kode === 'for_sent') { si('Pakken er allerede lukket', 'Den går til adressen vi har fra før. Er den feil, skriver du til <span data-firma="epost"></span> med en gang.'); return HH.applyCompany(body); }
       knapp.disabled = false; knapp.textContent = 'Prøv igjen';
       var id = { adresse: 'aAddress', postnr: 'aZip', sted: 'aCity' }[err.felt];
       feil(id || 'ask', err.message);

@@ -1,6 +1,5 @@
 /* Heklahamster – datalag.
-   Nettsidene snakker bare med HH.store. Kladden ligger i nettleseren til den er sendt. Alt annet går til /api/ (se docs/backend.md).
-   Forhåndsvisningen i én fil bruker js/store-lokal.js i stedet. */
+   Nettsidene snakker bare med HH.store. Kladden ligger i nettleseren til den er sendt. Alt annet går til /api/ (se docs/backend.md). */
 'use strict';
 (function () {
   var BRAND = HH.config.brand || 'varm';
@@ -136,7 +135,7 @@
     reportGreeting: function (token, reason) { return api('hilsen/meld', { nokkel: token, grunn: reason || '' }); },
     getAddressRequest: function (token) {
       if (!erNokkel(token)) return Promise.resolve(null);
-      return api('adresse', { nokkel: token }).then(function (r) { return { firstName: r.fornavn, done: r.ferdig }; }, ellerNull);
+      return api('adresse', { nokkel: token }).then(function (r) { return { firstName: r.fornavn, done: r.ferdig, canFix: !!r.kanEndre, test: r.prove }; }, ellerNull);
     },
     saveAddress: function (token, addr) { return api('adresse/lagre', { nokkel: token, adresse: addr.address, postnr: addr.zip, sted: addr.city }); },
 

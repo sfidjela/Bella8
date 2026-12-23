@@ -83,11 +83,20 @@ er('hilsenen røper verken adresse, e-post eller ordre', !/Storgata|eksempel|TES
 lik('feil nøkkel', (await gjest.api('hilsen', { nokkel: 'f'.repeat(32) })).s, 404);
 
 // ---------- Adressen fra mottakeren ----------
-lik('siden får bare fornavnet', (await gjest.api('adresse', { nokkel: o2.adresseNokkel })).j, { fornavn: 'Per', ferdig: false });
+lik('siden får bare fornavnet', (await gjest.api('adresse', { nokkel: o2.adresseNokkel })).j, { fornavn: 'Per', ferdig: false, kanEndre: true, prove: true });
 lik('ufullstendig adresse', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Vei 1', postnr: '12', sted: 'X' })).j.feil?.felt, 'postnr');
 lik('adressen lagres', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Bryggen 5', postnr: '5003', sted: 'Bergen' })).s, 200);
-await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Ond vei 9', postnr: '0001', sted: 'Oslo' });
-lik('adressen kan ikke byttes med samme lenke', (await db`select address from hh.orders where no = ${o2.nr}`)[0].address, 'Bryggen 5');
+// Kunne kjøperen se den, kunne hvem som helst bestilt en hamster for å finne ut hvor noen bor.
+const sett = await gjest.api('min', { nokkel: o2.bestillingNokkel });
+er('kjøperen får ikke se adressen mottakeren skrev', sett.s === 200 && sett.j.venterAdresse === false && !/Bryggen|5003|Bergen/.test(JSON.stringify(sett.j)), JSON.stringify(sett.j));
+er('siden sier ikke hva som er skrevet fra før', !/Bryggen|5003|Bergen/.test(JSON.stringify((await gjest.api('adresse', { nokkel: o2.adresseNokkel })).j)));
+await db`update hh.orders set printed_at = now() where no = ${o2.nr}`;
+lik('mottakeren retter en skrivefeil', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Bryggen 15', postnr: '5003', sted: 'Bergen' })).s, 200);
+lik('da må lappene skrives ut på nytt', (({ address: a, printed_at: b }) => [a, b])((await db`select address, printed_at from hh.orders where no = ${o2.nr}`)[0]), ['Bryggen 15', null]);
+await db`update hh.orders set packed_at = now() where no = ${o2.nr}`;
+lik('men ikke når pakken er lukket', (await gjest.api('adresse/lagre', { nokkel: o2.adresseNokkel, adresse: 'Ond vei 9', postnr: '0001', sted: 'Oslo' })).j.feil?.kode, 'for_sent');
+lik('og da står adressen', (await db`update hh.orders set packed_at = null where no = ${o2.nr} returning address`)[0].address, 'Bryggen 15');
+lik('kjøperen ser adressen de skrev selv', (await gjest.api('min', { nokkel: r1.j.bestillingNokkel })).j.adresse, 'Storgata 1');
 
 // ---------- Første eier ----------
 const eier = new Klient();

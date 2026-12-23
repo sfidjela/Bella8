@@ -135,7 +135,7 @@
       if (target) target.style.viewTransitionName = 'hamster';
     });
     var done = function () { if (target) target.style.viewTransitionName = ''; };
-    vt.finished.then(done, done);
+    vt.finished.then(done, done); vt.ready.catch(function () {});   // starter en ny overgang før denne er i gang, hopper nettleseren over den. Det er greit.
   }
 
   // ---------- Toppen: skriv rett på hamsteren ----------
@@ -164,7 +164,7 @@
     if (document.startViewTransition && !flowOpen && !rolig()) {
       $('heroCut').style.viewTransitionName = 'hero-hamster';
       var vt = document.startViewTransition(renderHero), off = function () { $('heroCut').style.viewTransitionName = ''; };
-      vt.finished.then(off, off);
+      vt.finished.then(off, off); vt.ready.catch(function () {});
     } else renderHero();
   }
   $('heroText').addEventListener('input', function (e) {
@@ -390,7 +390,7 @@
     $('embCount').textContent = n + '/' + cfg.embroideryMax;
     $('embCount').classList.toggle('is-full', n >= cfg.embroideryMax);
     $('embPrice').textContent = cfg.embroideryPriceNok ? '+ ' + cfg.embroideryPriceNok + ' kr' : 'er med i prisen';
-    $('embHelp').textContent = 'Maks ' + cfg.embroideryMax + ' tegn. Du kan også la magen være tom' + (cfg.embroideryPriceNok ? ', uten tillegg.' : '.');
+    $('embHelp').textContent = 'Maks ' + cfg.embroideryMax + ' tegn. Magen kan også være tom' + (cfg.embroideryPriceNok ? ', uten tillegg.' : '.');
     var langt = state.embroidery.split(/\s+/).some(function (o) { return HH.chars(o).length > 12; });
     var hint = langt ? 'Lange ord blir små på magen. Del det gjerne i to.' : '';
     if ($('embLang').textContent !== hint) $('embLang').textContent = hint;
@@ -799,7 +799,7 @@
             linje('Pris', o.priceNok + ' kr' + (o.priceLines.embroidery || o.priceLines.shipping ? '' : ', alt er med')) + '</dl>' +
           '<a class="btn btn-blaa btn-big" id="openGreeting" href="' + esc(url) + '" target="_blank" rel="noopener">Se hilsenen som mottakeren</a>' +
           '<a class="btn btn-big" id="followOrder" href="' + esc(HH.store.orderUrl(o.orderToken)) + '">Følg bestillingen</a>' +
-          '<p class="fineprint">På den siden kan du endre ordene, rette adressen eller avbestille.' + (o.test ? ' Ta vare på lenken hvis du vil tilbake dit.' : ' Lenken står også i kvitteringen på e-post.') + '</p>' +
+          '<p class="fineprint">På den siden kan du endre ordene, rette adressen eller avbestille.' + (o.test ? ' Lagre den som bokmerke hvis du vil tilbake.' : ' Lenken står også i kvitteringen på e-post.') + '</p>' +
         '</div>' +
       '</div>' +
       (o.addressToken
@@ -808,7 +808,7 @@
           HH.copyField('addrLink', HH.store.addressUrl(o.addressToken), 'Kopier lenken') + '</section>'
         : '') +
       '<p class="done-slutt">Alle som har koden, kan åpne hilsenen. Ikke legg ut bilde av den.</p>' +
-      '<p class="done-lenker"><button class="link" type="button" id="oneMore">Send en hamster til</button>' +
+      '<p class="done-lenker"><button class="link" type="button" id="oneMore">Send enda en hamster</button>' +
         (o.test ? '' : '<button class="link" type="button" id="shareBtn">Fortell andre om hamsterne</button>') + '</p>' +
       '<p class="fineprint" id="shareStatus" role="status" hidden></p>';
     HH.broder($('done'));

@@ -162,6 +162,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     }
     if (handling === 'ordre_endre') sjekkOrd(inn);
     const r = await kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`);
+    if (handling === 'innstillinger') r.epostGaarSelv = !!epost;
     if (r?.mediePath !== undefined) return svar(await medFil(r));
     if (r?.slettFiler) { await slettFiler(r.slettFiler); delete r.slettFiler; }
     if (['steg', 'avbestill', 'melding_ny'].includes(handling)) senere(sendEpost());

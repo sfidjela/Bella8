@@ -59,6 +59,7 @@
           items = res.map(function (r) { return { address: r.adressetekst, zip: r.postnummer, city: title(r.poststed) }; })
             .filter(function (a) { var k = a.address + a.zip; if (!a.address || seen[k]) return false; seen[k] = 1; return true; });
           active = -1; render();
+          if (items.length) list.scrollIntoView({ block: 'nearest' });   // på små skjermer havner listen ellers bak bunnlinjen
         });
       }, 220);
     });

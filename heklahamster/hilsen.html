@@ -8,9 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#eadfc9">
 <title>Du har fått en hamster</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="assets/skrifter/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="gr-page">

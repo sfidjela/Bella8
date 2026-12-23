@@ -61,6 +61,7 @@ er('kjøperen endrer ordene', (await gjest.api('min/endre', { nokkel: a.j.bestil
 const b = await bestill({ mottaker: { modus: 'spor', navn: 'Siv Prøve', mobil: '40000001' } });
 er('mottakeren blir spurt', (await gjest.api('adresse', { nokkel: b.j.adresseNokkel })).j?.fornavn === 'Siv');
 er('mottakeren skriver adressen', (await gjest.api('adresse/lagre', { nokkel: b.j.adresseNokkel, adresse: 'Testgata 2', postnr: '5003', sted: 'Bergen' })).s === 200);
+er('kjøperen får ikke se den', !/Testgata|5003/.test((await gjest.api('min', { nokkel: b.j.bestillingNokkel })).t));
 
 console.log('Lyd');
 const lyd = Buffer.from('RIFF$\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0@\x1f\0\0@\x1f\0\0\x01\0\b\0data\0\0\0\0', 'latin1');

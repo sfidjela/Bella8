@@ -8,9 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#e2e8da">
 <title>Bestillingen din</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="assets/skrifter/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="min-page">
@@ -49,8 +53,8 @@
     ['brodere', 'Ordene broderes', 'Ordene er brodert'], ['pakke', 'Den legges i silkepapir', 'Den er pakket'], ['sende', 'Den leveres til posten', 'Den er sendt']];
 
   function overskrift(o, hvem) {
-    var frist = o.frist && 'Den sendes senest ' + HH.dateText(o.frist) + '.';
-    if (frist && o.frist < iDag()) frist = 'Vi er litt på etterskudd. Den sendes så snart den er ferdig.';
+    var frist = o.frist && (o.prove ? 'En ekte bestilling ville blitt sendt senest ' : 'Den sendes senest ') + HH.dateText(o.frist) + '.';
+    if (frist && !o.prove && o.frist < iDag()) frist = 'Vi er litt på etterskudd. Den sendes så snart den er ferdig.';
     if (o.steg === 'avbestilt') return ['Den er avbestilt', 'Ingenting blir sendt, og hilsenen kan ikke åpnes lenger.'];
     if (o.steg === 'sendt') return ['Den er på vei til ' + hvem, 'Nå kan du bare glede deg til ' + hvem + ' åpner pakken.'];
     if (o.steg === 'venter_betaling') return ['Den venter på betalingen', 'Vi begynner så snart den er i orden.'];
@@ -93,8 +97,8 @@
             (o.kanEndreAdresse ? '<button class="btn" type="button" data-aapne="adrSkjema" aria-expanded="false">' + (o.venterAdresse ? 'Skriv adressen selv' : 'Rett adressen') + '</button>' : '') +
             (o.kanAvbestille ? '<button class="link" type="button" data-aapne="avbSkjema" aria-expanded="false">Avbestill</button>' : '') + '</div>' +
           (o.kanEndreOrd ? ordSkjema(o) : '') + (o.kanEndreAdresse ? adrSkjema(o, hvem) : '') + (o.kanAvbestille ? avbSkjema() : '') +
-          '<p class="fineprint">' + (o.kanEndreOrd ? 'Ordene kan endres til vi begynner å brodere. ' : '') + (o.kanEndreAdresse ? 'Adressen kan rettes til den er pakket.' : '') + '</p></section>' : '') +
-        '<div class="vaskelapp min-lapp"><dl>' + linje('Bestilling', esc(o.nr)) + linje('Bestilt', dag(o.bestilt)) + linje('Til', esc(o.mottaker)) + (o.brodering ? linje('På magen', '«' + esc(o.brodering) + '»') : '') + linje('Pris', Number(o.sum) + ' kr') + '</dl></div>' +
+          '<p class="fineprint">' + (o.kanEndreOrd ? 'Ordene kan endres til vi begynner å brodere. ' : '') + (o.kanEndreAdresse ? 'Adressen kan rettes til hamsteren er pakket.' : '') + '</p></section>' : '') +
+        '<div class="vaskelapp min-lapp"><dl>' + linje('Bestilling', esc(o.nr)) + linje('Bestilt', dag(o.bestilt)) + linje('Til', esc(o.mottaker) + (o.adresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : '')) + (o.brodering ? linje('På magen', '«' + esc(o.brodering) + '»') : '') + linje('Pris', Number(o.sum) + ' kr') + '</dl></div>' +
         (cfg.company && cfg.company.epost ? '<p class="fineprint">Lurer du på noe? Skriv til <span data-firma="epost"></span>, og ta med nummeret ' + esc(o.nr) + '.</p>' : '') +
       '</div></div>';
     HH.broder(root); HH.applyCompany(root);
@@ -113,10 +117,10 @@
     return '<div class="field"><label for="' + id + '">' + navn + '</label><input id="' + id + '" type="text" ' + mer + ' value="' + esc(verdi || '') + '" aria-describedby="' + id + 'Err"><p class="err" id="' + id + 'Err" role="alert" hidden></p></div>';
   }
   function adrSkjema(o, hvem) {
-    // Adressen vi har fra før vises ikke: mottakeren kan ha skrevet den selv, og da er den ikke kjøperens.
-    return '<form class="min-skjema form" id="adrSkjema" novalidate hidden>' + (o.venterAdresse ? '' : '<p>Skriv hele adressen på nytt. Den gamle vises ikke her, siden ' + esc(hvem) + ' kan ha skrevet den selv.</p>') +
-      '<div class="pakkelapp">' + felt('mName', 'Navn', 'maxlength="80" autocomplete="off" enterkeyhint="next"', o.mottaker) + felt('mAddress', 'Gateadresse', 'maxlength="120" autocomplete="off" enterkeyhint="next"') +
-      '<div class="field-row">' + felt('mZip', 'Postnr.', 'inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="next"') + felt('mCity', 'Sted', 'maxlength="60" autocomplete="off" enterkeyhint="done"') + '</div></div>' +
+    // Har mottakeren skrevet adressen selv, får vi den ikke hit. Den er ikke kjøperens å se.
+    return '<form class="min-skjema form" id="adrSkjema" novalidate hidden>' + (o.venterAdresse || o.adresse ? '' : '<p>Skriv hele adressen på nytt. Den gamle vises ikke her, siden ' + esc(hvem) + ' kan ha skrevet den selv.</p>') +
+      '<div class="pakkelapp">' + felt('mName', 'Navn', 'maxlength="80" autocomplete="off" enterkeyhint="next"', o.mottaker) + felt('mAddress', 'Gateadresse', 'maxlength="120" autocomplete="off" enterkeyhint="next"', o.adresse) +
+      '<div class="field-row">' + felt('mZip', 'Postnr.', 'inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="next"', o.postnr) + felt('mCity', 'Sted', 'maxlength="60" autocomplete="off" enterkeyhint="done"', o.sted) + '</div></div>' +
       '<p class="err" id="adrErr" role="alert" hidden></p>' +
       '<div class="min-valg"><button class="btn btn-blaa" type="submit">Lagre adressen</button><button class="btn btn-ghost" type="button" data-lukk>Ikke endre</button></div></form>';
   }

@@ -32,6 +32,7 @@ button { cursor: pointer; }
 h1, h2, h3, p, ol, ul, dl, dd, figure, fieldset, legend { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 fieldset { border: 0; min-width: 0; }
+p, li, dd { text-wrap: pretty; }   /* ikke ett ord alene på siste linje */
 a { color: var(--mose); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--blekk); outline-offset: 3px; }
 :is(h1, h2)[tabindex="-1"] { outline: none; }   /* overskrifter får fokus for skjermlesere, men er ikke noe å trykke på */
@@ -67,6 +68,7 @@ h3 { font-size: 1.3rem; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .traad { animation: sy linear both; animation-timeline: view(); animation-range: cover 0% cover 42%; }
+    main + .traad { animation-range: cover 0px cover 140px; }   /* den siste: siden tar slutt før den rekker 42 % */
   }
 }
 @keyframes sy { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -1px 0 0); } }
@@ -164,7 +166,7 @@ h3 { font-size: 1.3rem; }
 .product:focus-visible, .pick-card:focus-visible, .din:focus-visible { outline-offset: -4px; z-index: 3; }
 .din { flex: 60 1 calc(var(--lh) * .8); justify-content: center; min-height: 150px; margin-bottom: var(--navn); padding: 14px 26px 14px 28px; gap: 6px; }
 .din-fast::before { display: none; }
-.din b { font-family: var(--tittel); font-weight: 400; font-size: clamp(1.2rem, 2vw, 1.75rem); line-height: 1.1; }
+.din b { font-family: var(--tittel); font-weight: 400; text-wrap: balance; font-size: clamp(1.2rem, 2vw, 1.75rem); line-height: 1.1; }
 .din span { line-height: 1.35; }
 .din::after { content: ""; position: absolute; inset: 9px 14px; border: 2px dashed #5f7678; pointer-events: none; }
 .din:hover b { text-decoration: underline; text-decoration-color: var(--traad); text-decoration-thickness: 2px; }
@@ -173,7 +175,7 @@ h3 { font-size: 1.3rem; }
 .om { background: var(--dis); padding: 0 var(--gutter-r) 0 var(--gutter-l); display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 0 60px; align-items: start; }
 .om-bilder { font-family: var(--tittel); font-size: clamp(1.3rem, 2.1vw, 1.9rem); line-height: 1.28; max-width: 24em; padding: 44px 0 clamp(48px, 6vw, 84px); text-wrap: balance; }
 /* Smal, hvit og sydd fast i kanten av teppet, litt på skjeve. */
-.vaskelapp { position: relative; z-index: 2; background: var(--hvit); padding: 38px 22px 22px; margin: -14px 0 44px; font-size: .98rem; line-height: 1.4; transform: rotate(1.6deg); transform-origin: 50% 0; }
+.vaskelapp { position: relative; z-index: 2; background: var(--hvit); padding: 38px 22px 22px; margin: 6px 0 44px; font-size: .98rem; line-height: 1.4; transform: rotate(1.6deg); transform-origin: 50% 0; }
 .vaskelapp dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; }
 .vaskelapp dd { font-weight: 600; text-align: right; }
 .vaskelapp::before { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 23px; background: var(--traad); -webkit-mask: var(--som) repeat-x; mask: var(--som) repeat-x; }
@@ -225,7 +227,7 @@ h3 { font-size: 1.3rem; }
 .folk-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px 0; padding: clamp(48px, 6vw, 92px) var(--gutter-r) clamp(56px, 7vw, 104px) var(--gutter-l); }
 .folk-start h3 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); }
 .folk-start div { display: flex; flex-direction: column; gap: 14px; max-width: 36em; font-size: 1.12rem; }
-.folk .epost, .folk .epost a { color: #fff; font-weight: 600; }
+.folk .epost, .folk .epost a { color: #fff; font-weight: 600; } .folk .epost span { font-weight: 400; }
 
 /* ---------- Spørsmål og svar ---------- */
 .spor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 32px clamp(28px, 6vw, 96px); align-items: start; background: var(--melk); padding: clamp(56px, 7vw, 104px) var(--gutter-r) clamp(56px, 7vw, 104px) var(--gutter-l); }
@@ -256,7 +258,7 @@ h3 { font-size: 1.3rem; }
 .flow-steps.is-finished { visibility: hidden; }
 .flow-steps li { flex: 1; min-width: 0; }
 .flow-steps button { position: relative; width: 100%; min-height: 48px; padding: 4px 4px 10px; background: none; border: 0; font-weight: 500; white-space: nowrap; color: var(--dempet); }
-.flow-steps button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 8px; background: #9fac9a; -webkit-mask: var(--lopesting) repeat-x; mask: var(--lopesting) repeat-x; }
+.flow-steps button::after { content: ""; position: absolute; left: 0; width: 100%; width: round(down, 100%, 20px); bottom: 2px; height: 8px; background: #9fac9a; -webkit-mask: var(--lopesting) repeat-x; mask: var(--lopesting) repeat-x; }
 .flow-steps b { font-weight: 600; }
 .flow-steps button:disabled { cursor: default; }
 .flow-steps .is-done::after, .flow-steps .is-current::after { background: var(--traad); }
@@ -295,9 +297,11 @@ h3 { font-size: 1.3rem; }
 /* Feltene er en linje med sting, ikke en boks. */
 .field input[type="text"], .field input[type="email"], .field input[type="tel"], .field textarea { width: 100%; min-height: 50px; padding: 8px 2px 14px; border: 0; border-radius: 0; background: var(--felt) 0 100% / 160px 8px repeat-x; font-size: 1.2rem; }
 .field input:hover, .field input:focus { background-image: var(--felt-rod); }
-.field input:focus-visible, .field textarea:focus-visible { outline: 3px solid var(--mose); outline-offset: 5px; }
-.field textarea { display: block; resize: vertical; min-height: 152px; padding: 0 2px; line-height: 36px; background: var(--felt-ark) 0 0 / 160px 36px local; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 3px solid var(--mose); outline-offset: 3px; }
+.field textarea { display: block; resize: vertical; field-sizing: content; min-height: 152px; max-height: 60svh; padding: 0 2px; line-height: 36px; background: var(--felt-ark) 0 0 / 160px 36px local; }
 .field [aria-invalid="true"] { background-image: var(--felt-rod); }
+/* Når et felt får fokus, skal hjelpeteksten under også være over bunnlinjen. */
+.fstep .field :is(input, textarea) { scroll-margin-bottom: 56px; } #emb { scroll-margin-bottom: 34px; } .suggest { scroll-margin-bottom: 12px; }
 .field #emb { font-family: var(--tittel); font-size: 1.9rem; line-height: 1.25; color: var(--nype); }
 #emb::placeholder { color: #66736a; opacity: 1; }
 .field-meta { display: flex; justify-content: space-between; gap: 12px; font-size: .96rem; color: var(--dempet); line-height: 1.45; }
@@ -326,7 +330,7 @@ h3 { font-size: 1.3rem; }
 .seg span { position: relative; display: grid; place-items: center; height: 100%; min-height: 62px; padding: 12px 16px; text-align: center; line-height: 1.3; background: var(--stoff, var(--lav)); clip-path: polygon(2px 3px, 48% 0, calc(100% - 3px) 2px, 100% 52%, calc(100% - 2px) calc(100% - 1px), 44% calc(100% - 3px), 0 100%, 3px 46%); }
 .seg label:nth-child(even) span { --stoff: var(--ull); clip-path: polygon(0 0, 55% 3px, 100% 1px, calc(100% - 3px) 48%, 100% 100%, 52% calc(100% - 2px), 3px calc(100% - 1px), 0 55%); }
 .seg input:not(:checked) + span { transform: rotate(-.9deg); } .seg label:nth-child(even) input:not(:checked) + span { transform: rotate(1.1deg); }
-.seg input:checked + span { font-weight: 600; }
+.seg input:checked + span { font-weight: 600; } .seg span { text-wrap: balance; }
 .seg input:checked + span::after { content: ""; position: absolute; inset: 1px; border: 14px solid transparent; border-image: var(--tungesting) 30 / 14px round; }
 .seg input:hover + span { text-decoration: underline; text-decoration-color: var(--traad); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .seg input:focus-visible + span { clip-path: none; outline: 3px solid var(--blekk); outline-offset: 3px; }
@@ -432,7 +436,7 @@ input:not(:focus) + .suggest { display: none; }
 .gr-motiv { width: 44%; }
 .gr-duk { display: flex; flex-direction: column; gap: 26px; }
 .gr-title { font-size: clamp(2.3rem, 10vw, 3.1rem); overflow-wrap: anywhere; }
-.gr-lead { font-size: 1.2rem; line-height: 1.5; }
+.gr-lead { font-size: 1.2rem; line-height: 1.5; overflow-wrap: anywhere; }
 .gr-brand { color: var(--dempet); }
 .gr-open { display: flex; flex-direction: column; gap: 26px; outline: none; animation: brett .8s cubic-bezier(.3, .7, .2, 1) both; }
 @keyframes brett { from { clip-path: inset(0 -24px 100% -24px); } to { clip-path: inset(-30px -24px -30px -24px); } }
@@ -484,7 +488,7 @@ input:not(:focus) + .suggest { display: none; }
 .min { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; gap: 34px clamp(32px, 7vw, 110px); max-width: 1240px; margin-inline: auto; padding: clamp(20px, 3.5vw, 52px) var(--gutter-r) 90px var(--gutter-l); }
 .min-topp { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .min-topp h1 { font-size: clamp(2.5rem, 5vw, 4.3rem); outline: none; overflow-wrap: anywhere; }
-.min-prove { color: var(--dempet); } .min-beskjed { font-weight: 600; }
+.min-prove, .ask-prove { color: var(--dempet); } .min-beskjed { font-weight: 600; }
 .min-bilde { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 24px; align-self: start; max-width: calc((100svh - 130px) * .8); width: 100%; }
 /* Blyantstrekene ligger rundt hele lappen. Tråden sys over dem, ett stykke for hvert steg som er gjort. */
 .min-ramme { position: relative; }
@@ -518,7 +522,7 @@ input:not(:focus) + .suggest { display: none; }
 .jus-hvem > div { padding: 14px 0 0; margin-top: 12px; background: var(--felt) 0 0 / 160px 8px repeat-x; } .jus-hvem dt { font-weight: 600; }
 
 /* ---------- Overganger ---------- */
-@view-transition { navigation: auto; }
+/* Overgangen mellom sidene slås på i <head> på hver side, se der. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 ::view-transition-group(hamster) { animation-duration: .5s; animation-timing-function: ease-in-out; z-index: 5; }
@@ -537,7 +541,9 @@ input:not(:focus) + .suggest { display: none; }
   .top-nav { gap: 18px; }
 }
 @media (max-width: 760px) {
-  .top { min-height: 64px; padding-block: 8px; } .top-nav a { display: none; }
+  .top { min-height: 64px; padding-block: 8px; gap: 12px; } .top-nav a { display: none; }
+  /* Logoen og knappen krymper med skjermen, så begge får plass mellom margene helt ned til 360 px. */
+  .top .logo { font-size: clamp(1.12rem, 5.3vw, 1.4rem); } .top .btn-small { padding-inline: clamp(10px, 3.3vw, 16px); font-size: clamp(.9rem, 3.9vw, .98rem); }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy { display: contents; }
   .hero-ord { order: 1; padding: 10px var(--gutter-r) 18px var(--gutter-l); }
@@ -558,7 +564,7 @@ input:not(:focus) + .suggest { display: none; }
   .products, .pick { --lh: 36.5vw; --navn: 3.2rem; }
   .product-name, .pick-name { font-size: .84rem; padding: 6px 0 14px 7px; min-height: var(--navn); letter-spacing: -.01em; }
   .din { padding: 10px 16px 10px 22px; } .din span { font-size: .92rem; } .din::after { inset: 7px 9px 7px 11px; }
-  .om { display: flex; flex-direction: column-reverse; align-items: stretch; } .vaskelapp { width: min(292px, 100%); margin: -10px 0 0 auto; }
+  .om { display: flex; flex-direction: column-reverse; align-items: stretch; } .vaskelapp { width: min(292px, 100%); margin: 6px 0 0 auto; }
   .om-bilder { padding: 32px 0 52px; }
   .duker, .folk-start, .final-tekst { grid-template-columns: minmax(0, 1fr); }
   .duker .som-v::before { display: none; }
@@ -566,7 +572,7 @@ input:not(:focus) + .suggest { display: none; }
   .final-tekst .btn { width: 100%; }
   .foot { grid-template-columns: minmax(0, 1fr); }
   .min { display: flex; flex-direction: column; gap: 28px; padding-top: 14px; } .min-bilde { position: static; width: min(100%, 330px); max-width: none; align-self: center; }
-  .min-valg .btn { flex: 1 1 auto; }
+  .min-valg .btn { flex: 1 1 auto; } .min-valg .link { margin-right: 50%; }
   .fstep { padding-top: 26px; }
   .fstep:has(.pick) { padding-inline: 0; } .fstep:has(.pick) > :not(.pick) { margin-inline: var(--gutter-l) var(--gutter-r); }
   .pick-line { display: none; }
@@ -579,8 +585,8 @@ input:not(:focus) + .suggest { display: none; }
   .preview { position: static; } .er-ord .preview { position: sticky; top: 0; z-index: 4; }
   #emb { scroll-margin-top: calc(40svh + 120px); }
   .summary { position: relative; top: 0; order: 2; }
-  .flow-bar .btn-next { flex: 1 1 auto; padding-inline: 14px; }
+  .flow-bar .btn-next { flex: 1 1 auto; padding-inline: 10px; font-size: clamp(1rem, 4.6vw, 1.1rem); }
   .done-grid { grid-template-columns: minmax(0, 1fr); } .pakkelapp { padding-left: 50px; }
 }
-@media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .logo { font-size: 1.12rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { min-width: 0; white-space: normal; font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
+@media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { min-width: 0; white-space: normal; font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

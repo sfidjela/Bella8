@@ -25,10 +25,17 @@ async function run(label, contextOpts) {
   const ctx = await browser.newContext({ ...contextOpts, extraHTTPHeaders: { 'x-test-ip': ip } });
   const page = await ctx.newPage();
   const errors = [];
-  // Også brudd på Content-Security-Policy havner her. Unntaket er svarene prøvene selv ber om (ukjent lenke, for sent og lignende).
+  // Også brudd på Content-Security-Policy havner her. Unntakene er svarene prøvene selv ber om (ukjent lenke, for sent og lignende),
+  // og det ene 401-svaret fra døra, på selve siden, før koden er skrevet inn. Kommer det flere, eller et annet sted, er det en feil.
+  let utenKode = true, dor = 0;
   const lytt = p => {
     p.on('pageerror', e => errors.push(e.message));
-    p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && !(/status of 4\d\d/.test(m.text()) && /\/api\//.test(m.location().url))) errors.push(m.text()); });
+    p.on('console', m => {
+      const t = m.text(), url = m.location().url;
+      if (m.type() !== 'error' || /fonts\.g|ERR_/.test(t) || (/status of 4\d\d/.test(t) && /\/api\//.test(url))) return;
+      if (utenKode && /status of 401/.test(t) && url === BASE + 'index.html') { dor++; return; }
+      errors.push(t + ' (' + url + ')');
+    });
   };
   ctx.on('page', lytt); lytt(page);
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, label + '-' + name + '.png'), fullPage: name === 'forside' }); };
@@ -50,10 +57,11 @@ async function run(label, contextOpts) {
   const bredde = p => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
   // Døra: siden er stengt til man har skrevet koden
-  await page.goto(BASE + 'index.html');
-  check(await page.locator('#kode').isVisible() && await page.locator('#products').count() === 0, 'uten kode vises bare døra');
+  const lukket = await page.goto(BASE + 'index.html');
+  check(lukket.status() === 401 && await page.locator('#kode').isVisible() && await page.locator('#products').count() === 0, 'uten kode vises bare døra');
   await page.locator('#kode').fill(KODE); await page.keyboard.press('Enter');
   await page.locator('#products').waitFor();
+  utenKode = false;
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
   await page.waitForLoadState('load');
@@ -95,11 +103,11 @@ async function run(label, contextOpts) {
   // Den røde tråden syr seg frem når man ruller
   await page.evaluate(() => { window.synlig = () => [...document.querySelectorAll('.traad')].filter(t => t.offsetParent)[1]; });
   const klipp = () => page.evaluate(() => getComputedStyle(synlig()).clipPath);
-  const for_ = await klipp();
+  // Rullestyrte animasjoner oppdateres i neste bilde, også rett etter at bestillingen er lukket. Derfor venter vi på begge tilstandene: først usydd, så sydd.
+  const usydd = await til(async () => /100%/.test(await klipp()), 3000);
   await page.evaluate(() => synlig().scrollIntoView({ block: 'start', behavior: 'instant' }));
-  // Nettleseren oppdaterer rullestyrte animasjoner i neste bilde, så vent på endringen i stedet for en fast tid.
-  await page.waitForFunction(f => getComputedStyle(synlig()).clipPath !== f, for_, { timeout: 3000 }).catch(() => {});
-  check(for_ !== await klipp(), 'den røde tråden syr seg frem når man ruller');
+  const sydd = await til(async () => !/100%/.test(await klipp()), 3000);
+  check(usydd && sydd, 'den røde tråden syr seg frem når man ruller', usydd + ' ' + sydd);
   check(/arbeidslivet/.test(await page.locator('#folkene').innerText()), 'forsiden forteller om menneskene bak');
 
   await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); localStorage.clear(); });
@@ -290,7 +298,7 @@ async function run(label, contextOpts) {
   await g.locator('.min').waitFor();
   const min = await g.locator('#minRoot').innerText();
   check(/TEST-\d+/.test(min) && /Vi har fått bestillingen/.test(min) && await g.locator('.min-steg li').count() === 5 && await g.locator('.min-steg .er-naa').count() === 1, 'bestillingen viser hvor langt hamsteren er kommet');
-  check(!/kari@example\.com|Storgata|Jeg så denne/.test(await g.content()), 'e-posten, adressen og hilsenen vises ikke på bestillingssiden');
+  check(!/kari@example\.com|Jeg så denne/.test(await g.content()), 'e-posten og hilsenen vises ikke på bestillingssiden');
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på bestillingssiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-bestilling.png'), fullPage: true });
   await g.locator('[data-aapne="ordSkjema"]').click();
@@ -303,6 +311,9 @@ async function run(label, contextOpts) {
   await g.locator('#ordSkjema [type=submit]').click();
   check(await til(async () => /står det «Savner deg»/.test(await g.locator('#beskjed').innerText())) && (await g.locator('#minRamme [data-stitch]').textContent()) === 'Savner deg', 'kjøperen kan endre ordene');
   await g.locator('[data-aapne="adrSkjema"]').click();
+  const lappen = (await g.locator('.min-lapp').innerText()).replace(/\s+/g, ' '), gate = await g.locator('#mAddress').inputValue();
+  check(gate.length > 3 && lappen.includes(gate), 'kjøperen ser adressen de skrev, og kan rette den', gate);
+  await g.locator('#mAddress').fill(''); await g.locator('#mZip').fill('');
   await g.locator('#adrSkjema [type=submit]').click();
   check(await g.locator('#mAddressErr').isVisible() && await g.locator('#mZipErr').isVisible(), 'tom adresse stoppes');
   await g.locator('#mAddress').fill('Nyveien 3'); await g.locator('#mZip').fill('5003'); await g.locator('#mCity').fill('Bergen');
@@ -318,8 +329,10 @@ async function run(label, contextOpts) {
   t = await vis(o => { o.steg = 'sendt'; o.gjort = { sjekk: naa, hekle: naa, brodere: naa, pakke: naa, sende: naa }; o.sporing = 'AB 12&3"'; o.dittBilde = '/bilder/prove-stripe.webp'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
   check(/på vei til Ola/.test(t) && (await g.locator('.min-topp a').getAttribute('href')).endsWith('/sporing/AB%2012%263%22') && await g.locator('#endre').count() === 0, 'sendt: lenke til sporing, og ingenting å endre');
   check(await til(() => g.locator('#minRamme img').evaluate(i => i.naturalWidth > 0 && /prove-stripe/.test(i.src))) && /bare én av den/.test(t), 'kjøperen ser bildet av akkurat sin hamster');
-  t = await vis(o => { o.steg = 'sjekk'; o.brodering = ''; o.kanEndreOrd = false; o.frist = '2020-01-01'; });
+  t = await vis(o => { o.steg = 'sjekk'; o.brodering = ''; o.kanEndreOrd = false; o.prove = false; o.frist = '2020-01-01'; });
   check(await g.locator('.min-steg li').count() === 4 && /på etterskudd/.test(t), 'uten ord er det fire steg, og går fristen ut sier vi fra');
+  t = await vis(o => { o.prove = true; o.frist = '2027-01-05'; });
+  check(/En ekte bestilling ville blitt sendt senest tirsdag 5\. januar/.test(t) && /ingen hamster sendes/.test(t), 'en prøvebestilling lover ikke at noe blir sendt');
   steg = null;
   await g.route('**/api/min', r => r.abort()); await g.reload();
   check(await til(async () => /får ikke kontakt/.test(await g.locator('#minRoot').innerText())), 'uten nett sier bestillingssiden fra');
@@ -384,13 +397,18 @@ async function run(label, contextOpts) {
   if (shots) await a.screenshot({ path: path.join(shots, label + '-adresse.png'), fullPage: true });
   await a.locator('#askForm button[type=submit]').click();
   check(await til(async () => /Takk/.test(await a.locator('#askRoot').innerText())), 'mottakeren kan lagre adressen sin');
+  await a.locator('#askRett').click();
+  check(await a.locator('#aAddress').inputValue() === 'Veien 2', 'mottakeren kan rette en skrivefeil med en gang');
+  await a.locator('#aAddress').fill('Veien 22'); await a.locator('#askForm button[type=submit]').click();
+  check(await til(async () => /Takk/.test(await a.locator('h1').innerText()) && /Veien 22, 5003/.test((await a.locator('#askRoot').innerText()).replace(/\u00a0/g, ' '))), 'rettelsen er lagret');
   await a.reload();
-  check(await til(async () => /Vi har adressen/.test(await a.locator('#askRoot').innerText())), 'åpnes lenken igjen, sier siden at adressen er på plass');
+  check(await til(async () => /Vi har adressen/.test(await a.locator('#askRoot').innerText())) && !/Veien/.test(await a.content()), 'åpnes lenken igjen, sier siden at adressen er på plass, men ikke hvilken');
   await a.goto(BASE + 'adresse.html#' + 'c'.repeat(32)); await a.reload();
   check(await til(async () => /virker ikke/.test(await a.locator('#askRoot').innerText())), 'ukjent adresselenke sier fra');
   await a.close();
   await g.reload(); await g.locator('.min').waitFor();
-  check(await g.locator('#addrLink').count() === 0 && !/Veien 2/.test(await g.locator('#minRoot').innerText()), 'når mottakeren har svart, vises ikke adressen til kjøperen');
+  const sett = await g.evaluate(k => fetch('/api/min', { method: 'POST', headers: { 'content-type': 'application/json', 'x-hh': '1' }, body: JSON.stringify({ nokkel: k }) }).then(r => r.text()), folg2.split('#')[1]);
+  check(await g.locator('#addrLink').count() === 0 && !/Veien/.test(await g.content()) && /venterAdresse":false/.test(sett) && !/Veien|5003|Bergen/.test(sett), 'når mottakeren har svart, får kjøperen ikke adressen, heller ikke bak kulissene');
   await page.locator('#openGreeting').click();
   await page.locator('#grOpen').click();
   await page.locator('#grWhoBtn').click();
@@ -526,7 +544,7 @@ async function run(label, contextOpts) {
     await page.goto(BASE + side + '.html');
     const tekst = await page.locator('body').innerText();
     check(/Prøvefirma AS/.test(tekst) && /999 888 777/.test(tekst) && await bredde(page) <= 0 && !/—|i denne nettleseren/.test(tekst), side + '.html viser firmaet');
-    check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /første gang/.test(tekst), side + '.html sier det som gjelder nå');
+    check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /Første gang hilsenen åpnes.*lagrer vi tidspunktet/.test(tekst) && /Vi lagrer ikke hvem/.test(tekst), side + '.html sier det som gjelder nå');
   }
   verksted = i => { i.firma = {}; }; verksted = verksted.toString();
   await page.goto(BASE + 'vilkar.html');
@@ -536,6 +554,16 @@ async function run(label, contextOpts) {
   // Forhåndsvisningen i verkstedet ber om ferskt innhold
   hentet.length = 0; await page.goto(BASE + '?fersk'); await page.waitForLoadState('load');
   check(hentet.some(u => /side=varm/.test(u) && /fersk/.test(u)), '?fersk henter innholdet på nytt');
+
+  // Raske trykk på flere hamstere, og så fra side til side med vanlige klikk. Avbryter nettleseren en overgang, skriver den en feil i konsollen.
+  const foer = errors.length;
+  await page.evaluate(async () => { for (const b of document.querySelectorAll('[data-hero]')) { b.click(); await new Promise(r => setTimeout(r, 35)); } });
+  await page.waitForTimeout(500);
+  for (const [lenke, url] of [['.foot a[href="vilkar.html"]', /vilkar\.html$/], ['.top .logo', /index\.html$/], ['.foot a[href="personvern.html"]', /personvern\.html$/]]) {
+    await page.locator(lenke).click(); await page.waitForURL(url); await page.waitForLoadState('load'); await page.waitForTimeout(300);
+  }
+  await page.goBack(); await page.waitForLoadState('load'); await page.waitForTimeout(300);
+  check(errors.length === foer, 'raske trykk og klikk fra side til side gir ingen feil', errors.slice(foer).join(' | '));
 
   // Den minste telefonen vi støtter, og store trykkflater
   await page.setViewportSize({ width: 360, height: 640 });
@@ -549,7 +577,7 @@ async function run(label, contextOpts) {
   check(smalt.every(x => x[1] <= 0), 'ingen sidelengs rulling på 360 px', smalt.filter(x => x[1] > 0).map(x => x.join(' ')).join(', '));
   check(!smaa.length, 'alt man trykker på i bestillingen er minst 44 px høyt', smaa.map(x => x.join(' ')).join(', '));
 
-  check(errors.length === 0, 'ingen JavaScript-feil', errors.join(' | '));
+  check(errors.length === 0 && dor === 1, 'ingen JavaScript-feil', errors.concat(dor === 1 ? [] : ['døra svarte 401 ' + dor + ' ganger']).join(' | '));
   await browser.close();
 }
 

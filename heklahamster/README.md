@@ -66,7 +66,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 
 1. **Firma:** org.nr og kontaktopplysninger, under «Nettsidene» i Verkstedet. Da fylles de inn overalt.
 2. **Betaling:** avtale med Vipps, og koble den til etter `docs/betalingsplan.md`. Blir ikke slått på før den er godkjent.
-3. **Merking og sikkerhet:** CE-vurdering og test per design, etter `docs/produksjon-og-brodering.md`.
+3. **CE-merking:** eierne har bestemt at hamsterne skal CE-merkes. Regn med test per modell (`docs/kostnadsoverslag.md`, del 5). Til det er gjort, står det «Pynt for voksne, ikke en leke» på nettsidene. Når merket er på plass, endres setningen i `index.html`, `vilkar.html`, `js/app.js` og `frekk/js/app.js`.
 4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det.
 5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).
 6. **Supabase Pro:** gratisversjonen settes på pause når den ikke brukes, og har ingen sikkerhetskopi.

@@ -11,9 +11,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Send en heklet hamster med dine egne ord på magen og en personlig hilsen.">
 <title>Heklahamster.no – Noen fortjener å bli tenkt på</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="assets/skrifter/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="preload" as="image" href="assets/stripe.webp">
 </head>
@@ -145,7 +149,7 @@
       <h3 data-tekst="jobber.starten">Vi er helt i starten.</h3>
       <div>
         <p data-tekst="jobber.senere">Når de første er på plass, forteller vi om dem her, hvis de selv har lyst.</p>
-        <p><span data-tekst="jobber.kontakt">Vil du jobbe med oss, eller kjenner du noen? Skriv til</span> <span class="epost" data-firma="epost">hei@heklahamster.no (tas i bruk når vi åpner)</span></p>
+        <p><span data-tekst="jobber.kontakt">Vil du jobbe med oss, eller kjenner du noen? Skriv til</span> <span class="epost" data-firma="epost">hei@heklahamster.no <span>(tas i bruk når vi åpner)</span></span></p>
       </div>
     </div>
   </section>
@@ -160,7 +164,7 @@
       <div><dt data-tekst="sporsmal.adresse">Hva om jeg ikke har adressen?</dt>
         <dd data-tekst="sporsmal.adresse-svar">Skriv mobilnummeret, så spør vi mottakeren på SMS. Vi røper verken hvem du er eller hva som kommer.</dd></div>
       <div><dt data-tekst="sporsmal.angre">Kan jeg ombestemme meg?</dt>
-        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene eller avbestille helt til vi begynner å brodere. Adressen kan du rette til den er pakket.</dd></div>
+        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene eller avbestille helt til vi begynner å brodere. Adressen kan du rette til hamsteren er pakket.</dd></div>
       <div><dt data-tekst="sporsmal.hilsen">Hvem kan se hilsenen min?</dt>
         <dd data-tekst="sporsmal.hilsen-svar">Den som skanner koden rundt halsen. Vi ser at det ligger en hilsen der, men åpner den bare hvis mottakeren sier fra om at noe er galt.</dd></div>
       <div><dt data-tekst="sporsmal.barn">Kan barn leke med den?</dt>
@@ -289,6 +293,7 @@
       <aside class="summary" id="summary" aria-label="Ordreoppsummering"></aside>
       <form class="form" id="form3" novalidate>
         <h2 class="fstep-title" tabindex="-1">Hvem skal få den?</h2>
+        <p class="note" id="payNote"></p>
 
         <div class="pakkelapp">
         <div class="field">
@@ -317,7 +322,7 @@
         <div class="field">
           <label for="toAddress">Gateadresse</label>
           <input id="toAddress" type="text" maxlength="120" autocomplete="off" enterkeyhint="next" aria-describedby="toAddressHelp toAddressErr">
-          <p class="field-meta" id="toAddressHelp"><span>Begynn å skrive, så foreslår vi adresser. Legg til stedet hvis gata finnes flere steder.</span></p>
+          <p class="field-meta" id="toAddressHelp"><span>Skriv gata, så får du forslag. Finner du den ikke, skriv stedet også.</span></p>
           <p class="err" id="toAddressErr" role="alert" hidden></p>
         </div>
         <div class="field-row">
@@ -337,11 +342,10 @@
         <div class="field">
           <label for="email">Din e-post</label>
           <input id="email" type="email" maxlength="120" autocomplete="email" inputmode="email" enterkeyhint="done" aria-describedby="emailHelp emailErr">
-          <p class="field-meta" id="emailHelp"><span>Hit sender vi kvitteringen. Mottakeren får aldri se den.</span></p>
+          <p class="field-meta" id="emailHelp"><span>Til kvitteringen. Mottakeren får aldri se den.</span></p>
           <p class="err" id="emailErr" role="alert" hidden></p>
         </div>
         <div class="betal">
-          <p class="note" id="payNote"></p>
           <p>Når du bestiller, godtar du <a href="vilkar.html" target="_blank" rel="noopener">kjøpsvilkårene</a>. Les også hvordan vi tar vare på <a href="personvern.html" target="_blank" rel="noopener">opplysningene dine</a>.</p>
         </div>
       </form>
