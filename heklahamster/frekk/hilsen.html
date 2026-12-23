@@ -13,9 +13,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@400;600;700&family=Gochi+Hand&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/alive.css">
+<link rel="stylesheet" href="css/sider.css">
 </head>
 <body class="gr-page">
-<main id="greetingRoot" aria-live="polite"></main>
+<main id="greetingRoot"></main>
+<script src="../js/innhold.js?side=frekk"></script>
+<script>if (/[?&]fersk/.test(location.search)) document.write('<script src="../js/innhold.js?side=frekk&fersk"><\/script>');</script>
 <script src="js/config.js"></script>
 <script src="../js/hamstere.js"></script>
 <script src="../js/felles.js"></script>
@@ -27,11 +30,7 @@
 /* Nøkkelen ligger etter # i lenken. Den delen sendes aldri til serveren som del av
    sideforespørselen og havner dermed ikke i tilgangslogger. */
 (function () {
-  var root = document.getElementById('greetingRoot');
-  function load() {
-    var token = location.hash.replace(/^#/, '');
-    HH.store.getGreeting(token).then(function (data) { HH.renderGreeting(root, data, {}); });
-  }
+  var load = function () { HH.openGreeting(document.getElementById('greetingRoot'), location.hash.replace(/^#/, '')); };
   window.addEventListener('hashchange', load);
   load();
 })();

@@ -15,6 +15,7 @@
 </head>
 <body class="gr-page">
 <main id="greetingRoot" aria-live="polite"></main>
+<script src="js/innhold.js?side=varm"></script>
 <script src="js/config.js"></script>
 <script src="js/hamstere.js"></script>
 <script src="js/felles.js"></script>
@@ -28,7 +29,10 @@
   var root = document.getElementById('greetingRoot');
   function load() {
     var token = location.hash.replace(/^#/, '');
-    HH.store.getGreeting(token).then(function (data) { HH.renderGreeting(root, data, {}); });
+    var hent = function () { return HH.store.getGreeting(token); };
+    // Lenken til lyden eller videoen virker i to timer. Blir siden liggende lenger, hentes en ny når den trengs.
+    var fornyUrl = function () { return hent().then(function (d) { return d && d.mediaUrl; }); };
+    HH.openLink(root, hent, function (data) { HH.renderGreeting(root, data, { fornyUrl: fornyUrl }); }, 'Hilsenen ligger trygt hos oss.');
   }
   window.addEventListener('hashchange', load);
   load();

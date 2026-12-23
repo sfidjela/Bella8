@@ -51,7 +51,7 @@ create function hh.door_ok(p text) returns boolean language sql stable as $$ sel
 create function hh.mail_take(p_antall int default 10) returns jsonb language plpgsql as $$
 declare r jsonb;
 begin
-  with neste as (select id from hh.messages where status = 'klar' and channel = 'epost' and (error is null or created_at > now() - interval '1 day')
+  with neste as (select id from hh.messages where status = 'klar' and channel = 'epost' and created_at > now() - interval '2 days'   -- kobles e-post til senere, skal ikke gamle meldinger gå ut
       and (tried_at is null or tried_at < now() - interval '10 minutes') order by created_at limit p_antall for update skip locked),
     tatt as (update hh.messages m set tried_at = now() from neste where m.id = neste.id returning m.id, m.recipient, m.subject, m.body)
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'til', recipient, 'emne', subject, 'tekst', body)), '[]') into r from tatt;

@@ -4,32 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e2e8da">
-<title>Personvern – Heklahamster.no</title>
+<title>Personvern | Heklahamster.no</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
 <link rel="stylesheet" href="css/style.css">
-<style>
-  .jus { max-width: 42em; padding: 48px var(--gutter-r) 80px var(--gutter-l); box-sizing: content-box; margin-inline: auto; }
-  .jus h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); margin-bottom: 20px; }
-  .jus h2 { font-size: 1.45rem; margin: 40px 0 10px; }
-  .jus p + p, .jus ul { margin-top: 12px; }
-  .jus ul { list-style: disc; padding-left: 1.3em; } .jus li + li { margin-top: 6px; }
-  .jus mark { background: var(--ull); color: inherit; padding: 1px 6px; border-radius: 4px; }
-  .jus .utkast { border: 1.5px dashed var(--nype); border-radius: var(--r); padding: 14px 18px; margin-bottom: 28px; }
-</style>
 </head>
 <body>
-<header class="top"><a class="logo" href="./">heklahamster<span>.</span>no</a></header>
+<header class="top"><a class="logo" href="index.html">heklahamster<span>.</span>no</a></header>
 <main class="jus">
 <h1>Personvern</h1>
-<p class="utkast">Utkast. Butikken tar ikke imot ekte bestillinger ennå. Det som er markert, fylles ut når firmaet er registrert.</p>
+<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger. Det som er merket, fylles ut før vi åpner.</p>
 <h2>Hvem som har ansvaret</h2>
-<p><mark>[Firmanavn]</mark>, org.nr. <mark>[000 000 000]</mark><br><mark>[Postadresse]</mark><br>E-post: <mark>hei@heklahamster.no (ikke opprettet ennå)</mark></p>
-<h2>Akkurat nå</h2>
-<p>Dette er en demo. Det du skriver i bestillingen, lagres bare i din egen nettleser og sendes ikke til oss. Når du søker etter en adresse, sendes søket til Kartverkets åpne adresseregister. Skriftene på siden hentes fra Google, som da ser IP-adressen din.</p>
-<h2>Når butikken åpner</h2>
-<p>Da trenger vi dette for å lage og sende hamsteren:</p>
+<p><span data-firma="navn"><mark>[Firmanavn]</mark></span>, org.nr. <span data-firma="orgnr"><mark>[000 000 000]</mark></span><br><span data-firma="adresse"><mark>[Postadresse]</mark></span><br>E-post: <span data-firma="epost"><mark>[E-postadresse]</mark></span><br>Telefon: <span data-firma="telefon"><mark>[Telefonnummer]</mark></span></p>
+<h2>Hva vi lagrer</h2>
+<p>Mens du fyller ut bestillingen, ligger alt bare i din egen nettleser. Når du sender den, lagrer vi dette. Det gjelder også prøvebestillinger.</p>
 <ul>
 <li>E-postadressen din, til kvittering og beskjed om sendingen.</li>
 <li>Navnet og adressen til mottakeren, eller mobilnummeret hvis vi skal spørre om adressen.</li>
@@ -37,14 +26,43 @@
 <li>Navnet ditt, bare hvis du vil at mottakeren skal få vite hvem du er.</li>
 </ul>
 <p>Grunnlaget er avtalen med deg som kjøper. Opplysninger om mottakeren bruker vi bare til å levere gaven.</p>
+<h2>Hvor det ligger</h2>
+<p>Bestillinger og hilsener lagres hos Supabase, på servere i Stockholm. Nettsiden ligger hos Netlify, som sender bestillingen videre dit.</p>
+<h2>Hvem som ser hva</h2>
+<dl class="jus-hvem">
+<div><dt>Den som hekler</dt><dd>Ser hvilken hamster som skal lages, og ordene som skal broderes. Ikke navn, adresse eller e-post.</dd></div>
+<div><dt>Vi som pakker og sender</dt><dd>Ser bestillingen, navnet og adressen. Vi ser at det ligger en hilsen der, men ikke hva den sier.</dd></div>
+<div><dt>Den som får hamsteren</dt><dd>Ser ordene og hilsenen. Ser ikke hvem du er hvis du har valgt å være hemmelig, og heller ikke prisen eller e-postadressen din.</dd></div>
+<div><dt>Du som bestiller</dt><dd>Ser hvor langt hamsteren er kommet, på en egen side med en hemmelig lenke. Den som har lenken, kan endre bestillingen, så ta vare på den.</dd></div>
+</dl>
 <h2>Hilsenen er privat</h2>
-<p>Den åpnes bare med lenken i QR-koden, og ligger ikke åpent på nettet. Alle som har koden kan se hilsenen, så mottakeren bestemmer hvem som får skanne den. Hilsensiden viser aldri adressen, og sier ikke hvem du er hvis du har valgt å være hemmelig.</p>
+<p>Den åpnes bare med koden rundt halsen på hamsteren, og ligger ikke åpent på nettet. Alle som har koden kan se hilsenen, så mottakeren bestemmer hvem som får skanne den. Den som pakker, har koden mellom hendene, men vi åpner ikke hilsener.</p>
+<p>Unntaket er når mottakeren sier fra om at noe er galt. Da kan en av eierne åpne den, og det skrives ned hvem som gjorde det og når.</p>
+<p>Første gang hilsenen åpnes etter at pakken er sendt, lagrer vi tidspunktet. Da vet vi at den kom frem. Vi lagrer ikke hvem som åpnet den.</p>
 <h2>Hvor lenge vi lagrer</h2>
-<p><mark>[Frister for hilsener, adresser og regnskapsbilag. Bestemmes før åpning.]</mark></p>
-<h2>Hvem andre som får se noe</h2>
-<p><mark>[Leverandører av lagring, betaling, SMS og frakt. Fylles ut når avtalene er på plass.]</mark></p>
+<p><mark>[Hvor lenge vi tar vare på adresser, hilsener og regnskapsbilag. Bestemmes før vi åpner.]</mark></p>
+<p>Vil du ha noe slettet før det, er det bare å skrive til oss.</p>
+<h2>Andre som får vite noe</h2>
+<ul>
+<li>Posten får navnet og adressen som står på pakken.</li>
+<li>Når du skriver en adresse, sendes det du skriver til Kartverket, så du kan velge fra en liste.</li>
+<li>Skriftene på nettsiden hentes fra Google, som da ser IP-adressen din.</li>
+<li>For å stoppe misbruk lagrer vi et avtrykk av IP-adressen din i to dager. Selve adressen lagrer vi ikke.</li>
+</ul>
+<p><mark>[Hvem som leverer betaling, e-post og SMS. Fylles ut når avtalene er på plass.]</mark></p>
+<p>Vi har ingen reklame på nettsiden, og ingen som måler hva du gjør her.</p>
 <h2>Dine rettigheter</h2>
-<p>Du kan be om innsyn, retting og sletting. Det gjelder også deg som har fått en hamster. Er du ikke fornøyd med svaret, kan du klage til <a href="https://www.datatilsynet.no">Datatilsynet</a>.</p>
+<p>Du kan be om å få se, rette eller slette det vi har lagret om deg. Det gjelder også deg som har fått en hamster. Er du ikke fornøyd med svaret, kan du klage til <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.</p>
 </main>
+<script src="js/innhold.js?side=varm"></script>
+<script src="js/config.js"></script>
+<script src="js/hamstere.js"></script>
+<script src="js/felles.js"></script>
+<script>
+(function () {
+  var c = HH.config;
+  if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
+})();
+</script>
 </body>
 </html>

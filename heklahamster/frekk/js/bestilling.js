@@ -1,0 +1,168 @@
+/* Heklahamster – «Følg saken»: kjøperen ser hvor langt hamsteren er kommet, og kan rette opp.
+   Nøkkelen står etter # i lenken fra kvitteringen og e-posten. */
+'use strict';
+(function () {
+  var cfg = HH.config, esc = HH.esc, root = document.getElementById('sak');
+  var $ = function (id) { return document.getElementById(id); };
+  var token = '', o = null, open = '';          // open: skjemaet som er åpent ('ord', 'adresse' eller 'avbestill')
+
+  // [steget, når det er gjort, mens det pågår]
+  var STEPS = [['sjekk', 'Lest', 'Leses nå'], ['hekle', 'Heklet', 'Hekles nå'], ['brodere', 'Brodert', 'Broderes nå'], ['pakke', 'Pakket', 'Pakkes nå'], ['sende', 'Sendt', 'Skal av gårde']];
+  var first = function () { return o.mottaker.trim().split(/\s+/)[0]; };
+  var day = function (iso) { return new Date(iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }); };
+
+  /* Overskrift og én linje for der saken er nå. */
+  function story() {
+    var ord = !!o.brodering;
+    return ({
+      venter_betaling: ['Vi venter på betalingen.', 'Når den er på plass, begynner vi.'],
+      sjekk: ['Saken er åpnet.', ord ? 'Vi leser ordene dine før vi hekler. ' + first() + ' vet ingenting.' : 'Vi leser gjennom bestillingen før vi hekler. ' + first() + ' vet ingenting.'],
+      hekle: ['Den hekles nå.', 'Den har ikke fått øyne ennå, så den har ikke sett noe.'],
+      brodere: ['Nå får den ordene på magen.', 'Angrer du på noe, er dette siste sjanse.'],
+      pakke: ord ? ['Ordene sitter.', 'Nå pakkes den. Det er for sent å ta noe tilbake.'] : ['Den er ferdig heklet.', 'Nå pakkes den, med hilsenen rundt halsen.'],
+      sende: ['Den ligger i esken.', 'Der øver den på å se uskyldig ut.'],
+      sendt: ['Den har forlatt åstedet.', 'Når ' + first() + ' ringer, vet du ingenting.'],
+      avbestilt: ['Saken er henlagt.', 'Ingen hamster blir sendt til ' + first() + '. Den går fri.']
+    })[o.steg] || ['Saken er i gang.', ''];
+  }
+  function when() {
+    if (o.steg === 'avbestilt') return '';
+    if (o.steg === 'sendt') return 'Sendt ' + HH.dateText(o.gjort.sende) + '.';
+    if (!o.frist) return 'Vi sender den innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
+    var late = new Date(o.frist + 'T23:59:59') < new Date();
+    return late ? 'Vi er forsinket. Den skulle vært sendt ' + HH.dateText(o.frist) + '. Beklager.' : 'Den sendes senest ' + HH.dateText(o.frist) + '.';
+  }
+
+  /* Veggen: hver målestrek er et steg. Hamsteren er en ukjent skikkelse til den er heklet, og når den er sendt, står bare skyggen igjen. */
+  function wall() {
+    var p = HH.known[o.hamster.id], henlagt = o.steg === 'avbestilt', hidden = /^(venter_betaling|sjekk|hekle)$/.test(o.steg), fig;
+    var line = function (text, date, now) {
+      return '<li class="' + (now ? 'er-naa' : date ? 'er-gjort' : '') + '"' + (now ? ' aria-current="step"' : '') + '><span>' + text + '</span>' +
+        (now ? '' : date ? ' <small>' + day(date) + '</small>' : ' <span class="visually-hidden">(ikke ennå)</span>') + '</li>';
+    };
+    var steps = STEPS.filter(function (s) { return (s[0] !== 'brodere' || o.brodering) && (!henlagt || o.gjort[s[0]]); });
+    var lines = line('Bestilt', o.bestilt) + steps.map(function (s) { var now = o.steg === s[0]; return line(now ? s[2] : s[1], o.gjort[s[0]], now); }).join('') + (henlagt ? line('Henlagt', '', true) : '');
+    for (var i = steps.length + (henlagt ? 2 : 1); i < 6; i++) if (henlagt) lines += '<li aria-hidden="true"></li>';   // veggen er like høy selv om saken stoppet
+    if (HH.safeImg(o.dittBilde)) fig = HH.polaroid(o.dittBilde, o.steg === 'sendt' ? 'Siste kjente bilde' : 'Dette er din', '', 'Bilde av hamsteren som er laget til ' + first());
+    else if (hidden && !p.cut) fig = HH.polaroid(HH.config.img(p.id), 'Ikke fremkalt ennå', HH.lapp(p.belly, o.brodering, p.id, 'cut-lapp'), p.name + ', ikke heklet ennå');
+    else fig = HH.cutout(p, o.brodering, p.name + (hidden ? ', ikke heklet ennå' : ', heklet hamster'));
+    return '<div class="gr-wall sak-vegg">' + HH.brandLine() + '<ol class="sak-steg">' + lines + '</ol>' +
+      '<div class="sak-ham er-' + esc(o.steg) + (o.dittBilde ? ' har-bilde' : '') + '" id="sakHam">' + fig + '</div></div>';
+  }
+
+  function input(id, label, value, more) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" value="' + esc(value) + '" autocomplete="off" aria-describedby="' + id + 'Err" ' + (more || '') + '><p class="err" id="' + id + 'Err" role="alert" hidden></p></div>';
+  }
+  var foot = function (yes, no) { return '<p class="err" id="sakErr" role="alert" hidden></p><div class="sak-knapper"><button class="btn" type="submit">' + yes + '</button><button class="link" type="button" data-lukk>' + no + '</button></div></form>'; };
+
+  function wordsRow() {
+    if (open === 'ord') return '<form class="form sak-skjema" id="fOrd" novalidate>' + input('bOrd', 'Hva skal det stå på magen?', o.brodering, 'class="er-ord" autocapitalize="sentences" spellcheck="false"') +
+      '<p class="field-meta"><span>Du ser det på hamsteren mens du skriver.</span><span class="count" id="bCount"></span></p>' + foot('Bruk de nye ordene', 'La det stå');
+    return '<div class="sak-rad"><dt>På magen</dt><dd>' + (o.brodering ? '<span class="sak-ord">' + esc(o.brodering) + '</span>' : 'Ingenting. Naken mage.') + (o.kanEndreOrd ? '<button class="link" type="button" data-apne="ord">Endre ordene</button>' : '') + '</dd></div>';
+  }
+  function addressRow() {
+    if (open === 'adresse') return '<form class="form sak-skjema" id="fAdr" novalidate>' + input('bNavn', 'Hvem skal ha den?', o.mottaker, 'maxlength="80"') + input('bAdr', 'Gateadresse', o.adresse, 'maxlength="120"') +
+      '<div class="field-row">' + input('bPostnr', 'Postnr.', o.postnr, 'maxlength="4" inputmode="numeric"') + input('bSted', 'Sted', o.sted, 'maxlength="60"') + '</div>' + foot('Send den hit', 'Ikke endre noe');
+    return '<div class="sak-rad"><dt>Skal til</dt><dd>' + esc(o.mottaker) + '<br>' + (o.adresse ? esc(o.adresse) + '<br>' + esc(o.postnr + ' ' + o.sted) : o.venterAdresse ? 'Adressen mangler' : 'Adressen er skrevet av ' + esc(first()) + ', så den viser vi ikke her') +
+      (o.kanEndreAdresse && o.adresse ? '<button class="link" type="button" data-apne="adresse">Rett adressen</button>' : '') + '</dd></div>';
+  }
+  function missing() {
+    if (!o.venterAdresse || o.steg === 'avbestilt' || open === 'adresse') return '';
+    return '<div class="sak-mangler"><h2>' + esc(first()) + ' har ikke svart.</h2><p>Vi spør om adressen på SMS. Kjenner du ' + esc(first()) + ' rett, er det raskere å gjøre det selv.</p>' +
+      '<div class="sak-knapper">' + (o.adresseNokkel ? '<button class="btn btn-small" type="button" id="bKopier">Kopier lenken</button>' : '') + '<button class="link" type="button" data-apne="adresse">Skriv adressen selv</button></div>' +
+      '<p id="bKopiert" role="status"></p></div>';
+  }
+  function cancelRow() {
+    if (!o.kanAvbestille) {
+      var mail = cfg.company && cfg.company.epost;
+      return o.steg === 'avbestilt' || o.steg === 'sendt' ? '' : '<p class="fineprint">Den er kommet for langt til å avbestilles her.' + (mail ? ' Skriv til <a href="mailto:' + esc(encodeURI(mail)) + '">' + esc(mail) + '</a> hvis noe er galt.' : '') + '</p>';
+    }
+    if (open === 'avbestill') return '<form class="form sak-skjema" id="fAvb" novalidate><h2 tabindex="-1" id="bAvbTittel">Vil du henlegge saken?</h2><p>Da blir det ingen hamster til ' + esc(first()) + '. Dette kan ikke angres.</p>' + foot('Ja, avbestill', 'Nei, la den gå');
+    return '<button class="link" type="button" data-apne="avbestill">Avbestill</button>';
+  }
+
+  function draw(message) {
+    var s = story();
+    document.title = s[0].replace(/\.$/, '') + ' (' + o.nr + ')';
+    root.innerHTML = '<div class="gr sak">' + wall() + '<div class="gr-side">' +
+      '<div class="sak-topp"><p class="case-no">Sak <b>' + esc(o.nr) + '</b></p><h1 class="gr-title" tabindex="-1" id="sakTittel">' + esc(s[0]) + '</h1><p class="gr-lead">' + esc(s[1]) + ' ' + esc(when()) + '</p>' +
+        (o.sporing ? '<p><a class="btn" href="https://sporing.posten.no/sporing/' + esc(encodeURIComponent(o.sporing)) + '" target="_blank" rel="noopener">Følg pakken hos Posten</a></p>' : '') +
+        '<p class="sak-si" id="sakSi" role="status" tabindex="-1">' + esc(message || '') + '</p>' + missing() + '</div>' +
+      '<div class="summary sak-mappe"><h2 class="summary-title">Saksmappe</h2><dl>' + wordsRow() + addressRow() +
+        '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div></dl>' + cancelRow() + '</div>' +
+      (o.prove ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
+      (o.steg === 'avbestilt' || o.steg === 'sendt' ? '<a class="btn" href="index.html">' + (o.steg === 'sendt' ? 'Finn neste offer' : 'Send en annen') + '</a>' : '') +
+      '</div></div>';
+    if (message) $('sakSi').focus();
+    if (open) openForm();
+  }
+
+  // ---------- Endringer ----------
+  function openForm() {
+    if (open === 'ord') {
+      var i = $('bOrd'), max = cfg.embroideryMax, lapp = $('sakHam').querySelector('.lapp');
+      var show = function () { var v = HH.clampChars(i.value, max); if (v !== i.value) i.value = v; $('bCount').textContent = HH.chars(v).length + '/' + max; if (lapp) HH.setLapp(lapp, v); };
+      i.addEventListener('input', show); show(); i.focus();
+      $('fOrd').addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim() === o.brodering) return shut(); change({ brodering: i.value.trim() }, { brodering: 'bOrd' }, function () { return 'Lagret. Nå skal det stå «' + o.brodering + '».'; }); });
+    }
+    if (open === 'adresse') {
+      HH.addressLookup($('bAdr'), function (a) { $('bAdr').value = a.address; $('bPostnr').value = a.zip; $('bSted').value = a.city; });
+      $('bPostnr').addEventListener('input', function (e) {
+        var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+        if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('bPostnr') && $('bPostnr').value === zip) $('bSted').value = c; });
+      });
+      $('fAdr').addEventListener('submit', function (e) {
+        e.preventDefault();
+        change({ navn: $('bNavn').value, adresse: $('bAdr').value, postnr: $('bPostnr').value, sted: $('bSted').value }, { navn: 'bNavn', adresse: 'bAdr', postnr: 'bPostnr', sted: 'bSted' }, function () { return 'Lagret. Den skal til ' + o.adresse + '.'; });
+      });
+      $(o.adresse ? 'bNavn' : 'bAdr').focus();
+    }
+    if (open === 'avbestill') { $('bAvbTittel').focus(); $('fAvb').addEventListener('submit', function (e) { e.preventDefault(); change({ avbestill: true }, {}, function () { return ''; }); }); }
+  }
+  function shut() { var was = open; open = ''; draw(); var b = root.querySelector('[data-apne="' + was + '"]'); if (b) b.focus(); }
+
+  /* felt: navnet serveren bruker → feltet i skjemaet, så feilen havner på riktig sted. */
+  function change(what, felt, done) {
+    var btn = root.querySelector('.sak-skjema [type=submit]'), label = btn.textContent;
+    root.querySelectorAll('.sak-skjema .err').forEach(function (p) { p.hidden = true; });
+    root.querySelectorAll('.sak-skjema [aria-invalid]').forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    btn.disabled = true; btn.textContent = 'Lagrer …';
+    HH.store.changeOrder(token, what).then(function (r) {
+      o = r; open = ''; draw(done() || undefined);
+      if (what.avbestill) { $('sakTittel').focus(); window.scrollTo({ top: 0 }); }
+    }, function (e) {
+      if (e.kode === 'for_sent') return HH.store.getOrder(token).then(function (r) { o = r || o; open = ''; draw(e.message); }, function () { stay(e); });
+      stay(e);
+    });
+    function stay(e) {
+      btn.disabled = false; btn.textContent = label;
+      var id = felt[e.felt], p = $(id ? id + 'Err' : 'sakErr');
+      p.textContent = e.message; p.hidden = false;
+      if (id) { $(id).setAttribute('aria-invalid', 'true'); $(id).focus(); }
+    }
+  }
+
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.apne) { open = b.dataset.apne; draw(); }
+    if (b.hasAttribute('data-lukk')) shut();
+    if (b.id === 'bKopier') HH.copy(HH.store.addressUrl(o.adresseNokkel), $('bKopiert'));
+  });
+
+  function load() {
+    token = location.hash.replace(/^#/, ''); open = '';
+    var wait = '<div class="gr sak"><div class="gr-wall sak-vegg">' + HH.brandLine() + '<ol class="sak-steg"><li></li><li></li><li></li><li></li><li></li><li></li></ol></div><div class="gr-side"><p class="gr-title gr-wait" role="status">Finner fram saken …</p></div></div>';
+    HH.fetchInto(root, wait, function () {
+      return HH.store.getOrder(token).then(function (r) {
+        if (!r) return null;
+        return HH.cutsReady([HH.productOf(r.hamster.id, r.hamster.navn, r.hamster.bilde)]).then(function () { return r; });
+      });
+    }, function (r) {
+      o = r;
+      if (o) return draw();
+      root.innerHTML = '<div class="gr-missing">' + HH.brandLine() + '<h1 class="gr-title">Den saken har vi ikke.</h1><p class="gr-lead">Lenken er feil eller ikke hel. Åpne den fra e-posten en gang til, eller kopier hele lenken.</p><a class="btn" href="index.html">Til heklahamster.no</a></div>';
+    });
+  }
+  window.addEventListener('hashchange', load);
+  load();
+})();

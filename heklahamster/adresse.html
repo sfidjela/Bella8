@@ -14,9 +14,10 @@
 </head>
 <body class="ask-page">
 <main class="ask" id="askRoot">
-  <p class="eyebrow">Heklahamster.no</p>
+  <p class="logo">heklahamster<span>.</span>no</p>
   <div id="askBody"></div>
 </main>
+<script src="js/innhold.js?side=varm"></script>
 <script src="js/config.js"></script>
 <script src="js/hamstere.js"></script>
 <script src="js/felles.js"></script>
@@ -28,55 +29,73 @@
    Den vet bare fornavnet. Ingenting om avsender, hamster eller hilsen vises her. */
 (function () {
   var body = document.getElementById('askBody'), esc = HH.esc;
-  var token = location.hash.replace(/^#/, '');
-  var req = HH.store.getAddressRequest(token);
   var $ = function (id) { return document.getElementById(id); };
-
-  if (!req) {
-    body.innerHTML = '<h1 class="gr-title">Denne lenken virker ikke</h1><p>Den er feil eller utløpt. Sjekk SMS-en en gang til.</p>' +
-      (HH.config.demo ? '<p class="note">Demo: lenken virker bare i nettleseren bestillingen ble laget i.</p>' : '');
-    return;
+  var token = '';
+  function load() {
+    token = location.hash.replace(/^#/, '');
+    HH.openLink(body, function () { return HH.store.getAddressRequest(token); }, tegn);
   }
-  if (req.done) { thanks(); return; }
+  window.addEventListener('hashchange', load);
+  load();
 
-  body.innerHTML =
-    '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg</h1>' +
-    '<p class="gr-lead">De vil gjerne sende deg en liten pakke. Hvor skal den?</p>' +
-    '<form class="form ask-form" id="askForm" novalidate>' +
-      '<div class="pakkelapp"><div class="field"><label for="aAddress">Gateadresse</label>' +
-        '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
-        '<p class="err" id="aAddressErr" role="alert" hidden></p></div>' +
-      '<div class="field-row"><div class="field"><label for="aZip">Postnr.</label>' +
-        '<input id="aZip" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" enterkeyhint="next" aria-describedby="aZipErr">' +
-        '<p class="err" id="aZipErr" role="alert" hidden></p></div>' +
-      '<div class="field"><label for="aCity">Sted</label>' +
-        '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
-        '<p class="err" id="aCityErr" role="alert" hidden></p></div></div></div>' +
-      '<button class="btn btn-blaa btn-big" type="submit">Send den hit</button>' +
-      '<p class="fineprint">Adressen brukes bare til å sende denne ene pakken.</p>' +
-    '</form>';
+  function si(tittel, tekst) {
+    body.innerHTML = '<h1 class="gr-title" tabindex="-1">' + tittel + '</h1><p class="gr-lead">' + tekst + '</p>';
+    body.querySelector('h1').focus({ preventScroll: true });
+  }
+  function ukjent() { si('Denne lenken virker ikke', 'Åpne den rett fra SMS-en en gang til. Virker den fortsatt ikke, er pakken avbestilt.'); }
 
-  HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; });
-  $('aZip').addEventListener('input', function (e) {
-    var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-    if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip').value === zip) $('aCity').value = c; });
-  });
-  $('askForm').addEventListener('submit', function (e) {
+  function tegn(req) {
+    if (!req) return ukjent();
+    if (req.done) return si('Vi har adressen din', 'Da trenger du ikke gjøre noe mer. Pakken er i gode hender.');
+
+    body.innerHTML =
+      '<h1 class="gr-title">' + (req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg</h1>' +
+      '<p class="gr-lead">De vil gjerne sende deg en liten pakke. Hvor skal den?</p>' +
+      '<form class="form ask-form" id="askForm" novalidate>' +
+        '<div class="pakkelapp"><div class="field"><label for="aAddress">Gateadresse</label>' +
+          '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr">' +
+          '<p class="err" id="aAddressErr" role="alert" hidden></p></div>' +
+        '<div class="field-row"><div class="field"><label for="aZip">Postnr.</label>' +
+          '<input id="aZip" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" enterkeyhint="next" aria-describedby="aZipErr">' +
+          '<p class="err" id="aZipErr" role="alert" hidden></p></div>' +
+        '<div class="field"><label for="aCity">Sted</label>' +
+          '<input id="aCity" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" aria-describedby="aCityErr">' +
+          '<p class="err" id="aCityErr" role="alert" hidden></p></div></div></div>' +
+        '<p class="err" id="askErr" role="alert" hidden></p>' +
+        '<button class="btn btn-blaa btn-big" type="submit" id="askSend">Send den hit</button>' +
+        '<p class="fineprint">Adressen brukes bare til å sende deg denne ene pakken. Vi spør aldri om penger, kortnummer eller passord. <a href="personvern.html">Slik tar vi vare på den</a></p>' +
+      '</form>';
+
+    HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; ['aAddress', 'aZip', 'aCity'].forEach(function (id) { feil(id, ''); }); $('askSend').focus(); });
+    $('aZip').addEventListener('input', function (e) {
+      var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+      if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip') && $('aZip').value === zip) { $('aCity').value = c; feil('aCity', ''); } });
+    });
+    ['aAddress', 'aZip', 'aCity'].forEach(function (id) { $(id).addEventListener('input', function () { feil(id, ''); }); });
+    $('askForm').addEventListener('submit', send);
+  }
+
+  function feil(id, tekst) {
+    var p = $(id + 'Err'); p.textContent = tekst; p.hidden = !tekst;
+    if ($(id)) { if (tekst) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid'); }
+  }
+  function send(e) {
     e.preventDefault();
     var v = { address: $('aAddress').value.trim(), zip: $('aZip').value.trim(), city: $('aCity').value.trim() };
-    var errs = { aAddress: v.address ? '' : 'Skriv gateadressen.', aZip: /^\d{4}$/.test(v.zip) ? '' : 'Fire sifre.', aCity: v.city ? '' : 'Skriv poststedet.' };
-    var bad = null;
-    Object.keys(errs).forEach(function (id) {
-      var el = $(id + 'Err'); el.textContent = errs[id]; el.hidden = !errs[id];
-      if (errs[id]) { $(id).setAttribute('aria-invalid', 'true'); bad = bad || $(id); } else $(id).removeAttribute('aria-invalid');
+    feil('ask', '');
+    feil('aAddress', v.address ? '' : 'Skriv gateadressen.'); feil('aZip', /^\d{4}$/.test(v.zip) ? '' : 'Fire sifre.'); feil('aCity', v.city ? '' : 'Skriv poststedet.');
+    var forste = body.querySelector('[aria-invalid="true"]');
+    if (forste) { forste.focus(); return; }
+    var knapp = $('askSend'); knapp.disabled = true; knapp.textContent = 'Sender …';
+    HH.store.saveAddress(token, v).then(function () {
+      si('Takk, da finner den frem', 'Vi pakker den så fint vi kan.');
+    }, function (err) {
+      if (err.kode === 'lenke') return ukjent();
+      knapp.disabled = false; knapp.textContent = 'Prøv igjen';
+      var id = { adresse: 'aAddress', postnr: 'aZip', sted: 'aCity' }[err.felt];
+      feil(id || 'ask', err.message);
+      if (id) $(id).focus();
     });
-    if (bad) { bad.focus(); return; }
-    if (HH.store.saveAddress(token, v)) thanks();
-  });
-
-  function thanks() {
-    body.innerHTML = '<h1 class="gr-title" tabindex="-1">Takk, da er den snart på vei</h1><p class="gr-lead">Vi pakker den så fint vi kan.</p>';
-    body.querySelector('h1').focus();
   }
 })();
 </script>

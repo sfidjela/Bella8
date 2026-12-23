@@ -59,9 +59,10 @@ lik('feil vist pris stoppes', [pris.s, pris.j.feil?.kode, pris.j.feil?.felt], [4
 for (const [navn, mer, felt] of [
   ['uten navn', { mottaker: { navn: ' ', modus: 'har', adresse: 'A', postnr: '0155', sted: 'Oslo' } }, 'navn'], ['feil postnr', { mottaker: { navn: 'A', modus: 'har', adresse: 'A', postnr: '15', sted: 'Oslo' } }, 'postnr'],
   ['feil mobil', { mottaker: { navn: 'A', modus: 'spor', mobil: '22334455' } }, 'mobil'], ['feil e-post', { epost: 'a@b' }, 'epost'], ['ukjent hamster', { hamster: 'finnesikke' }, 'hamster'],
-  ['navn mangler når det skal vises', { hilsen: { type: 'tekst', visAvsender: true, avsender: '' } }, 'avsender'], ['lyd uten fil', { hilsen: { type: 'lyd' } }, 'hilsen'], ['for lang brodering', { brodering: 'x'.repeat(81) }, 'brodering']
+  ['navn mangler når det skal vises', { hilsen: { type: 'tekst', visAvsender: true, avsender: '' } }, 'avsender'], ['lyd uten fil', { hilsen: { type: 'lyd' } }, 'hilsen'], ['for lang brodering', { brodering: 'x'.repeat(21) }, 'brodering']
 ]) { const r = await k.api('bestilling', ordre(mer)); lik(navn, [r.s, r.j.feil?.felt], [400, felt]); k.ip = '10.0.1.' + (++ipNr); }
 const styre = await k.api('bestilling', ordre({ brodering: ' Hei\u202e\n\tdu ', epost: 'a@b.no' })); lik('styretegn fjernes fra magen', styre.j.brodering, 'Hei du');
+er('20 tegn med æøå og emoji går', (await k.api('bestilling', ordre({ brodering: 'æøå🐹👩‍👩‍👧 blåbærsyltetøy' }))).s === 201);
 const uten = await k.api('bestilling', ordre({ brodering: '' })); lik('uten ord koster det samme', uten.j.pris.sum, 449);
 
 // ---------- Lyd ----------
@@ -105,7 +106,8 @@ await inn2.api('ut', {}); lik('logget ut', (await inn2.api('meg')).s, 401);
 // ---------- Fra ny til sendt ----------
 const idag = (await eier.v('idag')).j, a = idag.ordrer.find((x) => x.nr === r1.j.nr);
 er('bestillingen ligger i dag-lista', a?.steg === 'sjekk' && a.dagerIgjen > 0 && a.mottaker === 'Ola Nordmann');
-er('e-posten er klar til å sendes', idag.meldinger.some((m) => m.ordre.nr === r1.j.nr && m.type === 'bekreftelse' && /Ola Nordmann/.test(m.tekst) && /449 kr/.test(m.tekst) && !/\{\{/.test(m.tekst)));
+const bekreft = (await eier.v('ordre', { id: a.id })).j.meldinger.find((m) => m.type === 'bekreftelse');
+er('e-posten til kjøperen er skrevet', bekreft && ['klar', 'sendt'].includes(bekreft.status) && /Ola Nordmann/.test(bekreft.tekst) && /449 kr/.test(bekreft.tekst) && /prøvebestilling/.test(bekreft.tekst) && !/\{\{/.test(bekreft.tekst));
 const steg = (s, mer = {}) => eier.v('steg', { ids: [a.id], steg: s, ...mer });
 lik('kan ikke pakke før den er heklet', (await steg('pakke')).j.feil?.kode, 'rekkefolge');
 await steg('sjekk'); await steg('hekle');
@@ -184,7 +186,7 @@ await db`insert into hh.uploads (path, kind, created_at) values ('gammel/fil', '
 const nokkel = (await db`select value #>> '{}' as r from hh.settings where key = 'rydd'`)[0].r;
 lik('rydding', await (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}', headers: { 'x-hh-rydd': nokkel } })).json(), { slettet: 1 });
 lik('rydding uten nøkkel', (await fetch(SB + '/functions/v1/api/rydd', { method: 'POST', body: '{}' })).status, 403);
-const plage = new Klient(); let sperret = 0; for (let i = 0; i < 13; i++) if ((await plage.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i })).s === 429) sperret++;
+const plage = new Klient(); let sperret = 0; for (let i = 0; i < 18; i++) if ((await plage.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i })).s === 429) sperret++;
 er('gjetting av passord bremses', sperret >= 3, sperret);
 const antall = (await db`select count(*)::int as n from hh.orders`)[0].n, rydd = await eier.v('rydd_prove');
 lik('prøvebestillinger kan ryddes bort', [rydd.j.slettet, (await eier.v('idag')).j.ordrer.length], [antall, 0]);

@@ -1,7 +1,10 @@
-/* Heklahamster – konfigurasjon.
-   Alt som skal byttes ut før lansering står her: pris, flagg, grenser og produktene. */
+/* Heklahamster – konfigurasjon for den varme siden: grenser og tekstene om hamsterne.
+   Priser, levering, firmaopplysninger og nye hamstere legges inn i verkstedet og kommer med js/innhold.js. Tallene her er reserven. */
 'use strict';
 window.HH = window.HH || {};
+
+// Forhåndsvisningen i verkstedet (?fersk) skal se endringen med en gang, ikke den som er husket i ett minutt.
+if (/[?&]fersk\b/.test(location.search)) document.write('<script src="js/innhold.js?side=varm&fersk"><\/script>');
 
 HH.config = {
   brand: 'varm',              // hvilken nettside: 'varm' (roten) eller 'frekk' (frekk/)
@@ -33,7 +36,7 @@ HH.config = {
   singleFile: false,
 
   shopUrl: 'https://heklahamster.no',   // det kunden deler videre
-  contactEmail: 'hei@heklahamster.no', // eksempel – ikke opprettet ennå
+  contactEmail: 'hei@heklahamster.no', // brukes til en ekte adresse er lagt inn i verkstedet
 
   // Bildestier. Forhåndsvisningsbygget bytter disse ut med innebygde bilder.
   img: function (name) {

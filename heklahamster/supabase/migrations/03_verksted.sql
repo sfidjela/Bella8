@@ -400,7 +400,7 @@ begin
   delete from hh.invites where expires_at < now() - interval '30 days';
   d := (hh.setting('lagring') ->> 'adresseDager')::int; h := (hh.setting('lagring') ->> 'hilsenDager')::int;
   if d is not null then
-    update hh.orders set recipient_phone = null, address = 'slettet', address_token = null where address is distinct from 'slettet' and coalesce(shipped_at, cancelled_at) < now() - make_interval(days => d);
+    update hh.orders set recipient_name = 'Slettet', recipient_phone = null, address = 'slettet', address_token = null where address is distinct from 'slettet' and coalesce(shipped_at, cancelled_at) < now() - make_interval(days => d);
     delete from hh.messages m using hh.orders o where m.order_id = o.id and coalesce(o.shipped_at, o.cancelled_at) < now() - make_interval(days => d);
   end if;
   if h is not null then

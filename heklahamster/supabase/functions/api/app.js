@@ -1,7 +1,6 @@
 // Heklahamster – serverfunksjonen «api». Tynn med vilje: reglene ligger i databasen (supabase/migrations).
 // Her: hvem spør, hvor ofte, og filer. Samme kode kjører hos Supabase (index.ts) og lokalt (tools/lokal.mjs).
 
-const DØGN = 86400;
 const MIME = { lyd: /^audio\/[\w.+-]+$/, video: /^video\/[\w.+-]+$/ };
 const MAKS = { lyd: 10 * 1024 * 1024, video: 50 * 1024 * 1024 };
 const BILDE = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
@@ -9,10 +8,16 @@ const BILDE = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
 class Feil extends Error {
   constructor(status, kode, melding, felt = '', ekstra = {}) { super(melding); Object.assign(this, { status, kode, felt, ekstra }); }
 }
+// Bremsen trenger å kjenne igjen avsenderen, men ikke å vite hvem det er: bare et avtrykk av IP-adressen lagres, i to dager.
+const spor = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 10).map((b) => b.toString(16).padStart(2, '0')).join('');
 const svar = (data, status = 200, hoder = {}) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...hoder }
 });
 // Kodene databasen svarer med, og hva nettleseren skal få.
+// Synlige tegn: «ø» og 🐹 teller som ett. Samme grense som i nettsidenes config.js.
+const ORD_MAKS = 20;
+const tegn = (t) => [...new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(String(t ?? '').trim())].length;
+const sjekkOrd = (inn) => { if (tegn(inn.brodering) > ORD_MAKS) throw new Feil(400, 'for_langt', `Det er plass til ${ORD_MAKS} tegn på magen.`, 'brodering'); };
 const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409 };
 
 /* sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til. */
@@ -52,6 +57,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     },
     'POST bestilling': async ({ ip, inn }) => {
       await brems(ip, 'bestill', 15, 600);
+      sjekkOrd(inn);
       const r = await kall(sql`select hh.create_order(${sql.json(inn)}) as r`);
       senere(sendEpost());
       return svar(r, 201);
@@ -91,6 +97,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     'POST min/endre': async ({ ip, inn }) => {
       await brems(ip, 'skriv', 30, 600);
       const { nokkel, ...endring } = inn;
+      sjekkOrd(endring);
       const r = await kall(sql`select hh.buyer_change(${String(nokkel || '')}, ${sql.json(endring)}) as r`);
       senere(sendEpost());
       return svar(r);
@@ -100,7 +107,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     'POST inn': async ({ ip, inn }) => {
       const e = String(inn.epost || '').trim().toLowerCase();
       await brems(ip, 'inn', 15, 900);
-      await brems(e.slice(0, 120), 'inn-epost', 10, 900);
+      await brems(await spor(e), 'inn-epost', 20, 900);
       const kjent = await kall(sql`select hh.login_name(${e}) as r`);
       const bruker = await auth.sjekk(e, String(inn.passord || ''));
       if (!kjent || bruker !== kjent) throw new Feil(401, 'feil_passord', 'E-posten eller passordet stemmer ikke.');
@@ -152,6 +159,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       const sti = new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + ende;
       return svar({ path: sti, url: await lager.skriv('bilder', sti), bilde: '/bilder/' + sti });
     }
+    if (handling === 'ordre_endre') sjekkOrd(inn);
     const r = await kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`);
     if (r?.mediePath !== undefined) return svar(await medFil(r));
     if (r?.slettFiler) { await slettFiler(r.slettFiler); delete r.slettFiler; }
@@ -171,7 +179,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
         try { inn = tekst ? JSON.parse(tekst) : {}; } catch { throw new Feil(400, 'ugyldig', 'Vi forsto ikke det nettsiden sendte. Last siden på nytt.'); }
         if (!inn || typeof inn !== 'object' || Array.isArray(inn)) throw new Feil(400, 'ugyldig', 'Vi forsto ikke det nettsiden sendte. Last siden på nytt.');
       }
-      const k = { req, url, inn, ip: req.headers.get('x-hh-ip') || 'ukjent', okt: req.headers.get('x-hh-okt') || '' };
+      const k = { req, url, inn, ip: await spor(req.headers.get('x-hh-dor') + (req.headers.get('x-hh-ip') || '')), okt: req.headers.get('x-hh-okt') || '' };
       const m = sti.match(/^verksted\/([a-z_]+)$/);
       if (m && req.method === 'POST') return await verksted(m[1], k);
       const rute = ruter[req.method + ' ' + sti];
@@ -188,8 +196,10 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
 }
 
 /* Filer og passord hos Supabase, med vanlige HTTP-kall. */
+// De nye nøklene (sb_secret_…) skal bare stå i apikey. De gamle er JWT-er og må stå begge steder.
+const hoder = (nokkel) => ({ apikey: nokkel, 'content-type': 'application/json', ...(nokkel.startsWith('sb_') ? {} : { authorization: 'Bearer ' + nokkel }) });
 export function supabaseLager(base, nokkel, utad = base) {
-  const h = { apikey: nokkel, authorization: 'Bearer ' + nokkel, 'content-type': 'application/json' };
+  const h = hoder(nokkel);
   const sti = (s) => s.split('/').map(encodeURIComponent).join('/');
   const be = async (vei, metode, kropp) => {
     const r = await fetch(base + '/storage/v1' + vei, { method: metode, headers: h, body: JSON.stringify(kropp || {}) });
@@ -203,7 +213,7 @@ export function supabaseLager(base, nokkel, utad = base) {
   };
 }
 export function supabaseAuth(base, nokkel) {
-  const h = { apikey: nokkel, authorization: 'Bearer ' + nokkel, 'content-type': 'application/json' };
+  const h = hoder(nokkel);
   const be = (vei, metode, kropp) => fetch(base + '/auth/v1' + vei, { method: metode, headers: h, body: JSON.stringify(kropp) });
   return {
     sjekk: async (email, password) => {

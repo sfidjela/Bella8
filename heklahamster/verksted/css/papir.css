@@ -1,0 +1,193 @@
+/* Papir, meldinger, folk og tall (utskrift.js, meldinger.js, folk.js, tall.js). Resten av verkstedet står i verksted.css. */
+
+/* ---------- Utskrift: siden ---------- */
+.ut-side { display: grid; grid-template-columns: 300px minmax(0, 840px); gap: 40px; align-items: start; }
+.ut-valg { position: sticky; top: 104px; }
+.ut-valg legend { margin-bottom: 6px; font-family: var(--tittel); font-size: 1.45rem; line-height: 1.15; }
+.ut-kryss { display: flex; gap: 14px; padding: 13px 0; border-top: 1px solid var(--papir-kant); cursor: pointer; line-height: 1.4; }
+.ut-kryss:first-of-type { border-top: 0; }
+.ut-kryss input { flex: none; width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--mose); }
+.ut-kryss span { font-size: .98rem; color: var(--dempet); }
+.ut-kryss b { display: block; font-size: 1.0625rem; font-weight: 600; color: var(--blekk); }
+.ut-merk li { margin-top: 10px; padding-left: 14px; border-left: 4px solid var(--baand); font-size: .98rem; line-height: 1.4; }
+.ut-valg .knapp { width: 100%; margin-top: 18px; min-height: 54px; font-size: 1.1rem; }
+.ut-valg .hjelp { margin-top: 12px; }
+.ut-bord { container-type: inline-size; min-width: 0; }
+.ut-linjal { --mm: calc(100cqw / 210); display: flex; height: 18px; margin-top: -18px; overflow: hidden; color: var(--matte-svak); font-size: 11px; line-height: 1; }
+.ut-linjal i { flex: none; width: calc(10 * var(--mm)); padding-right: 3px; border-right: 1px solid currentColor; font-style: normal; text-align: right; }
+
+/* ---------- Arkene. Alle mål er i millimeter: 1 er 1 mm på papiret, og litt mindre på en liten skjerm. ---------- */
+.ut-ark { --mm: calc(100cqw / 210); position: relative; width: calc(210 * var(--mm)); height: calc(296.5 * var(--mm)); padding-top: calc(11 * var(--mm)); overflow: hidden; background: #fff; color: #171717; font-size: calc(3.4 * var(--mm)); line-height: 1.25; -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: 0 1px 1px rgba(8, 24, 18, .4), 0 10px 18px -12px rgba(8, 24, 18, .75); }
+.er-maalt .ut-ark { --mm: 4px; }
+.ut-ark + .ut-ark { margin-top: 40px; }
+.ut-rad { display: flex; }                              /* fast venstrekant, så klippelinjene ligger under hverandre */
+.ut-rad-hals { padding-left: calc(22.5 * var(--mm)); }
+.ut-rad-adresse { padding-left: calc(8 * var(--mm)); }
+.ut-rad-gang { padding-left: calc(6 * var(--mm)); }
+.ut-lapp { position: relative; flex: none; overflow: hidden; outline: calc(.2 * var(--mm)) dashed #8a8a8a; outline-offset: calc(-.1 * var(--mm)); }
+.ut-qr { display: block; }
+.ut-prove { position: absolute; padding: 0 .3em; border: .1em solid #b0353a; color: #b0353a; font: 700 1em/1.35 var(--tekst); letter-spacing: .06em; transform: rotate(-7deg); }
+.ut-maal { position: absolute; left: calc(12 * var(--mm)); bottom: calc(5.5 * var(--mm)); display: flex; align-items: center; gap: calc(3 * var(--mm)); font-size: calc(2.7 * var(--mm)); color: #555; }
+.ut-maal span { flex: none; width: calc(50 * var(--mm)); height: calc(2.4 * var(--mm)); border: solid #171717; border-width: 0 calc(.3 * var(--mm)) calc(.3 * var(--mm)); }
+[data-maks] { font-size: calc(var(--fs) * var(--mm)); }
+.er-delt { overflow-wrap: anywhere; }
+
+/* Lappen rundt halsen, 55 × 85 mm */
+.ut-hals { width: calc(55 * var(--mm)); height: calc(85 * var(--mm)); }
+.ut-tegning { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.ut-hals .ut-qr { position: absolute; left: calc(9 * var(--mm)); top: calc(27 * var(--mm)); width: calc(37 * var(--mm)); height: calc(37 * var(--mm)); max-width: none; }
+.ut-venter { display: grid; place-items: center; padding: calc(5 * var(--mm)); border: calc(.3 * var(--mm)) dashed #8a8a8a; font-size: calc(3.7 * var(--mm)); text-align: center; color: #555; }
+.ut-hals-ord { position: absolute; left: calc(3 * var(--mm)); right: calc(3 * var(--mm)); top: calc(71.4 * var(--mm)); font-family: var(--tittel); font-size: calc(4.7 * var(--mm)); line-height: 1.16; text-align: center; text-wrap: balance; color: #22302a; }
+.ut-hals-nr { position: absolute; left: calc(3 * var(--mm)); top: calc(2.6 * var(--mm)); font-size: calc(2.1 * var(--mm)); line-height: 1; color: #555; }
+.ut-hals .ut-prove { right: calc(2 * var(--mm)); top: calc(2 * var(--mm)); font-size: calc(3.5 * var(--mm)); transform: rotate(6deg); background: #fff; }
+.er-frekk .ut-hals-ord { top: calc(67.4 * var(--mm)); font: 700 calc(3.75 * var(--mm))/1.2 'Familjen Grotesk', var(--tekst); color: #171717; }
+.er-frekk .ut-hals-ord b { display: block; font: 400 calc(7.4 * var(--mm))/1 'Bagel Fat One', 'Arial Rounded MT Bold', 'Arial Black', sans-serif; }
+.er-frekk .ut-hals-ord small { display: block; margin-top: calc(.5 * var(--mm)); font-size: calc(2.9 * var(--mm)); font-weight: 500; }
+
+/* Adresselappen, 97 × 68 mm */
+.ut-adresse { width: calc(97 * var(--mm)); height: calc(68 * var(--mm)); padding: calc(5 * var(--mm)) calc(6 * var(--mm)); }
+.ut-fra { width: calc(56 * var(--mm)); font-size: calc(2.9 * var(--mm)); line-height: 1.3; }
+.ut-fra b, .ut-fra span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-til { position: absolute; left: calc(14 * var(--mm)); right: calc(6 * var(--mm)); top: calc(25 * var(--mm)); line-height: 1.16; }
+.ut-til-navn { font-weight: 600; }
+.ut-til-gate { margin-top: calc(1 * var(--mm)); }
+.ut-til-sted { margin-top: calc(1 * var(--mm)); font-weight: 600; white-space: nowrap; }
+.ut-adresse-nr { position: absolute; right: calc(4 * var(--mm)); bottom: calc(3 * var(--mm)); font-size: calc(2.3 * var(--mm)); line-height: 1; color: #555; }
+.ut-adresse .ut-prove { right: calc(6 * var(--mm)); top: calc(7 * var(--mm)); font-size: calc(7 * var(--mm)); }
+
+/* Verkstedlappen, 99 × 136 mm. Trekantene i kanten klippes bort, som hakkene i lappene på skjermen. */
+.ut-gang { display: flex; flex-direction: column; width: calc(99 * var(--mm)); height: calc(136 * var(--mm)); padding: 0 calc(6 * var(--mm)) calc(5 * var(--mm)); }
+.ut-hakk { display: flex; gap: calc(5 * var(--mm)); }
+.ut-hakk li { flex: 1; font-size: calc(4.2 * var(--mm)); font-weight: 600; text-align: center; }
+.ut-hakk svg { width: calc(14 * var(--mm)); height: calc(9 * var(--mm)); margin: 0 auto calc(.6 * var(--mm)); overflow: visible; fill: none; stroke: #171717; stroke-width: .3; stroke-dasharray: 1.1 .8; }
+.ut-hakk .er-gjort svg { fill: #171717; stroke-dasharray: none; }
+.ut-klipp { margin-top: calc(.8 * var(--mm)); font-size: calc(2.8 * var(--mm)); text-align: center; color: #555; }
+.ut-gang-topp { display: flex; justify-content: space-between; gap: calc(3 * var(--mm)); margin-top: calc(5 * var(--mm)); }
+.ut-gang-topp img { flex: none; width: calc(28 * var(--mm)); height: calc(35 * var(--mm)); object-fit: cover; }
+.ut-gang-nr { font-size: calc(3.8 * var(--mm)); font-weight: 600; }
+.ut-gang-navn { font-family: var(--tittel); font-size: calc(6.4 * var(--mm)); line-height: 1.1; overflow-wrap: anywhere; }
+.ut-gang-frist { margin-top: calc(2.4 * var(--mm)); font-size: calc(3.6 * var(--mm)); }
+.ut-gang-frist b { display: block; font-size: calc(4.8 * var(--mm)); font-weight: 600; line-height: 1.15; }
+.ut-gang-ord { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: calc(4 * var(--mm)) 0; }
+.ut-gang-ord > p:first-child { font-size: calc(3.4 * var(--mm)); color: #555; }
+.ut-gang-ord.er-tom > p { font-size: calc(5 * var(--mm)); color: #171717; }
+.ut-sydd { font-family: var(--tittel); line-height: 1.1; }
+.ut-gang-bunn { display: flex; align-items: center; gap: calc(3 * var(--mm)); margin-left: calc(-2 * var(--mm)); }
+.ut-gang-bunn .ut-qr { flex: none; width: calc(29 * var(--mm)); height: calc(29 * var(--mm)); }
+.ut-gang-bunn p { max-width: calc(34 * var(--mm)); font-size: calc(3.2 * var(--mm)); }
+.ut-gang .ut-prove { right: calc(5 * var(--mm)); bottom: calc(8 * var(--mm)); font-size: calc(6 * var(--mm)); }
+
+/* Broderilisten, et helt ark */
+.ut-liste-topp { display: flex; align-items: flex-end; justify-content: space-between; margin: calc(3 * var(--mm)) calc(15 * var(--mm)) 0; }
+.ut-liste-topp h2 { font-size: calc(9 * var(--mm)); }
+.ut-liste-topp p { text-align: right; }
+.ut-liste-hjelp { margin: calc(2.4 * var(--mm)) calc(15 * var(--mm)) calc(4 * var(--mm)); font-size: calc(3.6 * var(--mm)); }
+.ut-liste { margin: 0 calc(15 * var(--mm)); }
+.ut-liste li { display: flex; align-items: center; gap: calc(6 * var(--mm)); height: calc(27 * var(--mm)); border-top: calc(.25 * var(--mm)) solid #8a8a8a; }
+.ut-liste li:last-child { border-bottom: calc(.25 * var(--mm)) solid #8a8a8a; box-sizing: content-box; }
+.ut-rute { flex: none; width: calc(9 * var(--mm)); height: calc(9 * var(--mm)); border: calc(.5 * var(--mm)) solid #171717; }
+.ut-liste .ut-sydd { flex: 1; min-width: 0; }
+.ut-liste-om { flex: none; width: calc(40 * var(--mm)); font-size: calc(3.3 * var(--mm)); line-height: 1.35; }
+.ut-liste-om b, .ut-liste-om span { display: block; }
+.ut-liste-om .ut-liste-prove { color: #b0353a; }
+
+/* ---------- Smal skjerm: valgene først, arkene under ---------- */
+@media (max-width: 1000px) {
+  .ut-side { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .ut-valg { position: relative; top: 0; }
+}
+
+/* ---------- Meldinger ---------- */
+.mel-liste { margin-top: 20px; }
+.mel { display: grid; grid-template: "hva gjor" auto "tekst gjor" 1fr / minmax(0, 1fr) 340px; gap: 14px 48px; align-items: start; }
+.mel-hva { grid-area: hva; }
+.mel-gjor { grid-area: gjor; }
+.mel > .mel-tekst { grid-area: tekst; }
+.mel h2:focus { outline: none; }
+.mel-til { margin: 4px 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+.mel-gjor > :first-child { margin-top: 0; }
+.mel-mer { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 8px; }
+.mel-spor { margin-top: 18px; padding: 16px 18px 18px; background: var(--lin); }
+.mel-spor .knapper { margin-top: 12px; }
+.mel-tekst { background: var(--lin); white-space: pre-wrap; overflow-wrap: anywhere; }
+p.mel-tekst { padding: 16px 18px; }
+.mel-tekst summary { min-height: 48px; padding: 12px 18px; cursor: pointer; }
+.mel-tekst p { padding: 4px 18px 18px; }
+.mal { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.mal .lapp { margin: 0; }
+.mal .mel-tekst { padding-top: 16px; }
+.mal mark { padding: 0 2px; background: #fff; color: inherit; box-shadow: inset 0 -2px var(--baand); }
+.mal mark.er-feil { box-shadow: inset 0 -2px var(--nype); color: var(--nype); font-weight: 600; }
+.mal-vis { position: sticky; top: 104px; max-height: calc(100dvh - 128px); overflow: auto; }
+.mal-felt { margin-top: 28px; }
+.mal-sett { width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-top: 1px solid var(--papir-kant); background: none; text-align: left; line-height: 1.35; }
+.mal-sett:hover { background: var(--lin); }
+
+/* ---------- Folk ---------- */
+.folk-rolle { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 48px; align-items: start; }
+.folk-rolle h2 { margin-bottom: 8px; }
+.folk-rolle .rad:first-child, .folk-ingen { padding-top: 4px; }
+.folk-rolle .rad p { overflow-wrap: anywhere; }
+/* En bestilling, slik rollen ser den. Det de ikke får se, er klippet ut, så matta synes gjennom. */
+.folk-slip { max-width: 360px; margin-top: 18px; padding: 12px 16px 14px; background: var(--hvit); border: 1px solid var(--papir-kant); font-size: .95rem; line-height: 1.4; }
+.folk-slip p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.folk-slip p:last-child { display: block; margin-top: 8px; }
+.folk-slip p:last-child span { display: block; width: fit-content; }
+.folk-slip .folk-hva { display: block; margin-top: 8px; font-family: var(--tittel); font-size: 1.1rem; }
+.folk-hull { margin-top: 4px; padding: 0 4px; background: var(--matte); color: transparent; user-select: none; }
+.folk-lenke { margin-bottom: 20px; border-top: 8px solid var(--baand); }
+
+/* ---------- Tall: korssting på rutepapir, med tykkere strek for hver tiende rute ---------- */
+.tall-ark { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.tall-setning { margin-bottom: 14px; font-size: 1.2rem; font-weight: 600; line-height: 1.35; }
+.monster { --s: 24px; width: 100%; border-collapse: collapse; }
+.monster th, .monster td { padding: 0; vertical-align: top; text-align: left; font-weight: 500; line-height: var(--s); }
+.monster th { width: 7.4rem; padding-right: 12px; }
+.monster th span, .monster .tall-n span { display: block; font-size: .92rem; font-weight: 400; color: var(--dempet); white-space: nowrap; }
+.monster .tall-n { width: 1%; padding-left: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.monster .kryss { border-right: 1px solid #d3ccb6; line-height: 0; background: 0 0 / calc(10 * var(--s)) var(--s) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none' viewBox='0 0 240 24' fill='none'%3E%3Cpath d='M0 .5H240M24.5 0V24M48.5 0V24M72.5 0V24M96.5 0V24M120.5 0V24M144.5 0V24M168.5 0V24M192.5 0V24M216.5 0V24' stroke='%23e2dbc8'/%3E%3Cpath d='M.75 0V24' stroke='%239d957d' stroke-width='1.5'/%3E%3C/svg%3E"); }
+.monster tr:last-child .kryss { border-bottom: 1px solid #d3ccb6; }
+.kryss i, .tall-garn i { display: inline-block; width: 24px; height: 24px; background: center/16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M2.6 13.4 13.4 2.6' stroke='%23203a30'/%3E%3Cpath d='M2.6 2.6l10.8 10.8' stroke='%23436650'/%3E%3C/svg%3E"); }
+.kryss i { width: var(--s); height: var(--s); }
+.kryss .k-varm, .tall-garn .k-varm { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M2.6 13.4 13.4 2.6' stroke='%2386242a'/%3E%3Cpath d='M2.6 2.6l10.8 10.8' stroke='%23b0353a'/%3E%3C/svg%3E"); }
+.kryss .k-frekk, .tall-garn .k-frekk { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M2.6 13.4 13.4 2.6' stroke='%231f35b0'/%3E%3Cpath d='M2.6 2.6l10.8 10.8' stroke='%23314ee8'/%3E%3C/svg%3E"); }
+.tall-garn { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 12px; }
+.tall-garn span { display: flex; align-items: center; gap: 4px; }
+.er-idag th { font-weight: 700; }
+.er-senere th { color: var(--dempet); }
+.tall-hamstere th { width: 1%; }                       /* så smal som det lengste navnet */
+.tall-hamster { display: flex; align-items: center; gap: 10px; min-height: calc(2 * var(--s)); line-height: calc(var(--s) - 2px); }
+.tall-hamster img { flex: none; width: 36px; height: 44px; object-fit: cover; }
+.tall-hamstere .tall-n { line-height: calc(2 * var(--s)); }
+.tall-rydd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 44px; padding-top: 24px; border-top: 2px dashed rgba(220, 239, 216, .5); }
+.tall-rydd p { max-width: 36em; margin-top: 6px; color: var(--matte-svak); }
+
+@media (max-width: 900px) {
+  .mal, .folk-rolle, .tall-ark { grid-template-columns: minmax(0, 1fr); }
+  .mel { display: block; }
+  .mel > .mel-tekst { margin: 14px 0 18px; }
+  .mal-vis { position: relative; top: 0; max-height: none; }
+  .tall-ark { gap: 20px; }
+}
+@media (max-width: 480px) {
+  .folk-rolle .rad > p { flex-basis: 100%; }
+  .folk-rolle .rad { gap: 8px 10px; }
+  .mel .knapper .knapp { flex: 1 1 auto; padding-right: 12px; padding-left: 12px; }
+  body[data-side=meldinger] .faner button { padding-right: 11px; padding-left: 11px; }
+  .monster { --s: 20px; }
+  .monster th { width: 5.8rem; padding-right: 8px; }
+  .monster .kryss i { background-size: 14px; }
+  .tall-hamstere th { width: 1%; }
+  .tall-hamster img { width: 31px; height: 38px; }
+  .monster .tall-n { padding-left: 8px; }
+}
+
+@media print {
+  body[data-side=utskrift] { min-height: 0; background: #fff; }
+  body[data-side=utskrift] .side-hode, .ut-valg, .ut-linjal { display: none; }
+  .ut-side { display: block; }
+  .ut-bord { container-type: normal; }
+  .ut-ark, .er-maalt .ut-ark { --mm: 1mm; box-shadow: none; break-after: page; break-inside: avoid; }
+  .ut-ark + .ut-ark { margin-top: 0; }
+  .ut-ark:last-child { break-after: auto; }
+}

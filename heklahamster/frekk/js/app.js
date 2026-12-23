@@ -3,12 +3,27 @@
 (function () {
   var cfg = HH.config, esc = HH.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var price = cfg.priceNok + ' kr';                       // «fra»-pris på forsiden
   var total = function () { return HH.priceOf(state).total + ' kr'; };
+  var closed = function () { return !!cfg.shop && cfg.shop.apen === false; };
+  var firstName = function (n) { return String(n || '').trim().split(/\s+/)[0]; };
 
   // Bilder i den statiske HTML-en
   document.querySelectorAll('img[data-img]').forEach(function (img) { img.src = cfg.img(img.dataset.img); });
+  document.querySelectorAll('[data-kutt]').forEach(function (el) { el.innerHTML = '<img src="' + esc(cfg.img('kutt-' + el.dataset.kutt)) + '" alt="">'; });
   if (!cfg.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
+  $('bunnFirma').hidden = !(cfg.company && cfg.company.navn);
+  $('bunnKontakt').hidden = !(cfg.company && cfg.company.epost);
+
+  // Overskriften kan endres i verkstedet. Blir en linje for lang, krymper alle tre i stedet for å renne ut.
+  function fitTitle() {
+    var h = $('heroTitle'), room = h.clientWidth - parseFloat(getComputedStyle(h).paddingLeft);
+    h.style.removeProperty('--krymp');
+    var widest = Math.max.apply(null, [].map.call(h.children, function (el) { return el.scrollWidth; }));
+    if (widest > room + 1) h.style.setProperty('--krymp', (room / widest).toFixed(3));
+  }
+  fitTitle();
+  window.addEventListener('resize', fitTitle);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
 
   // ---------- Tilstand ----------
   var blank = function () {
@@ -32,29 +47,101 @@
     }
   });
 
-  $('facts').textContent = 'Ca. ' + cfg.sizeCm + ' cm høy. Pynt for voksne, ikke en leke. Sendes innen ' + cfg.shipWithinDays + ' virkedager. Frakt ' + cfg.shippingNok + ' kr i hele Norge. Brodering + ' + cfg.embroideryPriceNok + ' kr.';
+  // ---------- Forsiden ----------
+  /* Tegner alt som avhenger av verkstedet: hamsterne, prisen og om butikken er åpen.
+     Kjøres når siden åpnes, når utklipp fra verkstedet er klare, og hvis prisen endrer seg underveis. */
+  function drawFront() {
+    if (!HH.product(heroId)) heroId = cfg.products[0].id;
+    // Alle står på rekke. Den kunden trykker på, tar et skritt fram. De uten utklipp har sendt et bilde.
+    $('products').innerHTML = cfg.products.map(function (p, i) {
+      return '<button class="product' + (p.cut ? '' : ' har-foto') + '" type="button" data-suspect="' + esc(p.id) + '" style="--b:' + (p.cut ? parseInt(p.cut.ar, 10) : 560) + ';--ar:' + (p.cut ? p.cut.ar : 'auto') + '">' +
+        (p.cut ? '<img src="' + esc(cfg.img('kutt-' + p.id)) + '" alt="" loading="lazy">' : HH.cutout(p, '', '')) +
+        '<span class="product-no" aria-hidden="true">' + (i + 1) + '</span><span class="visually-hidden">' + p.nameHtml + '</span>' +
+      '</button>';
+    }).join('');
+    $('products').classList.toggle('er-mange', cfg.products.length > 14);
+    pointAt(pointed);
 
-  // ---------- Forside: produktene ----------
-  // Alle står på rekke. Den kunden trykker på, tar et skritt fram.
-  $('products').innerHTML = cfg.products.map(function (p, i) {
-    return '<button class="product" type="button" data-suspect="' + p.id + '" style="--b:' + parseInt(p.cut.ar, 10) + ';--ar:' + p.cut.ar + '">' +
-      '<img src="' + cfg.img('kutt-' + p.id) + '" alt="" loading="lazy">' +
-      '<span class="product-no" aria-hidden="true">' + (i + 1) + '</span><span class="visually-hidden">' + p.nameHtml + '</span>' +
-    '</button>';
-  }).join('');
+    // Samme mål for alle: 967 piksler er den høyeste, så høyden på veggen stemmer mellom dem.
+    $('pick').innerHTML = cfg.products.map(function (p) {
+      var h = p.cut && (p.cut.ar.split('/')[1] / (p.cutImage ? p.cut.ar.split('/')[1] * 1.15 : 967) * 100).toFixed(1);
+      return '<button class="pick-card" type="button" aria-pressed="false" data-pick="' + esc(p.id) + '">' +
+        '<span class="pick-ham' + (p.cut ? '' : ' har-foto') + '">' + (p.cut ? '<img src="' + esc(cfg.img('kutt-' + p.id)) + '" alt="" style="height:' + h + '%">' : HH.cutout(p, '', '')) + '</span>' +
+        '<span class="pick-name">' + p.nameHtml + '</span>' +
+        '<span class="pick-line">' + esc(p.line) + '</span>' +
+      '</button>';
+    }).join('');
+    renderPick();
+
+    $('heroThumbs').innerHTML = cfg.products.map(function (p) {
+      return '<button type="button" data-hero="' + esc(p.id) + '" aria-label="' + esc(p.name) + '" aria-pressed="' + (p.id === heroId) + '"><img src="' + esc(cfg.img((p.cut ? 'kutt-' : '') + p.id)) + '"' + (p.cut ? '' : ' class="er-bilde"') + ' alt=""></button>';
+    }).join('');
+    shownHero = ''; renderHero();
+
+    $('facts').textContent = 'Ca. ' + cfg.sizeCm + ' cm høy. Pynt for voksne, ikke en leke. Sendes innen ' + cfg.shipWithinDays + ' virkedager i hele Norge.';
+    $('heroFine').textContent = (cfg.allInclusive ? cfg.priceNok + ' kr. Hamsteren, ordene, hilsenen og frakten er med.'
+      : cfg.priceNok + ' kr, pluss ' + accomplices().map(function (m) { return m[1] + ' kr for ' + m[0]; }).join(' og ') + '.') + ' Heklet for hånd i Norge.';
+    drawPrice(); drawClosed();
+  }
+  /* Det som eventuelt kommer i tillegg til grunnprisen. */
+  function accomplices() {
+    return [['ord på magen', cfg.embroideryPriceNok], ['frakten', cfg.shippingNok]].filter(function (m) { return m[1] > 0; });
+  }
+  // Prisen står selv i oppstillingen, og er den eneste som har tilstått.
+  function drawPrice() {
+    var m = accomplices();
+    $('pris').style.setProperty('--n', String(cfg.priceNok).length);
+    $('prisSum').innerHTML = '<b>' + esc(cfg.priceNok) + '</b> <span>kr</span>';
+    $('heroPris').innerHTML = esc(cfg.priceNok) + ' kr' + (m.length ? '' : ',<br>alt er<br>med.');
+    $('prisOrd').innerHTML = m.length
+      ? 'Hamsteren og hilsenen er med. Jeg hadde ' + (m.length > 1 ? 'to medskyldige' : 'én medskyldig') + ':' + m.map(function (x) { return '<br>' + x[0] + ', ' + esc(x[1]) + ' kr'; }).join('')
+      : 'Hamsteren er med. Ordene på magen er med. Hilsenen er med. Frakten er med. Jeg hadde ingen medskyldige.';
+  }
+  function drawClosed() {
+    var on = closed();
+    document.querySelectorAll('[data-stengt]').forEach(function (el) {
+      el.hidden = !on;
+      if (on) el.querySelector('p').textContent = cfg.shop.melding || 'Vi tar en liten pause. Kom gjerne tilbake om noen dager.';
+    });
+  }
+  var pointed = (HH.product('stripe') || cfg.products[0]).id;
   function pointAt(id) {
-    var i = cfg.products.findIndex(function (p) { return p.id === id; }), p = cfg.products[i];
-    document.querySelectorAll('[data-suspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.suspect === id)); });
+    var i = cfg.products.findIndex(function (p) { return p.id === id; });
+    if (i < 0) i = 0;
+    var p = cfg.products[i]; pointed = p.id;
+    document.querySelectorAll('[data-suspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.suspect === p.id)); });
     $('dossier').innerHTML =
-      '<div class="dossier-photo"><img src="' + cfg.img(id) + '" alt="' + esc(p.name) + ', heklet hamster" width="800" height="1000"><span class="dossier-no" aria-hidden="true">' + (i + 1) + '</span></div>' +
+      '<div class="dossier-photo"><img src="' + esc(cfg.img(p.id)) + '" alt="' + esc(p.name) + ', heklet hamster" width="800" height="1000"><span class="dossier-no" aria-hidden="true">' + (i + 1) + '</span></div>' +
       '<div class="dossier-text">' +
-        '<h3>' + p.nameHtml + '</h3><p class="dossier-line">' + esc(p.line) + '</p>' +
+        '<h3>' + p.nameHtml + '</h3>' + (p.line ? '<p class="dossier-line">' + esc(p.line) + '</p>' : '') +
         '<dl><div><dt>Kjennetegn</dt><dd>' + esc(p.mark) + '</dd></div><div><dt>Sier selv</dt><dd class="pen">' + esc(p.alibi) + '</dd></div></dl>' +
-        '<button class="btn btn-big" type="button" data-pick="' + p.id + '">Ta den. ' + price + '</button>' +
+        '<button class="btn btn-big" type="button" data-pick="' + esc(p.id) + '">Ta den. ' + cfg.priceNok + ' kr</button>' +
       '</div>';
   }
   $('products').addEventListener('click', function (e) { var b = e.target.closest('[data-suspect]'); if (b) pointAt(b.dataset.suspect); });
-  pointAt('stripe');
+
+  // ---------- Tatt på fersk gjerning: bilder av hamstere som er laget ----------
+  (function () {
+    var made = (cfg.made || []).filter(function (m) { return HH.safeImg(m.bilde); }), root = $('laget');
+    root.hidden = !made.length;
+    if (!made.length) return;
+    $('konseptNote').textContent = 'Bildene på rekka er konseptbilder. De ekte ser du rett under.';
+    function show(i, move) {
+      var m = made[i], kin = HH.known[m.hamster];
+      $('lagetStor').innerHTML = '<img src="' + esc(m.bilde) + '" alt="Hamster nummer ' + esc(m.nr) + (m.navn ? ', ' + esc(m.navn) : '') + '">' +
+        '<figcaption><b>Nr. ' + esc(m.nr) + '</b>' + (m.navn ? '<span class="pen">' + esc(m.navn) + '</span>' : '') + (kin ? '<span>I slekt med ' + esc(kin.name) + '</span>' : '') + '</figcaption>';
+      $('lagetFilm').querySelectorAll('button').forEach(function (b, k) { b.setAttribute('aria-pressed', String(k === i)); });
+      if (move && matchMedia('(max-width: 860px)').matches) $('lagetStor').scrollIntoView({ block: 'nearest' });
+    }
+    // Én film er ett ark: med bare ett bilde trengs ikke filmen.
+    $('lagetFilm').hidden = made.length < 2;
+    $('lagetFilm').innerHTML = made.map(function (m, i) {
+      return '<li><button type="button" data-made="' + i + '" aria-label="Vis hamster nummer ' + esc(m.nr) + (m.navn ? ', ' + esc(m.navn) : '') + '"><img src="' + esc(m.bilde) + '" alt="" loading="lazy"><i aria-hidden="true">' + esc(m.nr) + '</i></button></li>';
+    }).join('');
+    $('lagetFilm').classList.toggle('er-faa', made.length < 5);
+    $('lagetFilm').addEventListener('click', function (e) { var b = e.target.closest('[data-made]'); if (b) show(Number(b.dataset.made), true); });
+    show(0);
+  })();
 
   // ---------- Ingen er like: et nytt avtrykk for hvert trykk ----------
   var printNo = 0;
@@ -64,9 +151,6 @@
   }
   $('newPrint').addEventListener('click', newPrint);
   newPrint();
-
-  // Den ledige plassen nederst: to som venter, og et omriss av tråd.
-  document.querySelectorAll('[data-kutt]').forEach(function (el) { el.innerHTML = '<img src="' + cfg.img('kutt-' + el.dataset.kutt) + '" alt="">'; });
 
   // ---------- Mistenk alle ----------
   $('notes').innerHTML = cfg.suspects.map(function (s, i) {
@@ -80,22 +164,13 @@
     $('verdict').textContent = left ? s.who + ': ' + s.says : 'Alle nekter. Én av dem lyver, og hamsteren sier ingenting.';
   });
 
-  // Samme mål for alle: 967 piksler er den høyeste, så høyden på veggen stemmer mellom dem.
-  $('pick').innerHTML = cfg.products.map(function (p) {
-    return '<button class="pick-card" type="button" aria-pressed="false" data-pick="' + p.id + '">' +
-      '<span class="pick-ham"><img src="' + cfg.img('kutt-' + p.id) + '" alt="" style="height:' + (parseInt(p.cut.ar.split('/')[1], 10) / 9.67).toFixed(1) + '%"></span>' +
-      '<span class="pick-name">' + p.nameHtml + '</span>' +
-      '<span class="pick-line">' + esc(p.line) + '</span>' +
-    '</button>';
-  }).join('');
-
   $('embChips').innerHTML = cfg.embroiderySuggestions.map(function (s) {
     return '<button type="button" class="chip" data-chip="' + esc(s) + '">' + esc(s) + '</button>';
   }).join('');
 
   document.addEventListener('click', function (e) {
     var pick = e.target.closest('[data-pick]');
-    if (pick) { choose(pick.dataset.pick, pick.querySelector('.pick-ham img')); return; }
+    if (pick) { choose(pick.dataset.pick, pick.querySelector('.pick-ham .cut, .pick-ham img')); return; }
     if (e.target.closest('[data-start]')) { openFlow(state.product ? Math.min(state.step, 3) : 1); }
   });
 
@@ -104,6 +179,7 @@
   function choose(id, from) {
     state.product = id;
     state.reached = Math.max(state.reached, 2);
+    clearErr(null, 'pickErr');
     var show = function () { openFlow(2); document.dispatchEvent(new CustomEvent('hh:picked')); };
     if (!from || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
     from.style.viewTransitionName = 'hamster';
@@ -120,19 +196,14 @@
 
   // ---------- Toppen: skriv rett på hamsteren ----------
   // Teksten er den samme som broderingen i steg 2, og følger med gjennom eskeåpningen.
-  var heroId = state.product || 'skjev', heroIdle = 0, heroTimer = null;
-  $('heroThumbs').innerHTML = cfg.products.map(function (p) {
-    return '<button type="button" data-hero="' + p.id + '" aria-label="' + esc(p.name) + '"><img src="' + cfg.img('kutt-' + p.id) + '" alt=""></button>';
-  }).join('');
-  $('heroFine').textContent = cfg.priceNok + ' kr for hamsteren, ' + cfg.embroideryPriceNok + ' kr for ord på magen og ' + cfg.shippingNok + ' kr i frakt. Heklet for hånd i Norge.';
+  var heroId = (HH.product(state.product) || HH.product('skjev') || cfg.products[0]).id, heroIdle = 0, shownHero = '';
   $('sceneHam').innerHTML = HH.lapp({ x: 51.3, y: 63.5, w: 18, h: 9.6, rot: -17 }, ' ', 'eske', 'cut-lapp');
-  var shownHero = '';
   function renderHero() {
     var p = HH.product(heroId), text = state.embroidery.trim() || cfg.embroiderySuggestions[heroIdle % cfg.embroiderySuggestions.length];
     if (shownHero !== heroId) {   // bare når hamsteren byttes, så skjermlesere ikke får samme linje om igjen
       shownHero = heroId;
       $('heroCut').innerHTML = HH.cutout(p, text);
-      $('heroSign').innerHTML = '<b>' + p.nameHtml + '</b> ' + esc(p.line);
+      $('heroSign').innerHTML = '<b>' + p.nameHtml + '</b> ' + esc(p.line || p.mark);
       document.querySelectorAll('[data-hero]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.hero === heroId)); });
     } else HH.setLapp($('heroCut').querySelector('.lapp'), text);
     HH.setLapp($('sceneHam').querySelector('.lapp'), text);
@@ -162,7 +233,7 @@
   });
   $('heroForm').addEventListener('submit', function (e) { e.preventDefault(); choose(heroId, null); });
   // Til kunden skriver selv, viser lappen eksempler (aldri lagret som bestilling).
-  heroTimer = setInterval(function () {
+  setInterval(function () {
     if (state.embroidery || flowOpen || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     heroIdle++; renderHero();
   }, 2800);
@@ -223,11 +294,11 @@
 
   function go(step, opts) {
     opts = opts || {};
-    if (step > 1 && !state.product) step = 1;
+    if (step > 1 && step < 4 && !HH.product(state.product)) step = 1;   // ikke valgt, eller tatt ut av butikken underveis
     if (step === 4 && !lastOrder) step = 3;
     // Ingen vei til steg 3 går utenom sjekken av steg 2, heller ikke steglinja eller fram-knappen.
     var missing = step === 3 && !step2Ok();
-    if (missing) step = 2;
+    if (missing || (step === 3 && closed() && state.step !== 3)) step = 2;
     if (step === 3) { state.embroidery = state.embroidery.trim(); state.senderName = state.senderName.trim(); }
     state.step = step;
     if (step < 4) state.reached = Math.max(state.reached, step);
@@ -238,7 +309,7 @@
     if (step !== 2) stopRec();
     document.querySelectorAll('#flowSteps button').forEach(function (b) {
       var n = Number(b.dataset.goto);
-      b.disabled = step === 4 || n > state.reached || (n > 1 && !state.product);
+      b.disabled = step === 4 || n > state.reached || (n > 1 && !state.product) || (n === 3 && step !== 3 && closed());
       b.classList.toggle('is-current', n === step);
       b.classList.toggle('is-done', n < step || step === 4);
       if (n === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -290,10 +361,11 @@
     var p = HH.product(state.product);
     bar.hidden = state.step === 4 || (state.step === 1 && !p);
     back.hidden = state.step === 1;
-    nextBtn.disabled = false;
+    nextBtn.disabled = closed() && state.step > 1;
     if (state.step === 1 && p) nextBtn.textContent = 'Videre med ' + p.name + ' →';
     if (state.step === 2) nextBtn.textContent = 'Videre →';
-    if (state.step === 3) nextBtn.textContent = cfg.paymentEnabled ? 'Betal ' + total() : 'Betal ' + total() + ' (demo)';
+    if (state.step === 3) nextBtn.textContent = cfg.paymentEnabled ? 'Betal ' + total() : 'Send prøvebestillingen';
+    if (nextBtn.disabled) nextBtn.textContent = 'Stengt akkurat nå';
   }
 
   function next() {
@@ -339,8 +411,10 @@
     var n = countEmb();
     $('embCount').textContent = n + '/' + cfg.embroideryMax;
     $('embCount').classList.toggle('is-full', n >= cfg.embroideryMax);
+    $('embPrice').hidden = !cfg.embroideryPriceNok;
     $('embPrice').textContent = '+ ' + cfg.embroideryPriceNok + ' kr';
     $('embPrice').classList.toggle('is-on', n > 0);
+    $('embHelp').textContent = 'Maks ' + cfg.embroideryMax + ' tegn. Tomt felt gir naken mage' + (cfg.embroideryPriceNok ? ' uten tillegg.' : '.');
     $('greetCount').textContent = HH.chars(state.greetText).length + '/' + cfg.greetingTextMax;
     $('panelTekst').hidden = state.greetType !== 'tekst';
     $('panelLyd').hidden = state.greetType !== 'lyd';
@@ -391,9 +465,9 @@
     input.value = '';
     if (!file) return;
     var max = kind === 'lyd' ? cfg.audioMaxBytes : cfg.videoMaxBytes;
-    var okType = file.type.indexOf(kind === 'lyd' ? 'audio/' : 'video/') === 0;
+    var okType = HH.mimeOf(file).indexOf(kind === 'lyd' ? 'audio/' : 'video/') === 0;   // noen telefoner sier ikke hva slags fil det er
     if (!okType) return showErr(null, 'mediaErr', kind === 'lyd' ? 'Det der er ikke en lydfil. Prøv en annen.' : 'Det der er ikke en video. Prøv en annen.');
-    if (file.size > max) return showErr(null, 'mediaErr', 'Filen er for stor (' + mb(file.size) + '). Maks er ' + mb(max) + '.');
+    if (file.size > max) return showErr(null, 'mediaErr', (kind === 'lyd' ? 'Lyden' : 'Videoen') + ' er for stor (' + mb(file.size) + '). Maks er ' + mb(max) + ', så klipp den litt.');
     clearErr(null, 'mediaErr');
     media[kind] = file;
     HH.store.saveDraftMedia(file);
@@ -439,14 +513,17 @@
     clearErr(null, 'mediaErr');
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
       var chunks = [];
-      rec = new MediaRecorder(stream);
+      // Opptaket skal kunne spilles på alle telefoner, også iPhone. mp4 virker overalt, webm gjør ikke det.
+      var mime = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm'].filter(function (m) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); })[0];
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      var mine = rec;
       rec.onstop = function () {
         stream.getTracks().forEach(function (t) { t.stop(); });
         $('recBtn').textContent = 'Ta opp på nytt';
         $('recBtn').classList.remove('is-rec');
         if (!chunks.length) return;
-        var type = rec.mimeType || 'audio/webm';
+        var type = (mine.mimeType || 'audio/webm').split(';')[0];
         var file = new File(chunks, 'opptak.' + (type.indexOf('mp4') > -1 ? 'm4a' : 'webm'), { type: type });
         media.lyd = file; HH.store.saveDraftMedia(file); renderMedia('lyd');
       };
@@ -519,8 +596,8 @@
     $('addrAsk').checked = ask; $('addrHave').checked = !ask;
     $('panelAsk').hidden = !ask; $('panelAddr').hidden = ask;
   }
-  $('addrAsk').addEventListener('change', function () { state.addrMode = 'spor'; syncAddrMode(); save(); renderBar(); $('toPhone').focus(); });
-  $('addrHave').addEventListener('change', function () { state.addrMode = 'har'; syncAddrMode(); save(); renderBar(); });
+  $('addrAsk').addEventListener('change', function () { state.addrMode = 'spor'; syncAddrMode(); save(); renderSummary(); $('toPhone').focus(); });
+  $('addrHave').addEventListener('change', function () { state.addrMode = 'har'; syncAddrMode(); save(); renderSummary(); });
   $('toPhone').addEventListener('input', function (e) { state.toPhone = e.target.value; clearErr('toPhone'); save(); });
 
   // Adresseforslag mens kunden skriver, og poststed fra postnummer.
@@ -565,32 +642,31 @@
     return state.greetText.trim() ? 'Teksthilsen' : 'Teksthilsen (vi skriver noe vagt)';
   }
   function renderStep3() {
-    var p = HH.product(state.product);
     fields3.forEach(function (f) { $(f[0]).value = state[f[0]]; });
     $('toPhone').value = state.toPhone;
-    syncAddrMode();
-    var pr = HH.priceOf(state);
+    syncAddrMode(); renderSummary(); say('');
+    $('payNote').hidden = cfg.paymentEnabled;
+  }
+  function renderSummary() {
+    var p = HH.product(state.product), pr = HH.priceOf(state), ask = state.addrMode === 'spor';
+    var line = function (label, kr) { return '<div><dt>' + label + '</dt><dd>' + (kr ? kr + ' kr' : 'er med') + '</dd></div>'; };
     $('summary').innerHTML =
       '<h3 class="summary-title">Saksmappe</h3>' +
       '<div class="summary-top">' + HH.hamsterFigure(p, state.embroidery, { cls: 'summary-fig' }) +
         '<div><p class="summary-name">' + p.nameHtml + '</p><p class="summary-line">Sier selv: <span class="pen">' + esc(p.alibi) + '</span></p></div>' +
         '<div class="summary-print" aria-hidden="true">' + HH.yarnPrint(p.id, p.garn) + '</div></div>' +
       '<dl class="summary-list">' +
-        row('Brodering', state.embroidery ? '«' + esc(state.embroidery) + '»' : 'Ingen. Naken mage.', 2) +
+        row('På magen', state.embroidery ? '«' + esc(state.embroidery) + '»' : 'Ingenting. Naken mage.', 2) +
         row('QR-hilsen', esc(greetLabel()), 2) +
         row('Avsender', state.reveal ? 'Avsløres: ' + esc(state.senderName) : 'Hemmelig', 2) +
       '</dl>' +
       '<dl class="summary-list summary-sum">' +
-        '<div><dt>Hamster med QR-hilsen</dt><dd>' + pr.base + ' kr</dd></div>' +
-        (pr.embroidery ? '<div><dt>Brodering</dt><dd>' + pr.embroidery + ' kr</dd></div>' : '') +
-        '<div><dt>Frakt i Norge</dt><dd>' + pr.shipping + ' kr</dd></div>' +
-        '<div class="summary-total"><dt>Å betale</dt><dd>' + pr.total + ' kr</dd></div>' +
+        line(p.nameHtml, pr.base) + (state.embroidery ? line('Ordene på magen', pr.embroidery) : '') + line('Hilsenen', 0) + line('Frakt i Norge', pr.shipping) +
+        '<div class="summary-total"><dt>I alt</dt><dd>' + pr.total + ' kr</dd></div>' +
       '</dl>' +
-      '<p class="fineprint">Sendes innen ' + cfg.shipWithinDays + ' virkedager. Hver hamster hekles for seg, så din blir ikke helt lik den på bildet. ' + (pr.embroidery ? 'Brodert vare har ikke angrerett, siden den er laget for én person.' : 'Du har 14 dagers angrerett.') + ' Pynt for voksne, ikke en leke for barn.</p>' +
-      (cfg.priceIsPlaceholder ? '<p class="fineprint">Konseptpris. Endelig pris settes før butikken åpner.</p>' : '');
-    $('payNote').textContent = cfg.paymentEnabled ? '' :
-      'Demo: Knappen trekker ingen penger og sender ingen hamster. Du får se bekreftelsen og hilsenen.';
-    $('payNote').hidden = cfg.paymentEnabled;
+      (cfg.allInclusive ? '<p class="pen summary-pen">Prisen hadde ingen medskyldige.</p>' : '') +
+      '<p class="fineprint">' + (ask || !cfg.shipLatest ? 'Sendes innen ' + cfg.shipWithinDays + ' virkedager' + (ask ? ' etter at vi har fått adressen.' : '.') : 'Sendes senest ' + HH.dateText(cfg.shipLatest) + '.') +
+        ' Hver hamster hekles for seg, så din blir ikke helt lik den på bildet. ' + (state.embroidery ? 'En hamster med dine egne ord har ikke angrerett, men du kan endre dem til vi begynner å brodere.' : 'Du har 14 dagers angrerett.') + ' Pynt for voksne, ikke en leke for barn.</p>';
   }
   function row(label, value, goto) {
     return '<div><dt>' + label + '</dt><dd>' + value + ' <button type="button" class="link" data-edit="' + goto + '">Endre</button></dd></div>';
@@ -600,30 +676,67 @@
     if (b) backTo(Number(b.dataset.edit));
   });
 
-  // ---------- Betaling (demo) ----------
+  // ---------- Bestillingen sendes ----------
+  /* Beskjed rett over knappen: feil, eller at noe er endret. */
+  function say(text) {
+    var el = $('sendMsg');
+    el.hidden = !text; el.textContent = text || '';
+    if (text) el.focus();
+  }
+  /* Den røde tråden over knappen viser hvor mye av lyden eller videoen som er kommet fram. */
+  function progress(part) {
+    var el = $('sendThread'), pct = Math.round((part || 0) * 100);
+    el.hidden = part == null;
+    if (part == null) return;
+    el.style.setProperty('--del', part); el.setAttribute('aria-valuenow', pct);
+    $('flowNext').textContent = part < 1 ? 'Sender ' + (state.greetType === 'lyd' ? 'lyden' : 'videoen') + ', ' + pct + ' %' : 'Åpner saken …';
+  }
+  function sending(on) {
+    $('flowNext').disabled = on; $('flowBack').disabled = on; $('form3').inert = on; $('summary').inert = on;
+    document.querySelectorAll('#flowSteps button').forEach(function (b) { if (on) b.disabled = true; });
+  }
+
+  var busy = false;
   function pay() {
-    var btn = $('flowNext');
-    btn.disabled = true;
+    if (busy) return;
     if (cfg.paymentEnabled) {
       // Her kobles Vipps/Stripe på: opprett ordrekladd på server, send kunden til betaling,
       // og vis bekreftelsen først når betalingen er bekreftet av betalingsleverandøren.
-      btn.disabled = false;
-      $('payNote').hidden = false;
-      $('payNote').textContent = 'Betalingsløsningen er ikke konfigurert.';
+      say('Betalingsløsningen er ikke konfigurert.');
       return;
     }
-    btn.textContent = 'Lager bestillingen …';
-    HH.store.createOrder(state, media[state.greetType] || null).then(function (res) {
-      lastOrder = res;
+    busy = true; say(''); sending(true);
+    $('flowNext').textContent = 'Åpner saken …';
+    HH.store.createOrder(state, media[state.greetType] || null, { onProgress: progress }).then(function (res) {
+      done(); lastOrder = res;
       renderDone();
       go(4, { keepFocus: true });
       HH.store.clearDraft();
       var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
-    }).catch(function () {
-      btn.disabled = false; renderBar();
-      $('payNote').hidden = false;
-      $('payNote').textContent = 'Noe gikk galt da bestillingen skulle lagres. Det du har fylt ut er trygt. Prøv en gang til.';
-    });
+    }, function (e) { done(); orderFailed(e); });
+    function done() { busy = false; progress(null); sending(false); }
+  }
+
+  // Feltnavnene serveren bruker → feltet i skjemaet, hvilket steg det står i, og hvor feilen skrives om det ikke er <felt>Err.
+  var FIELDS = { navn: ['toName', 3], adresse: ['toAddress', 3], postnr: ['toZip', 3], sted: ['toCity', 3], mobil: ['toPhone', 3], epost: ['email', 3],
+                 avsender: ['senderName', 2, 'senderErr'], brodering: ['emb', 2], hilsen: ['media', 2], hamster: ['pick', 1] };
+  function orderFailed(e) {
+    go(3, { keepFocus: true });
+    if (e.kode === 'pris_endret') {
+      var before = HH.priceOf(state).total;
+      return HH.store.refreshContent().then(function () {
+        drawFront(); go(3, { keepFocus: true });
+        say('Prisen ble endret mens du skrev, fra ' + before + ' kr til ' + total() + '. Er det greit, trykker du en gang til.');
+      }, function (err) { say(err.message); });
+    }
+    if (e.kode === 'stengt') { cfg.shop = { apen: false, melding: e.message }; drawClosed(); renderBar(); say('Vi rakk å stenge før du ble ferdig. Det du har skrevet, ligger her til vi åpner igjen.'); return; }
+    var f = e.kode !== 'nett' && FIELDS[e.felt];     // ble forbindelsen brutt, er det bare å prøve igjen her
+    if (!f) { say(e.message); return; }
+    if (f[0] === 'pick') { state.product = null; state.reached = 1; HH.store.refreshContent().then(drawFront, function () {}); }
+    if (f[1] < 3) backTo(f[1]);
+    showErr(f[0] === 'media' || f[0] === 'pick' ? null : f[0], f[2] || f[0] + 'Err', e.message);
+    var el = $(f[0] === 'media' || f[0] === 'pick' ? f[0] + 'Err' : f[0]);
+    el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true });
   }
 
   function drawQr(canvas, text) {
@@ -640,19 +753,18 @@
   }
 
   function renderDone() {
-    var o = lastOrder.order, g = lastOrder.greeting, p = HH.product(o.productId);
-    var url = HH.store.greetingUrl(g.token);
+    var o = lastOrder.order, g = lastOrder.greeting, p = HH.productOf(o.productId), first = firstName(o.recipient.name);
+    var url = HH.store.greetingUrl(g.token), addr = o.addressToken && HH.store.addressUrl(o.addressToken);
     $('done').innerHTML =
-      '<p class="case-no">' + (cfg.demo ? 'Demo-bestilling ' : 'Bestilling ') + esc(o.id) + '</p>' +
-      '<h2 class="done-title" tabindex="-1">' + (cfg.demo ? 'Slik blir det.' : 'Den er på vei.') + '</h2>' +
-      '<p class="done-lead">' + (cfg.demo
-        ? 'Ingen penger er trukket, og ingen hamster er sendt. Når butikken åpner, går ' + esc(p.name) + ' til ' + esc(o.recipient.name) + ' med denne QR-koden rundt halsen.'
-        : esc(p.name) + ' sendes til ' + esc(o.recipient.name) + '. Kvittering kommer på e-post.') + '</p>' +
-      (o.addressToken
-        ? '<div class="note ask-note"><p><b>Vi mangler adressen.</b> Når butikken er åpen, får ' + esc(o.recipient.name) + ' denne SMS-en på ' + esc(o.recipient.phone) + ':</p>' +
-          '<p class="sms">Hei! Noen vil sende deg en pakke fra Heklahamster.no. Vi kan ikke si hva det er, men vi trenger adressen din: ' +
-          '<a href="' + esc(HH.store.addressUrl(o.addressToken)) + '" target="_blank" rel="noopener" id="addrLink">Skriv adressen din</a></p>' +
-          (cfg.demo ? '<p class="fineprint">Demo: ingen SMS er sendt. Lenken virker i denne nettleseren.</p>' : '') + '</div>'
+      '<p class="case-no">Sak <b>' + esc(o.id) + '</b></p>' +
+      '<h2 class="done-title" tabindex="-1">Nå er det gjort.</h2>' +
+      '<p class="done-lead">' + esc(p.name) + ' skal til ' + esc(o.recipient.name) + ', som ikke vet noe ennå. ' +
+        (o.dueDate ? 'Den sendes senest ' + HH.dateText(o.dueDate) + '.' : 'Den sendes innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.') + '</p>' +
+      (o.test ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
+      (addr
+        ? '<div class="ask-note"><h3>Vi mangler adressen.</h3><p>Vi spør ' + esc(first) + ' på SMS til ' + esc(o.recipient.phone.replace(/(\d{3})(\d{2})(\d{3})/, '$1 $2 $3')) + '. Vi sier at noen vil sende en liten pakke. Vi har ikke lov å si hvem.</p>' +
+          '<p>Går det fortere å spørre selv? Send denne lenken:<br><a href="' + esc(addr) + '" target="_blank" rel="noopener" id="addrLink">' + esc(addr.replace(/^https?:\/\//, '').replace(/#(.{6}).*/, '#$1…')) + '</a></p>' +
+          '<p><button class="btn btn-small" type="button" id="copyAddr">Kopier lenken</button> <span id="copyStatus" role="status"></span></p></div>'
         : '') +
       '<div class="done-grid">' +
         '<div class="tag-wrap"><svg class="tag-thread" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 6C200 70 340 -20 560 26S900 56 1000 40"/></svg>' +
@@ -667,12 +779,15 @@
       '</div>' +
       '<div class="done-next">' +
         '<a class="btn btn-big" id="openGreeting" href="' + esc(url) + '" target="_blank" rel="noopener">Se hilsenen som mottakeren</a>' +
+        '<a class="btn btn-big btn-gul" id="followOrder" href="' + esc(HH.store.orderUrl(o.orderToken)) + '">Følg saken</a>' +
+        '<p>Der ser du hvor langt vi er kommet, og der kan du endre ordene, rette adressen og avbestille. Lenken er bare din, så ta vare på den. <button class="link" type="button" id="copyOrder">Kopier lenken</button> <span id="copyOrderStatus" role="status"></span></p>' +
         '<button class="link" type="button" id="oneMore">Send en hamster til</button>' +
         '<button class="link" type="button" id="shareBtn">Del siden uten å innrømme noe</button>' +
         '<p class="fineprint" id="shareStatus" role="status" hidden></p>' +
       '</div>' +
-      '<p class="fineprint">Lenken bak QR-koden er tilfeldig og kan ikke gjettes. Bare den som har lenken, kommer inn.' +
-        (cfg.demo ? ' I demoen ligger hilsenen kun i denne nettleseren.' : '') + '</p>';
+      '<p class="fineprint">Lenken bak QR-koden er tilfeldig og kan ikke gjettes. Bare den som har koden, får åpnet hilsenen.</p>';
+    $('copyOrder').addEventListener('click', function () { HH.copy(HH.store.orderUrl(o.orderToken), $('copyOrderStatus')); });
+    if (addr) $('copyAddr').addEventListener('click', function () { HH.copy(addr, $('copyStatus')); });
     drawQr($('qrCanvas'), url);
     $('openGreeting').addEventListener('click', function (e) {
       // Vis i et mobilstort vindu oppå butikken. Den ekte QR-lenken går til hilsen.html.
@@ -683,14 +798,13 @@
     $('shareBtn').addEventListener('click', function () {
       // Deler butikken, aldri den private hilsenlenken.
       var shopUrl = cfg.shopUrl, status = $('shareStatus');
-      var copied = function () { status.hidden = false; status.textContent = 'Lenken er kopiert: ' + shopUrl; };
-      var manual = function () { status.hidden = false; status.textContent = 'Del denne: ' + shopUrl; };
+      var copy = function () { status.hidden = false; HH.copy(shopUrl, status); };
       if (navigator.share) {
         navigator.share({ title: 'Ingen ba om dette.', text: 'Noen kommer til å få en heklet hamster i posten. Det var ikke meg.', url: shopUrl }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
-          if (navigator.clipboard) navigator.clipboard.writeText(shopUrl).then(copied, manual); else manual();
+          copy();
         });
-      } else if (navigator.clipboard) { navigator.clipboard.writeText(shopUrl).then(copied, manual); } else { manual(); }
+      } else copy();
     });
   }
 
@@ -705,12 +819,10 @@
 
   // ---------- «Se som mottaker» ----------
   function openGreetingView(token) {
-    HH.store.getGreeting(token).then(function (data) {
-      $('grView').hidden = false;
-      $('flow').setAttribute('inert', '');
-      HH.renderGreeting($('grViewBody'), data, { onHome: closeGreetingView });
-      $('grViewClose').focus();
-    });
+    $('grView').hidden = false;
+    $('flow').setAttribute('inert', '');
+    HH.openGreeting($('grViewBody'), token, { onHome: closeGreetingView });
+    $('grViewClose').focus();
   }
   function closeGreetingView() {
     $('grView').hidden = true;
@@ -720,6 +832,8 @@
   }
   $('grViewClose').addEventListener('click', closeGreetingView);
 
-  renderHero();
+  // Utklipp fra verkstedet må klippes til først. Til de er klare, vises bildet.
+  drawFront();
+  HH.cutsReady(cfg.products).then(function (nye) { if (nye) drawFront(); });
   updateResume();
 })();

@@ -51,7 +51,7 @@ h3 { font-size: 1.5rem; }
   outline: 2px dashed var(--t); outline-offset: -7px;
   font-weight: 700; font-size: 1.06rem; line-height: 1.15; text-align: center; text-decoration: none;
 }
-.btn:hover { --f: var(--blekk); --t: var(--gul); }
+@media (hover: hover) { .btn:hover { --f: var(--blekk); --t: var(--gul); } }
 .btn:active { scale: .97; }
 .btn:focus-visible { outline: 4px solid var(--blekk); outline-offset: 3px; }
 .btn[disabled] { opacity: .6; cursor: default; }
@@ -59,7 +59,7 @@ h3 { font-size: 1.5rem; }
 .btn-big { min-height: 62px; padding: 16px 32px; font-size: 1.2rem; }
 .btn-small { min-height: 46px; padding: 8px 18px; font-size: .98rem; outline-offset: -6px; }
 .btn-ghost { --f: transparent; --t: var(--blekk); outline: 0; padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
-.btn-ghost:hover { --f: var(--blekk); --t: var(--gul); }
+@media (hover: hover) { .btn-ghost:hover { --f: var(--blekk); --t: var(--gul); } }
 .link { background: none; border: 0; padding: 10px 0; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; color: inherit; }
 
 /* ---------- Topp ---------- */
@@ -70,6 +70,12 @@ h3 { font-size: 1.5rem; }
 .top-nav a { font-weight: 700; text-decoration: none; padding: 10px 0; }
 .top-nav a:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 3px; }
 
+/* ---------- Sperrebånd når det er stengt ---------- */
+.sperret { background: var(--papir); border-bottom: var(--strek); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 0 var(--gutter-r) 12px var(--gutter-l); font-weight: 600; font-size: 1.1rem; line-height: 1.3; }
+.sperret::before { content: ""; flex: none; width: calc(100% + var(--gutter-l) + var(--gutter-r)); margin: 0 calc(var(--gutter-r) * -1) 10px calc(var(--gutter-l) * -1); height: 20px; background: repeating-linear-gradient(-55deg, var(--blekk) 0 22px, var(--gul) 22px 44px); }
+.sperret b { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1; }
+.sperret p { flex: 1 1 16em; }
+
 /* ---------- Politilinja: fire ruter à 3 cm. Overskrift, felt og hamster står i samme mål. ---------- */
 .hero { --rad: clamp(112px, calc((100svh - 64px - 112px) / 4), 210px); border-bottom: var(--strek); }
 .wall { position: relative; height: calc(var(--rad) * 4 + 26px); padding-top: 26px; background: linear-gradient(90deg, var(--gul) 53%, var(--rosa) 53%); }
@@ -77,7 +83,7 @@ h3 { font-size: 1.5rem; }
 .art-lines { display: none; }
 .wall-lines i:nth-child(1) { top: 26px; } .wall-lines i:nth-child(2) { top: calc(26px + var(--rad)); } .wall-lines i:nth-child(3) { top: calc(26px + var(--rad) * 2); } .wall-lines i:nth-child(4) { top: calc(26px + var(--rad) * 3); }
 .wall-lines i:nth-child(5) { top: auto; bottom: 0; height: auto; border: 0; padding: 0 var(--gutter-r) 7px 0; }
-.wall h1 { position: relative; width: 53%; padding-left: var(--gutter-l); font-size: min(calc(var(--rad) * 1.02), 13.2vw); letter-spacing: -.02em; white-space: nowrap; pointer-events: none; }
+.wall h1 { position: relative; width: 53%; padding-left: var(--gutter-l); font-size: calc(min(var(--rad) * 1.02, 13.2vw) * var(--krymp, 1)); letter-spacing: -.02em; white-space: nowrap; pointer-events: none; }
 .wall h1 span { display: flex; align-items: center; height: var(--rad); line-height: 1; padding-top: .04em; }
 .hero-form { position: absolute; left: 0; width: 53%; bottom: 0; height: var(--rad); padding: 5px 28px 0 var(--gutter-l); display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .hero-form label { font-weight: 700; font-size: 1.2rem; }
@@ -90,6 +96,7 @@ h3 { font-size: 1.5rem; }
 .hero-art { position: absolute; left: 53%; right: 0; top: 0; bottom: 0; }
 .hero-cut { position: absolute; inset: 26px 70px 0 24px; padding: 0; border: 0; background: none; display: grid; place-items: end center; container-type: size; }
 .hero-cut .cut { height: auto; width: min(100cqw, calc(100cqh * (var(--ar)))); max-width: none; transform-origin: 50% 100%; animation: hero-pust 5s ease-in-out infinite; }
+.hero-pris { display: none; }
 .hero-cut:active .cut { scale: 1.05 .94; }
 @keyframes hero-pust { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1.2deg) scaleY(1.012); } }
 .floor { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 83px; padding: 8px var(--gutter-r) 8px var(--gutter-l); background: var(--blekk); color: var(--papir); }
@@ -102,6 +109,7 @@ h3 { font-size: 1.5rem; }
 .hero-thumbs button[aria-pressed="true"] { background: var(--gul); border-radius: var(--lapp); }
 .hero-thumbs button:hover img { translate: 0 -5px; }
 .hero-thumbs :focus-visible { outline-color: var(--gul); outline-offset: 0; }
+.hero-thumbs .er-bilde { object-fit: cover; border: 3px solid var(--papir); }
 .hero-thumbs img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
 
 /* ---------- Rekka og mappen ---------- */
@@ -113,7 +121,7 @@ h3 { font-size: 1.5rem; }
   background: repeating-linear-gradient(to top, transparent 0 41px, var(--blekk) 41px 44px); background-size: 100% 220px; background-repeat: no-repeat; background-position: 0 100%;
 }
 .product { flex: var(--b) 1 0; min-width: 0; padding: 0; border: 0; background: none; position: relative; display: block; transform-origin: 50% 100%; transition: transform .18s cubic-bezier(.3, 1.5, .5, 1); }
-.product img { width: 116%; max-width: none; margin-left: -8%; aspect-ratio: var(--ar); height: auto; }
+.product > img { width: 116%; max-width: none; margin-left: -8%; aspect-ratio: var(--ar); height: auto; }
 .product-no { display: block; width: 34px; margin: 0 auto; padding: 5px 0 6px; font-weight: 700; line-height: 1; position: relative; z-index: 1; }
 .product:hover { transform: translateY(-8px); }
 .product[aria-pressed="true"] { transform: scale(1.24); z-index: 2; }
@@ -131,10 +139,33 @@ h3 { font-size: 1.5rem; }
 .dossier dt { font-weight: 700; }
 .dossier dd.pen { font-size: 1.55rem; }
 
+/* Hamstere uten utklipp sendte et bilde i stedet for å møte. Polaroidbildet henger der de skulle stått.
+   Rammen følger formatet på bildet (--ar settes av js/frekk.js), så lappen havner riktig på magen. */
+.er-foto { --ar: .7435; background: var(--papir); rotate: -2.5deg; }
+.foto { position: absolute; inset: 5cqw 5cqw 17cqw; background: #2a2723; overflow: hidden; }
+.foto img { width: 100%; height: 100%; object-fit: cover; }
+.foto.er-tom { display: grid; place-items: center; color: var(--papir); font: 400 46cqw/1 var(--display); }
+.foto-navn { position: absolute; left: 4cqw; right: 4cqw; bottom: 0; height: 17cqw; display: grid; place-items: center; font: 400 min(10.5cqw, calc(180cqw / var(--n, 12)))/1 var(--hand); color: var(--traad); white-space: nowrap; overflow: hidden; }
+.product .er-foto { height: auto; width: 100%; margin-bottom: 26%; }
+.product .foto-navn { display: none; }
+.product.har-foto:nth-child(even) .er-foto { rotate: 2deg; }
+.pick-ham .er-foto { height: 84%; align-self: center; }
+.hero-cut .er-foto { width: min(84cqw, calc(88cqh * (var(--ar)))); align-self: center; }
+
 /* Garnavtrykk: én tråd i spiral, tvunnet med en lysere og en mørkere tråd. */
 .yarn { display: block; width: 100%; height: auto; overflow: visible; }
 .yarn path { fill: none; stroke: var(--garn); stroke-width: 7.4; stroke-linecap: round; stroke-linejoin: round; }
 .yarn .y2 { stroke: rgba(0, 0, 0, .3); stroke-width: 7.4; stroke-linecap: butt; stroke-dasharray: 1.6 3.4; }
+
+/* ---------- Prisen: stilt opp på samme linje som de andre ---------- */
+.pris { --r: clamp(66px, 8.4vw, 124px); --tall: min(calc(var(--r) * 3.6), calc(58vw / (var(--n, 3) * .62 + .4))); display: grid; grid-template: var(--r) 1fr / minmax(0, 1fr) auto; column-gap: clamp(24px, 4vw, 72px); align-items: end; height: calc(var(--r) * 4 + 5px); padding: 0 var(--gutter-r) 0 var(--gutter-l); overflow: clip;
+  background: repeating-linear-gradient(to bottom, var(--blekk) 0 5px, transparent 5px var(--r)) var(--gul); border-bottom: 0; }
+.pris h2 { grid-area: 1 / 1 / 2 / 3; font-size: calc(var(--r) * .84); line-height: var(--r); padding-top: 4px; white-space: nowrap; }
+.pris-sum { font-family: var(--display); color: var(--blaa); font-size: calc(var(--tall) * .27); line-height: .72; white-space: nowrap; height: calc(var(--tall) * .73 + 5px); display: flex; align-items: flex-end; gap: .15em; grid-area: 2 / 2; }
+.pris-sum > * { position: relative; top: -.07em; }
+.pris-sum b { font-weight: 400; font-size: calc(var(--tall)); line-height: .73; letter-spacing: -.03em; }
+.pris-ark { grid-area: 2 / 1; align-self: center; justify-self: start; max-width: 25em; background: var(--papir); padding: 22px 26px 20px; rotate: -1.6deg; }
+.pris-ark .pen { font-size: clamp(1.6rem, 2.1vw, 2.15rem); line-height: 1.12; }
 
 /* ---------- Ingen er like ---------- */
 .print { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 6vw, 96px); align-items: center; padding: clamp(48px, 7vw, 100px) var(--gutter-r) clamp(48px, 7vw, 100px) var(--gutter-l); }
@@ -145,6 +176,25 @@ h3 { font-size: 1.5rem; }
 .print-copy p + p { margin-top: 14px; }
 .print-copy .facts { font-size: 1.06rem; font-weight: 700; border-top: var(--strek); padding-top: 16px; margin-top: 30px; }
 .print-copy .fineprint { font-size: .95rem; }
+
+/* ---------- Tatt på fersk gjerning: kontaktarket med de ekte ---------- */
+.laget { background: var(--blekk); color: var(--papir); display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: clamp(28px, 6vw, 96px); align-items: center; padding: clamp(48px, 7vw, 96px) var(--gutter-r) clamp(48px, 7vw, 96px) var(--gutter-l); }
+.laget h2 { color: var(--gul); }
+.laget-side > p { font-size: 1.2rem; max-width: 32em; margin-top: 18px; }
+.laget-stor img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+/* Tavla de må holde opp */
+.laget-stor figcaption { position: relative; width: 84%; margin: -46px auto 0; background: var(--papir); color: var(--blekk); padding: 12px 18px 14px; text-align: center; font-weight: 600; line-height: 1.2; }
+.laget-stor b { display: block; font-family: var(--display); font-weight: 400; font-size: 2.4rem; line-height: 1; }
+.laget-stor .pen { display: block; margin: 4px 0 3px; font-size: 1.7rem; line-height: 1.05; font-weight: 400; overflow-wrap: anywhere; }
+.laget-film { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin-top: 30px; max-width: 760px; }
+.laget-film.er-faa { grid-template-columns: repeat(auto-fill, minmax(130px, 170px)); }
+.laget-film button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--gul); }
+.laget-film img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.laget-film i { display: block; font: 700 .95rem/1 var(--tekst); padding: 6px 0 2px; }
+.laget-film button:hover i { text-decoration: underline; }
+/* Ringen etter rødpennen, slik fotografen merker det bildet som skal brukes */
+.laget-film [aria-pressed="true"]::after { content: ""; position: absolute; inset: 4% -5% 16%; border: 5px solid #ff4a36; border-radius: 47% 53% 44% 56% / 53% 46% 54% 47%; rotate: -5deg; pointer-events: none; }
+.laget :focus-visible { outline-color: var(--gul); }
 
 /* ---------- Mistenk alle ---------- */
 .suspects { background: var(--blaa); color: var(--hvit); padding: clamp(48px, 7vw, 96px) var(--gutter-r) clamp(44px, 5vw, 72px) var(--gutter-l); }
@@ -214,7 +264,6 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
 .l-hull { fill: none; stroke: rgba(50, 20, 8, .45); stroke-width: 8; stroke-linecap: round; transform: translate(1px, 2.4px); }
 .l-sting { fill: none; stroke: #c4301d; stroke-width: 6.4; stroke-linecap: round; }
 .l-tekst { font-family: var(--hand); text-anchor: middle; fill: url(#traad); stroke: url(#traad); stroke-linejoin: round; filter: drop-shadow(1px 3px 1px rgba(60, 30, 10, .45)); }
-.stitch3d { font-family: var(--hand); font-size: calc(var(--fs, 8) * 1cqw); line-height: .95; text-align: center; text-wrap: balance; overflow-wrap: anywhere; pointer-events: none; background: var(--filt); color: var(--traad); padding: .28em .62em .32em; border-radius: 46% 54% 48% 52% / 56% 48% 52% 44%; outline: .07em dashed var(--penn); outline-offset: -.22em; }
 .stitch3d {
   font-family: var(--hand); font-size: calc(var(--fs, 8) * 1cqw); line-height: .95; letter-spacing: .02em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; pointer-events: none;
   background: var(--filt); color: var(--traad); padding: .28em .62em .32em; box-sizing: border-box;
@@ -329,16 +378,22 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
 .summary .fineprint { color: #453f30; }
 .summary-list { display: flex; flex-direction: column; border-top: var(--strek); }
 .summary-list > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--blekk); }
-.summary-list dt { font-weight: 600; min-width: 0; }
+.summary-list dt { font-weight: 600; flex: none; max-width: 62%; }
 .summary-list dd { text-align: right; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .summary-list .link { font-size: .92rem; padding: 12px 0 12px 12px; margin: -12px 0; }
 .summary-sum { border-top: 0; margin-top: -14px; }
 .summary-sum dd { white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
 .summary-list .summary-total { border-bottom: 0; padding-top: 12px; font-size: 1.4rem; }
+.summary-pen { font-size: 1.35rem; color: #a01608; margin-top: -6px; }
 .summary-total dt, .summary-total dd { font-family: var(--display); font-weight: 400; }
 
-.flow-bar { display: flex; justify-content: center; align-items: center; gap: 12px; background: var(--papir); border-top: var(--strek); padding: 12px var(--gutter-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); }
+.flow-bar { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; background: var(--papir); border-top: var(--strek); padding: 12px var(--gutter-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); }
 .flow-bar .btn { white-space: nowrap; }
+.send-si { flex: 0 0 100%; font-weight: 700; color: var(--penn); line-height: 1.3; }
+.send-si:focus { outline: none; }
+/* Den røde tråden sys langs kanten mens lyden eller videoen sendes */
+.send-traad { position: absolute; left: 0; right: 0; top: -7px; height: 11px; }
+.send-traad::before { content: ""; display: block; height: 100%; width: calc(var(--del, 0) * 100%); min-width: 14px; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(115deg, var(--penn) 0 6px, #8f1408 6px 9px); transition: width .25s linear; }
 .flow-bar > .btn-ghost { margin-right: auto; }
 .flow-bar .btn-next { margin-left: auto; min-height: 58px; font-size: 1.12rem; flex: 0 1 420px; }
 
@@ -362,61 +417,8 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
 .done-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin-bottom: 26px; }
 .done-next .btn, .done-next .fineprint { flex: 0 0 100%; }
 .done-next .btn { flex-basis: auto; }
-.ask-note { margin-bottom: 24px; display: flex; flex-direction: column; gap: 8px; }
-.sms { background: var(--hvit); border-left: 6px solid var(--penn); padding: 12px 16px; max-width: 30em; }
-
-/* ============ HILSEN OG ADRESSE (mottaker) ============ */
-.grview { position: fixed; inset: 0; z-index: 40; background: var(--blekk); display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
-.grview-bar { width: min(100%, 420px); display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--hvit); font-weight: 700; padding: 4px 2px 10px; }
-.grview-bar :focus-visible { outline-color: var(--gul); }
-.grview-body { width: min(100%, 420px); overflow-y: auto; background: var(--rosa); }
-.grview-body, .gr-page { container: hilsen / inline-size; overflow-x: clip; }
-.grview-body { overflow-x: hidden; }
-.gr-page { background: var(--rosa); }
-.gr { display: grid; grid-template-rows: auto 1fr; min-height: 100%; }
-.gr-page .gr { min-height: 100vh; min-height: 100dvh; }
-.gr-wall { position: relative; background: var(--rosa); border-bottom: 5px solid var(--blekk); }
-.gr-brand { position: absolute; left: 20px; top: 16px; z-index: 1; background: var(--rosa); padding: 2px 6px 4px; }
-.gr-hamster { aspect-ratio: 1; max-height: 62svh; width: 100%; }
-.gr-hamster .cut { width: min(80cqw, calc(min(90cqw, 54svh) * (var(--ar)))); margin-bottom: 0; }
-.gr-side { background: var(--gul); padding: 26px 22px 40px; }
-.gr-side > * { max-width: 540px; margin-inline: auto; }
-.gr-closed { display: flex; flex-direction: column; gap: 18px; }
-.gr-closed .btn { align-self: flex-start; }
-.gr-title { font-size: clamp(2.7rem, 13cqw, 5rem); line-height: .92; overflow-wrap: anywhere; }
-.gr-lead { font-size: 1.25rem; font-weight: 600; }
-.gr-open { display: flex; flex-direction: column; gap: 18px; }
-@container hilsen (min-width: 800px) {
-  .gr { grid-template: 1fr / minmax(0, 1fr) minmax(0, 1fr); }
-  .gr-wall { border-bottom: 0; border-right: 5px solid var(--blekk); }
-  .gr-hamster { position: sticky; top: 0; aspect-ratio: auto; height: 100dvh; max-height: none; }
-  .gr-hamster .cut { width: min(84cqw, calc(86dvh * (var(--ar)))); }
-  .gr-side { display: grid; align-content: center; padding: 48px 5cqw; }
-  .gr-side > * { width: 100%; }
-}
-.gr-card { background: var(--papir); padding: 24px 22px; }
-.gr-card:focus, .gr-who:focus { outline: none; }
-.gr-card:focus-visible, .gr-who:focus-visible { outline: 4px solid var(--blekk); outline-offset: 3px; }
-.gr-kind { font-weight: 700; margin-bottom: 10px; }
-.gr-text { font-family: var(--hand); font-size: 1.9rem; line-height: 1.12; overflow-wrap: anywhere; }
-.gr-who { background: var(--blekk); color: var(--papir); padding: 18px 20px 20px; }
-.gr-who-name { color: var(--gul); }
-.gr-open .btn-gul { --f: var(--penn); --t: var(--hvit); }
-.gr-who-label { font-weight: 700; }
-.gr-who-name { font-family: var(--display); font-size: 2.4rem; line-height: 1; margin-top: 4px; overflow-wrap: anywhere; }
-.gr-who img { height: auto; margin-top: 14px; }
-.gr-report { font-size: .98rem; border-top: var(--strek); padding-top: 12px; }
-.gr-report summary { font-weight: 700; cursor: pointer; padding: 8px 0; }
-.gr-report p { margin: 8px 0 12px; }
-.gr-missing { display: flex; flex-direction: column; gap: 20px; max-width: 520px; margin-inline: auto; padding: 24px 22px 40px; }
-.gr-missing .gr-brand { position: static; padding: 0; } .gr-missing .btn { align-self: flex-start; }
-.ask-page { background: var(--gul); }
-.ask-page .gr-title { font-size: clamp(2.5rem, 12vw, 4rem); }
-.ask-name { display: block; }
-.ask-name.is-long { font-size: .7em; line-height: 1; margin-bottom: .12em; }
-.ask { max-width: 480px; margin-inline: auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 26px; padding: 24px 20px 40px; }
-.ask #askBody { display: flex; flex-direction: column; gap: 20px; }
-.ask-form { gap: 20px; }
+.done .prove { margin-bottom: 30px; }
+.ask-note { margin-bottom: 30px; display: flex; flex-direction: column; gap: 8px; }
 
 /* ============ Mindre skjermer ============ */
 @media (max-width: 1080px) {
@@ -431,13 +433,14 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
   .wall { height: auto; padding-top: 14px; background: linear-gradient(var(--gul) calc(14px + var(--rad) * 3), var(--rosa) 0 calc(100% - 150px), var(--gul) 0); }
   .wall-lines i { border-top-width: 4px; font-size: 0; }
   .wall-lines i:nth-child(1) { top: 14px; } .wall-lines i:nth-child(2) { top: calc(14px + var(--rad)); } .wall-lines i:nth-child(3) { top: calc(14px + var(--rad) * 2); } .wall-lines i:nth-child(n+4) { display: none; }
-  .wall h1 { width: 100%; font-size: min(calc(var(--rad) * 1.02), 20vw); }
+  .wall h1 { width: 100%; font-size: calc(min(var(--rad) * 1.02, 20vw) * var(--krymp, 1)); }
   .hero-art { position: relative; left: 0; height: clamp(250px, 40svh, 460px); border-top: 4px solid var(--blekk); }
   .art-lines { display: block; }
   .art-lines i { border-top-width: 4px; padding-top: 4px; font-size: .85rem; }
   .art-lines i:nth-child(1) { top: 14px; } .art-lines i:nth-child(2) { top: calc(25% + 11px); } .art-lines i:nth-child(3) { top: calc(50% + 7px); } .art-lines i:nth-child(4) { top: calc(75% + 4px); }
   .art-lines i:nth-child(5) { bottom: 0; height: auto; border: 0; padding-bottom: 4px; }
   .hero-cut { inset: 14px 44px 0; }
+  .hero-pris { display: block; position: absolute; left: var(--gutter-l); bottom: 8px; z-index: 1; font: 400 1.32rem/.95 var(--hand); rotate: -4deg; }
   .hero-form { position: relative; width: 100%; height: 150px; padding: 0 var(--gutter-r) 0 var(--gutter-l); border-top: 4px solid var(--blekk); gap: 6px; }
   .hero-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .hero-line { flex-direction: column; gap: 9px; }
@@ -451,7 +454,7 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
 @media (max-height: 520px) and (min-width: 700px) {
   .top { min-height: 54px; }
   .hero { --rad: max(66px, calc((100svh - 54px - 26px) / 4)); }
-  .wall h1 { font-size: min(calc(var(--rad) * .98), 11vw); }
+  .wall h1 { font-size: calc(min(var(--rad) * .98, 11vw) * var(--krymp, 1)); }
   .hero-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .hero-field input, .hero-line .btn { height: 50px; min-height: 0; } .hero-line { gap: 8px; } .hero-line .btn { font-size: 1rem; padding-inline: 16px; } .hero-field input { font-size: 1.45rem; padding-inline: 12px 50px; }
   .floor { flex-wrap: wrap; }
@@ -464,21 +467,37 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
   /* Rekka deles i to, så alle får plass på én skjerm */
   .products { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 34px 10px 0; row-gap: 14px; align-items: end; background: none; }
   .product { border-bottom: 4px solid var(--blekk); padding-bottom: 0; }
-  .product img { width: 100%; margin-left: 0; max-height: 128px; object-fit: contain; object-position: 50% 100%; }
+  .product > img { width: 100%; margin-left: 0; max-height: 128px; object-fit: contain; object-position: 50% 100%; }
   .product:nth-child(n+7) { border-bottom: 0; }
   .product[aria-pressed="true"] { transform: none; }
-  .product[aria-pressed="true"] img { transform: scale(1.28); transform-origin: 50% 100%; }
+  .product[aria-pressed="true"] > img, .product[aria-pressed="true"] .er-foto { transform: scale(1.28); transform-origin: 50% 100%; }
   .dossier { grid-template-columns: 38% minmax(0, 1fr); gap: 18px; align-items: start; padding-block: 24px; }
   .dossier-text { display: contents; }
   .dossier h3 { grid-column: 1 / -1; grid-row: 1; font-size: clamp(2rem, 9.4vw, 3.4rem); margin-bottom: -10px; }
   .dossier-line { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 1.15rem; line-height: 1.25; }
   .dossier-photo { grid-row: 3; } .dossier dl { grid-row: 3; margin: 0; }
   .dossier dl > div { display: block; } .dossier dd { line-height: 1.25; } .dossier dd.pen { font-size: 1.4rem; line-height: 1.05; }
-  .dossier .btn { grid-column: 1 / -1; }
+  .dossier .btn { grid-column: 1 / -1; grid-row: 4; }
   .dossier-no { font-size: 1.6rem; padding: 4px 16px 7px; bottom: 8px; }
+
+  .product .er-foto { max-width: 74px; margin: 0 auto 10px; }
+  .product.har-foto { align-self: end; }
+
+  .pris { --r: clamp(56px, 16vw, 124px); --tall: calc((100vw - 40px) / (var(--n, 3) * .62 + .4)); grid-template: calc(var(--r) * 2) calc(var(--r) * 2) auto / 100%; height: auto; padding-bottom: calc(var(--r) * .5); border-bottom: var(--strek); }
+  .pris h2 { grid-area: 1 / 1; line-height: var(--r); white-space: normal; text-wrap: wrap; }
+  .pris-sum { grid-area: 2 / 1; }
+  .pris-ark { grid-area: 3 / 1; margin-top: calc(var(--r) * .5); }
 
   .print { grid-template-columns: 1fr; gap: 28px; }
   .print-art { order: 2; } .print-pic { width: 230px; }
+  /* Kontaktarket blir en filmstripe som rulles bortover */
+  .laget { grid-template-columns: 1fr; gap: 26px; }
+  .laget-side { display: contents; }
+  .laget h2 { order: -2; } .laget-side > p { order: -1; margin-top: -12px; }
+  .laget-stor { max-width: 440px; }
+  .laget-film, .laget-film.er-faa { display: flex; gap: 10px; margin: 0 calc(var(--gutter-r) * -1) 0 calc(var(--gutter-l) * -1); padding: 6px var(--gutter-r) 6px var(--gutter-l); overflow-x: auto; max-width: none; }
+  .laget-film li { flex: 0 0 88px; }
+
   .suspects-head { grid-template-columns: 1fr; margin-bottom: 24px; }
   .suspects h2 { font-size: clamp(3.6rem, 19vw, 8rem); }
   .board-photo { margin-inline: calc(var(--gutter-l) * -1) calc(var(--gutter-r) * -1); }
@@ -511,7 +530,8 @@ body:has(#resume:not([hidden])) .foot { padding-bottom: 104px; }
   .preview-cap span { display: none; } .preview-cap b { margin-right: auto; }
   .preview-cap { padding-inline: var(--gutter-l) var(--gutter-r); }
   .pv-toggle { justify-content: center; }
-  .summary { position: relative; top: 0; order: 2; } .summary-top { grid-template-columns: 112px minmax(0, 1fr); } .summary-print { display: none; }
+  .summary { position: relative; top: 0; }
+  .fstep-split .summary { order: 2; } .summary-top { grid-template-columns: 112px minmax(0, 1fr); } .summary-print { display: none; }
   .flow-top { gap: 4px; padding-inline: 6px 10px; } .flow-close { width: 44px; }
   .flow-steps button { gap: 5px; font-size: .98rem; padding: 0 2px; } .demo-tag { font-size: 1.05rem; padding: 5px 7px 3px; }
   .flow-bar .btn-next { flex: 1 1 auto; }

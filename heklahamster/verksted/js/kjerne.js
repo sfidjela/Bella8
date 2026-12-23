@@ -12,6 +12,34 @@
   V.tid = function (d) { return d ? dag(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
   V.kr = function (n) { return Number(n || 0).toLocaleString('nb-NO') + ' kr'; };
   V.flertall = function (n, en, flere) { return n + ' ' + (n === 1 ? en : flere); };
+  /* Synlige tegn, så æ, é og hjerter teller som ett. */
+  V.tegn = function (t) { return window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter('nb', { granularity: 'grapheme' }).segment(t || ''), function (s) { return s.segment; }) : Array.from(t || ''); };
+  /* Kopierer tekst, og sier fra på knappen. */
+  V.kopier = function (tekst, knapp) {
+    var reserve = function () { var t = document.createElement('textarea'), vert = document.querySelector('dialog[open]') || document.body; t.value = tekst; t.className = 'kun-lest'; vert.appendChild(t); t.select(); var ok = document.execCommand('copy'); t.remove(); if (!ok) throw feil('kopier', 'Fikk ikke kopiert. Hold fingeren på teksten og velg Kopier.'); };
+    return (navigator.clipboard ? navigator.clipboard.writeText(tekst).catch(reserve) : Promise.resolve().then(reserve)).then(function () {
+      if (!knapp) return V.si('Kopiert');
+      var for_ = knapp.dataset.tekst || (knapp.dataset.tekst = knapp.textContent); knapp.textContent = 'Kopiert'; if (knapp.focus) knapp.focus({ preventScroll: true });
+      setTimeout(function () { knapp.textContent = for_; }, 2000);
+    }).catch(V.siFeil);
+  };
+
+  // ---------- Stegene og fristen, sagt med vanlige ord ----------
+  V.stegrekke = ['sjekk', 'hekle', 'brodere', 'pakke', 'sende'];
+  V.steg = {
+    sjekk: { kort: 'Sjekk', gjor: 'Sjekk ordene', skal: 'Ordene skal sjekkes', knapp: 'Ordene er greie', gjort: 'Sjekket' },
+    hekle: { kort: 'Hekle', gjor: 'Hekle', skal: 'Skal hekles', knapp: 'Ferdig heklet', gjort: 'Heklet' },
+    brodere: { kort: 'Brodere', gjor: 'Brodere', skal: 'Skal broderes', knapp: 'Ferdig brodert', gjort: 'Brodert' },
+    pakke: { kort: 'Pakke', gjor: 'Pakke', skal: 'Skal pakkes', knapp: 'Pakket', gjort: 'Pakket' },
+    sende: { kort: 'Sende', gjor: 'Sende', skal: 'Skal sendes', knapp: 'Sendt', gjort: 'Sendt' },
+    sendt: { skal: 'Sendt' }, avbestilt: { skal: 'Avbestilt' }, venter_betaling: { skal: 'Ikke betalt ennå' }
+  };
+  /* Når bestillingen skal være sendt: { tekst, haster }. */
+  V.frist = function (o) {
+    var d = o.dagerIgjen;
+    if (!o.frist) return { tekst: o.harAdresse === false ? 'Fristen begynner når vi har adressen' : 'Ingen frist', haster: false };
+    return { tekst: d < 0 ? V.flertall(-d, 'dag', 'dager') + ' over fristen' : d === 0 ? 'Sendes i dag' : d === 1 ? 'Sendes i morgen' : 'Sendes senest ' + V.dato(o.frist), haster: d <= 1 };
+  };
 
   // ---------- API ----------
   /* Alle feil har .kode, .felt og en melding som kan vises rett til den som jobber. */
@@ -94,38 +122,57 @@
 
   // ---------- Sider ----------
   /* V.side('idag', { tittel: 'I dag', meny: 'I dag', roller: ['eier', 'verksted', 'hekler'], tegn: function (rot, param) {…}, forlat: function () {…} })
-     Adressen er #navn eller #navn/param. tegn() kan gi et løfte. Meny utelates for sider som ikke skal stå i menyen. */
+     Adressen er #navn eller #navn/param. tegn() kan gi et løfte. Meny utelates for sider som ikke skal stå i menyen.
+     under: menypunktet siden hører til. frisk: true henter siden på nytt når fanen kommer frem igjen. */
   V.side = function (navn, s) { V.sider[navn] = s; V.rekkefolge.push(navn); };
   V.ga = function (navn, param) { location.hash = navn + (param ? '/' + encodeURIComponent(param) : ''); };
   V.kan = function (navn) { var s = V.sider[navn]; return !!s && !!V.meg && (!s.roller || s.roller.indexOf(V.meg.rolle) >= 0); };
-  var naa = null, nr = 0;
+  var naa = null, nr = 0, tegnet = 0;
   V.oppdater = function () { return vis(true); };
+  /* Sider med frisk: true hentes på nytt når fanen kommer frem igjen, men ikke mens noen holder på med å skrive eller svare. */
+  function friskOpp() {
+    var a = document.activeElement;
+    if (document.hidden || !V.meg || !naa || !V.sider[naa].frisk || Date.now() - tegnet < 5000 || document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox')) return;
+    vis(true);
+  }
+  document.addEventListener('visibilitychange', friskOpp);
+  window.addEventListener('focus', friskOpp);
   function vis(stille) {
-    var h = location.hash.replace(/^#/, ''), i = h.indexOf('/'), navn = i < 0 ? h : h.slice(0, i), param = i < 0 ? '' : decodeURIComponent(h.slice(i + 1));
+    var h = location.hash.replace(/^#/, ''), i = h.indexOf('/'), navn = i < 0 ? h : h.slice(0, i), param = i < 0 ? '' : h.slice(i + 1);
+    try { param = decodeURIComponent(param); } catch (e) { param = ''; }
     if (/^inviter=/.test(h)) return V.bliMed(h.slice(8));
     if (!V.meg) return V.loggInn();
     if (!V.kan(navn)) { navn = V.rekkefolge.filter(V.kan)[0]; param = ''; }
     var s = V.sider[navn], rot = $('innhold'), min = ++nr;
     if (naa && naa !== navn && V.sider[naa].forlat) V.sider[naa].forlat();
-    var byttet = naa !== navn; naa = navn;
+    var byttet = naa !== navn; naa = navn; tegnet = Date.now();
     document.body.dataset.side = navn; document.title = s.tittel + ' – Verkstedet';
     [].forEach.call(document.querySelectorAll('#meny a'), function (a) { if (a.dataset.side === (s.under || navn)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if ($('merKnapp')) $('merKnapp').classList.toggle('er-her', !!document.querySelector('#merListe [aria-current]'));
     if (!stille) { rot.innerHTML = '<p class="venter">Henter …</p>'; window.scrollTo(0, 0); }
     return Promise.resolve().then(function () { return s.tegn(rot, param); }).then(function () {
       if (min !== nr) return;
       if (!stille && byttet) { var t = rot.querySelector('h1'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } }
     }, function (e) {
       if (min !== nr || e.status === 401) return;
+      if (stille) return V.siFeil(e);
       rot.innerHTML = '<div class="tomt"><h1>Det stoppet opp</h1><p>' + V.esc(e.message) + '</p><button type="button" class="knapp" id="provIgjen">Prøv igjen</button></div>';
       $('provIgjen').onclick = function () { vis(); };
     });
   }
+  /* På mobil ligger menyen nederst. Der er det plass til de fire man bruker mest, og resten ligger under «Mer». */
+  var FORST = ['idag', 'ordrer', 'skann', 'meldinger'];
   V.tegnMeny = function () {
-    $('meny').innerHTML = V.rekkefolge.filter(function (n) { return V.sider[n].meny && V.kan(n); }).map(function (n) {
-      return '<a href="#' + n + '" data-side="' + n + '">' + V.esc(V.sider[n].meny) + '<b class="teller" data-teller="' + n + '" hidden></b></a>';
-    }).join('');
+    var alle = V.rekkefolge.filter(function (n) { return V.sider[n].meny && V.kan(n); });
+    var forst = alle.length > 5 ? FORST.filter(function (n) { return alle.indexOf(n) >= 0; }) : alle, resten = alle.filter(function (n) { return forst.indexOf(n) < 0; });
+    var punkt = function (n) { return '<a href="#' + n + '" data-side="' + n + '">' + V.esc(V.sider[n].meny) + '<b class="teller" data-teller="' + n + '" hidden></b></a>'; };
+    $('meny').innerHTML = forst.map(punkt).join('') + (resten.length ? '<button type="button" class="mer-knapp" id="merKnapp" aria-expanded="false" aria-controls="merListe">Mer</button><div class="mer-liste" id="merListe">' + resten.map(punkt).join('') + '</div>' : '');
+    if (resten.length) $('merKnapp').onclick = function () { mer($('merKnapp').getAttribute('aria-expanded') !== 'true'); };
     $('megNavn').textContent = V.meg ? V.meg.navn : '';
   };
+  function mer(apen) { var k = $('merKnapp'); if (!k) return; k.setAttribute('aria-expanded', apen); $('merListe').classList.toggle('er-apen', apen); if (apen) $('merListe').querySelector('a').focus({ preventScroll: true }); }
+  document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#merKnapp')) mer(false); });
+  document.addEventListener('keydown', function (e) { var k = $('merKnapp'); if (e.key === 'Escape' && k && k.getAttribute('aria-expanded') === 'true') { mer(false); k.focus(); } });
   /* Lite tall ved menypunktet, f.eks. V.teller('meldinger', 3). */
   V.teller = function (navn, n) { var b = document.querySelector('[data-teller="' + navn + '"]'); if (b) { b.hidden = !n; b.textContent = n || ''; } };
 

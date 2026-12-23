@@ -1,6 +1,70 @@
 /* Heklahamster – det som bare den frekke nettsiden trenger. Lastes etter ../js/felles.js. */
 'use strict';
 
+/* ---------- Hamstere fra verkstedet ----------
+   De første har et utklipp uten bakgrunn (cut, i config.js). De som er lagt inn i verkstedet, har ofte bare et vanlig bilde.
+   Da henger det et polaroidbilde på politilinja i stedet: den møtte ikke opp, den sendte bilde. */
+(function () {
+  var GARN = { fersken: '#cf8f86', blaa: '#5d7690', gul: '#c8922f', rosa: '#b0402f' };
+  var felles = HH.applyContent, klippet = {};   // klippet: ferdig beskårne utklipp fra verkstedet, per adresse (null = kan ikke brukes)
+  function tilpass() {
+    var byttet = {};
+    ((HH.innhold && HH.innhold.hamstere) || []).forEach(function (h) { byttet[h.id] = h.bilde || h.utklipp; });
+    Object.keys(HH.known).forEach(function (id) {
+      var p = HH.known[id], m = p.belly;
+      p.belly = { x: +m.x || 50, y: +m.y || 66, w: +m.w || 36 };
+      if (p.added || byttet[id]) p.cut = klippet[p.cutImage] || null;   // nytt bilde: det gamle utklippet passer ikke lenger
+      p.mark = p.mark || 'Se bildet.'; p.alibi = p.alibi || 'Ingen kommentar.'; p.garn = p.garn || GARN[p.tint] || GARN.fersken;
+    });
+    if (!HH.config.products.length) {           // alle er tatt ut: vis dem vi kjenner, men ta ikke imot bestillinger
+      HH.config.products = HH.hamsters.map(function (h) { return HH.known[h.id]; });
+      HH.config.shop = { apen: false, melding: 'Alle hamsterne er opptatt akkurat nå. Kom tilbake om noen dager.' };
+    }
+  }
+  HH.applyContent = function () { felles(); tilpass(); };
+  tilpass();
+
+  /* Klipper bort luften rundt et utklipp, så hamsteren står på gulvet som de andre, og regner om hvor magen er. */
+  function klipp(p) {
+    return new Promise(function (ferdig) {
+      var img = new Image(), src = p.cutImage;
+      img.onerror = function () { klippet[src] = null; ferdig(); };
+      img.onload = function () {
+        klippet[src] = null;
+        try {
+          var W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'), x = c.getContext('2d');
+          c.width = W; c.height = H; x.drawImage(img, 0, 0);
+          var d = x.getImageData(0, 0, W, H).data, l = W, t = H, r = 0, b = 0, n = 0;
+          for (var i = 3, k = 0; i < d.length; i += 4, k++) if (d[i] > 40) {
+            var px = k % W, py = (k - px) / W; n++;
+            if (px < l) l = px; if (px > r) r = px; if (py < t) t = py; if (py > b) b = py;
+          }
+          var w = r - l + 1, h = b - t + 1;
+          if (n && n < W * H * .97) {            // uten gjennomsiktig bakgrunn er det ikke et utklipp, og bildet brukes i stedet
+            c.width = w; c.height = h; x.drawImage(img, -l, -t);
+            // Er det luft rundt, er utklippet laget i samme utsnitt som bildet, og magen kan regnes om. Ellers gjetter vi midt på magen.
+            var luft = w < W * .94 && h < H * .97, m = p.belly;
+            klippet[src] = luft ? { ar: w + ' / ' + h, x: (m.x / 100 * W - l) / w * 100, y: (m.y / 100 * H - t) / h * 100, w: Math.min(80, m.w * W / w * 1.2) } : { ar: w + ' / ' + h, x: 50, y: 72, w: 58 };
+            HH.assets = HH.assets || {}; HH.assets['kutt-' + p.id] = c.toDataURL('image/webp', .9);
+          }
+        } catch (e) { /* da brukes det vanlige bildet */ }
+        ferdig();
+      };
+      img.src = src;
+    });
+  }
+  /* Klargjør utklippene fra verkstedet. Løftet gir true hvis noe må tegnes på nytt. */
+  HH.cutsReady = function (products) {
+    var nye = products.filter(function (p) { return p.cutImage && !(p.cutImage in klippet); });
+    return Promise.all(nye.map(klipp)).then(function () { if (nye.length) tilpass(); return nye.length > 0; });
+  };
+  // Polaroidrammen følger formatet på bildet.
+  document.addEventListener('load', function (e) {
+    var f = e.target.closest && e.target.closest('.er-foto'), i = e.target;
+    if (f && i.naturalWidth) f.style.setProperty('--ar', (100 / (22 + 90 * i.naturalHeight / i.naturalWidth)).toFixed(4));
+  }, true);
+})();
+
 /* ---------- Magelappen: filt som er sydd fast, med bokstaver i tråd ----------
    Tegnes som SVG. Målene regnes ut fra teksten, så lappen aldri blir større enn plassen på magen
    (w og h, i prosent av bildebredden) og skriften blir så stor som mulig. */
@@ -96,10 +160,16 @@ HH.stitchSize = function (product, text) {
   return HH.lappLines(t, product.belly.w, product.belly.w * .7, 11).fs.toFixed(2);
 };
 
-/* Frittstående hamster (uten bakgrunn) med tekst på magen. */
-HH.cutout = function (product, text) {
-  var c = product.cut;
-  return '<span class="cut" data-h="' + product.id + '" style="--ar:' + c.ar + '"><img src="' + HH.config.img('kutt-' + product.id) + '" alt="' + HH.esc(product.name) + ', heklet hamster">' + HH.lapp(c, text, product.id, 'cut-lapp') + '</span>';
+/* Polaroidbilde. inni: det som ligger oppå bildet (magelappen). alt: tom når navnet allerede står ved siden av. */
+HH.polaroid = function (src, name, inni, alt) {
+  return '<span class="cut er-foto" style="--n:' + HH.chars(name).length + '"><span class="foto' + (src ? '' : ' er-tom') + '">' + (src ? '<img src="' + HH.esc(src) + '" alt="' + HH.esc(alt) + '">' : '?') + (inni || '') + '</span><span class="foto-navn" aria-hidden="true">' + HH.esc(name) + '</span></span>';
+};
+/* Hamsteren for seg selv, med tekst på magen: utklipp uten bakgrunn når det finnes, ellers polaroid. */
+HH.cutout = function (product, text, alt) {
+  var c = product.cut, foto = (HH.assets && HH.assets[product.id]) || (product.added ? '' : HH.config.img(product.id));
+  if (alt == null) alt = product.name + ', heklet hamster';
+  if (!c) return HH.polaroid(foto, product.name, HH.lapp(product.belly, text, product.id, 'cut-lapp'), alt);
+  return '<span class="cut" data-h="' + (product.cutImage ? '' : HH.esc(product.id)) + '" style="--ar:' + c.ar + '"><img src="' + HH.esc(HH.config.img('kutt-' + product.id)) + '" alt="' + HH.esc(alt) + '">' + HH.lapp(c, text, product.id, 'cut-lapp') + '</span>';
 };
 /* På denne siden står hamsteren alltid foran politilinja, også i bestillingen og hos mottakeren. */
 HH.hamsterFigure = function (product, text, opts) {
@@ -125,3 +195,31 @@ HH.yarnPrint = function (seed, color) {
   var d = 'M' + pts.join('L') + 'q' + out * 14 + ' 22 ' + out * 4 + ' 38t' + out * 12 + ' 26';
   return '<svg viewBox="0 0 220 250" class="yarn" style="--garn:' + color + ';rotate:' + (lean / 3).toFixed(1) + 'deg"><path class="y1" d="' + d + '"/><path class="y2" d="' + d + '"/></svg>';
 };
+
+/* ---------- Sidene man kommer til fra en lenke (hilsen, adresse, følg saken) ---------- */
+/* Kopierer, og sier fra. Uten utklippstavle vises lenken, så den kan merkes for hånd. */
+HH.copy = function (text, status) {
+  var ok = function () { status.textContent = 'Kopiert.'; };
+  var nei = function () { status.innerHTML = 'Merk og kopier: <span class="selectable">' + HH.esc(text) + '</span>'; };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, nei); else nei();
+};
+/* Hva vi sier når noe ikke lot seg hente. Den som bare skal lese, har ikke skrevet noe som må være trygt. */
+HH.whyNot = function (e) {
+  if (e.kode === 'nett') return navigator.onLine === false ? 'Du er uten nett akkurat nå.' : 'Nettet svikter et sted mellom deg og oss.';
+  return e.kode === 'server' ? 'Noe gikk galt hos oss. Vent litt, og prøv igjen.' : e.message;
+};
+/* Henter noe og tegner det. wait: HTML mens vi venter. Uten kontakt får man vite hvorfor og kan prøve igjen.
+   Kommer nettet tilbake, prøver siden av seg selv. */
+HH.fetchInto = function (root, wait, load, draw) {
+  root.innerHTML = wait;
+  root.setAttribute('aria-busy', 'true');
+  return load().then(function (r) { root.removeAttribute('aria-busy'); draw(r); }, function (e) {
+    root.removeAttribute('aria-busy');
+    root.innerHTML = '<div class="gr-missing">' + HH.brandLine() + '<h1 class="gr-title" tabindex="-1">Vi får ikke kontakt.</h1><p class="gr-lead">' + HH.esc(HH.whyNot(e)) + '</p><button class="btn btn-big" type="button">Prøv igjen</button></div>';
+    var again = function () { window.removeEventListener('online', again); HH.fetchInto(root, wait, load, draw); };
+    root.querySelector('button').addEventListener('click', again);
+    window.addEventListener('online', again);
+    root.querySelector('h1').focus();
+  });
+};
+HH.brandLine = function () { return '<p class="logo gr-brand">heklahamster<span>.</span>no</p>'; };

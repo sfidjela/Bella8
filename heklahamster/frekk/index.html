@@ -9,7 +9,7 @@
 <meta property="og:description" content="Send noen en heklet hamster. Dine ord på magen, en hilsen bak en QR-kode, og navnet ditt bare hvis du vil.">
 <meta property="og:image" content="https://heklahamster.no/frekk/assets/del.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Send noen en heklet hamster de ikke har bedt om. Dine ord på magen, en hilsen bak en QR-kode, og navnet ditt bare hvis du vil. 249 kr.">
+<meta name="description" content="Send noen en heklet hamster de ikke har bedt om. Dine ord på magen, en hilsen bak en QR-kode, og navnet ditt bare hvis du vil. Alt er med i prisen.">
 <title>Heklahamster.no: Ingen ba om dette.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/alive.css">
 <link rel="stylesheet" href="css/scene.css">
-<!-- Strukturerte data. Pris og lagerstatus (offers) legges til når pris er godkjent og varene finnes. -->
+<link rel="stylesheet" href="css/sider.css">
+<!-- Strukturerte data. Pris og lagerstatus (offers) legges til når butikken åpner. -->
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ItemList","name":"Heklahamstere","itemListElement":[
 {"@type":"ListItem","position":1,"item":{"@type":"Product","name":"Skjevehamsteren","description":"Heklet hamster med brodert tekst og hemmelig QR-hilsen. Så ingenting. Så det to steder.","brand":{"@type":"Brand","name":"Heklahamster"}}},
@@ -50,14 +51,17 @@
     <button class="btn btn-small" type="button" data-start>Send en hamster</button>
   </nav>
 </header>
+<!-- Sperrebånd når butikken er stengt i verkstedet. Teksten settes av js/app.js. -->
+<div class="sperret" data-stengt hidden><b>Stengt</b><p></p></div>
 
 <main id="toppen">
   <section class="hero">
     <div class="wall">
       <div class="wall-lines" aria-hidden="true"><i>12 cm</i><i>9</i><i>6</i><i>3</i><i>0</i></div>
-      <h1><span>INGEN</span> <span>BA OM</span> <span>DETTE.</span></h1>
+      <h1 id="heroTitle"><span data-tekst="topp.tittel1">INGEN</span> <span data-tekst="topp.tittel2">BA OM</span> <span data-tekst="topp.tittel3">DETTE.</span></h1>
       <div class="hero-art">
         <div class="art-lines" aria-hidden="true"><i>12 cm</i><i>9</i><i>6</i><i>3</i><i>0</i></div>
+        <p class="hero-pris" id="heroPris" aria-hidden="true"></p>
         <button class="hero-cut" id="heroCut" type="button" aria-label="Bytt til neste hamster"></button>
       </div>
       <form class="hero-form" id="heroForm" novalidate>
@@ -67,7 +71,7 @@
             <input id="heroText" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="go" placeholder="Skriv noe dumt" aria-describedby="heroFine">
             <span class="count" id="heroCount">0/20</span>
           </div>
-          <button class="btn btn-big" type="submit" id="heroGo">Send den til noen</button>
+          <button class="btn btn-big" type="submit" id="heroGo" data-tekst="topp.knapp">Send den til noen</button>
         </div>
       </form>
     </div>
@@ -79,11 +83,20 @@
 
   <section class="lineup" id="hamsterne">
     <div class="lineup-head">
-      <h2>Hvem skal si det?</h2>
-      <p>Hamsteren har ikke gjort noe galt. Den skal bare levere beskjeden din. Trykk på en, så tar den et skritt fram.</p>
+      <h2 data-tekst="rekka.tittel">Hvem skal si det?</h2>
+      <p data-tekst="rekka.tekst">Hamsteren har ikke gjort noe galt. Den skal bare levere beskjeden din. Trykk på en, så tar den et skritt fram.</p>
     </div>
     <div class="products" id="products" role="group" aria-label="Hamsterne på rekke"></div>
     <div class="dossier" id="dossier" aria-live="polite"></div>
+  </section>
+
+  <!-- Prisen er også stilt opp på rekka. Den er den eneste som har tilstått. Tallene settes av js/app.js. -->
+  <section class="pris" id="pris" aria-labelledby="prisTittel">
+    <h2 id="prisTittel" data-tekst="pris.tittel">Prisen har tilstått.</h2>
+    <p class="pris-sum" id="prisSum"></p>
+    <div class="pris-ark">
+      <p class="pen" id="prisOrd"></p>
+    </div>
   </section>
 
   <section class="print">
@@ -92,11 +105,21 @@
       <button class="link" type="button" id="newPrint">Ta avtrykk av en til</button>
     </div>
     <div class="print-copy">
-      <h2>Ingen er like. Det gjør saken vanskelig.</h2>
-      <p>Hver hamster hekles for hånd, rundt og rundt. Derfor får alle sitt eget avtrykk, sitt eget blikk og sin egen måte å stå skjevt på.</p>
-      <p>Velger du Pølsehamsteren, får du en pølsete hamster som aldri har vært sett før. Den på bildet er en slektning.</p>
+      <h2 data-tekst="avtrykk.tittel">Ingen er like. Det gjør saken vanskelig.</h2>
+      <p data-tekst="avtrykk.tekst1">Hver hamster hekles for hånd, rundt og rundt. Derfor får alle sitt eget avtrykk, sitt eget blikk og sin egen måte å stå skjevt på.</p>
+      <p data-tekst="avtrykk.tekst2">Velger du Pølsehamsteren, får du en pølsete hamster som aldri har vært sett før. Den på bildet er en slektning.</p>
       <p class="facts" id="facts"></p>
-      <p class="fineprint" data-demo-note>Bildene er konseptbilder. Hamsterne som faktisk er laget, blir avbildet når de er klare for det.</p>
+      <p class="fineprint" id="konseptNote">Bildene er konseptbilder. Hamsterne som faktisk er laget, blir avbildet når de er klare for det.</p>
+    </div>
+  </section>
+
+  <!-- Ekte hamstere som er laget. Bildene legges inn i verkstedet. Uten bilder finnes ikke delen. -->
+  <section class="laget" id="laget" aria-labelledby="lagetTittel" hidden>
+    <figure class="laget-stor" id="lagetStor" aria-live="polite"></figure>
+    <div class="laget-side">
+      <h2 id="lagetTittel" data-tekst="laget.tittel">Tatt på fersk gjerning.</h2>
+      <p data-tekst="laget.tekst">Disse er ferdig heklet, og de er ekte. Vi rakk å ta bilde før de forsvant ut døra.</p>
+      <ol class="laget-film" id="lagetFilm"></ol>
     </div>
   </section>
 
@@ -113,17 +136,17 @@
         <p class="bevis-lapp pen">Jeg så denne og tenkte på deg. Beklager.</p>
       </div>
       <ol class="scene-caps">
-        <li><h2>Det kommer en pakke.</h2><p>Ingen har bursdag, og ingen har bestilt noe. Oppi ligger det en hamster.</p></li>
-        <li><h2>Den har noe på magen.</h2><p>Det er dine ord, brodert på en lapp. Du har 20 tegn på deg.</p></li>
-        <li><h2>Merkelappen kan snakke.</h2><p>Mottakeren skanner koden og får lese, høre eller se hilsenen din. Du velger om navnet ditt følger med.</p></li>
+        <li><h2 data-tekst="eske.tittel1">Det kommer en pakke.</h2><p data-tekst="eske.tekst1">Ingen har bursdag, og ingen har bestilt noe. Oppi ligger det en hamster.</p></li>
+        <li><h2 data-tekst="eske.tittel2">Den har noe på magen.</h2><p data-tekst="eske.tekst2">Det er dine ord, brodert på en lapp. Du har 20 tegn på deg.</p></li>
+        <li><h2 data-tekst="eske.tittel3">Merkelappen kan snakke.</h2><p data-tekst="eske.tekst3">Mottakeren skanner koden og får lese, høre eller se hilsenen din. Du velger om navnet ditt følger med.</p></li>
       </ol>
     </div>
   </section>
 
   <section class="suspects" aria-labelledby="suspectsTitle">
     <div class="suspects-head">
-      <h2 id="suspectsTitle">Mistenk alle.</h2>
-      <p>Vil du være hemmelig, får mottakeren aldri navnet ditt av oss. Da begynner de å lete selv, og det er her det blir hyggelig. Trykk på en mistenkt for å høre forklaringen.</p>
+      <h2 id="suspectsTitle" data-tekst="mistenkte.tittel">Mistenk alle.</h2>
+      <p data-tekst="mistenkte.tekst">Vil du være hemmelig, får mottakeren aldri navnet ditt av oss. Da begynner de å lete selv, og det er her det blir hyggelig. Trykk på en mistenkt for å høre forklaringen.</p>
     </div>
     <div class="board">
       <div class="board-photo">
@@ -142,14 +165,14 @@
   <section class="honest" id="hvem">
     <img data-img="arbeidsbord" alt="En halvferdig grønn hamster på et arbeidsbord med garnnøster, heklenål og en kopp kaffe" width="1248" height="832" loading="lazy">
     <div class="honest-copy">
-      <h2>Vi legger bort tullet i fire setninger.</h2>
-      <p>Det er en spøk å sende en hamster. Å lage den er en ordentlig jobb. Hamsterne hekles i Norge, og vi starter dette fordi flere som har stått utenfor arbeidslivet, skal ha en jobb å gå til. Vi er helt i starten, og det begynner med at noen sender en hamster.</p>
+      <h2 data-tekst="hvem.tittel">Vi legger bort tullet i fire setninger.</h2>
+      <p data-tekst="hvem.tekst">Det er en spøk å sende en hamster. Å lage den er en ordentlig jobb. Hamsterne hekles i Norge, og vi starter dette fordi flere som har stått utenfor arbeidslivet, skal ha en jobb å gå til. Vi er helt i starten, og det begynner med at noen sender en hamster.</p>
     </div>
   </section>
 
   <section class="ledig">
-    <h2>Her er det en ledig plass.</h2>
-    <p>Hamsteren du sender, er ikke på noen av bildene. Den må møte opp selv.</p>
+    <h2 data-tekst="ledig.tittel">Her er det en ledig plass.</h2>
+    <p data-tekst="ledig.tekst">Hamsteren du sender, er ikke på noen av bildene. Den må møte opp selv.</p>
     <div class="ledig-rad">
       <span class="ledig-ham" data-kutt="glis" aria-hidden="true"></span>
       <div class="ledig-plass">
@@ -165,14 +188,15 @@
 <footer class="foot">
   <div>
     <p class="logo">heklahamster<span>.</span>no</p>
-    <p class="foot-note" data-demo-note>Dette er en konseptdemo. Bildene er illustrasjoner, og ingen betaling eller ekte bestilling behandles.</p>
+    <p class="foot-note" data-demo-note data-tekst="bunn.prove">Vi øver fortsatt. Alle bestillinger er prøver: ingen penger trekkes, og ingen hamster sendes.</p>
+    <p class="foot-note" id="bunnFirma" hidden><span data-firma="navn"></span>, org.nr. <span data-firma="orgnr"></span><br><span data-firma="adresse"></span></p>
   </div>
   <nav class="foot-links" aria-label="Praktisk">
     <a href="../">Vil du heller være hyggelig? Vi har en side for det også.</a>
     <a href="../vilkar.html">Kjøpsvilkår</a>
     <a href="../personvern.html">Personvern</a>
-    <a href="../admin.html" id="adminLink">Ordreoversikt (demo)</a>
-    <span>Kontakt (eksempel): <span class="selectable">hei@heklahamster.no</span></span>
+    <span id="bunnKontakt" hidden>Kontakt: <span data-firma="epost"></span></span>
+    <a href="../verksted/">For oss i verkstedet</a>
   </nav>
 </footer>
 
@@ -188,15 +212,17 @@
       <li><button type="button" data-goto="2"><b>2</b> Tilpass</button></li>
       <li><button type="button" data-goto="3"><b>3</b> Send</button></li>
     </ol>
-    <span class="demo-tag" data-demo-note>Demo</span>
+    <span class="demo-tag" data-demo-note>Prøve</span>
   </header>
 
   <div class="flow-body" id="flowBody">
+    <div class="sperret" data-stengt hidden><b>Stengt</b><p></p></div>
 
     <!-- Steg 1 -->
     <section class="fstep" data-step="1" hidden>
-      <h2 class="fstep-title" tabindex="-1">Hvem tar jobben?</h2>
-      <p class="fstep-lead">Trykk på en hamster. Din blir i slekt med den, men ingen er helt like.</p>
+      <h2 class="fstep-title" tabindex="-1" data-tekst="velg.tittel">Hvem tar jobben?</h2>
+      <p class="err" id="pickErr" role="alert" tabindex="-1" hidden></p>
+      <p class="fstep-lead" data-tekst="velg.tekst">Trykk på en hamster. Din blir i slekt med den, men ingen er helt like.</p>
       <div class="pick" id="pick" role="group" aria-label="Velg hamster"></div>
     </section>
 
@@ -204,12 +230,12 @@
     <section class="fstep fstep-split" data-step="2" hidden>
       <div class="preview" id="preview" aria-live="polite"></div>
       <form class="form" id="form2" novalidate>
-        <h2 class="fstep-title" tabindex="-1">Gi den noe å si.</h2>
+        <h2 class="fstep-title" tabindex="-1" data-tekst="tilpass.tittel">Gi den noe å si.</h2>
 
         <div class="field">
           <label for="emb">Hva skal vi brodere på magen? <span class="plus" id="embPrice"></span></label>
           <input id="emb" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Din lille idiot" aria-describedby="embHelp embErr">
-          <div class="field-meta"><span id="embHelp">Maks 20 tegn. Tomt felt gir naken mage uten tillegg.</span><span class="count" id="embCount">0/20</span></div>
+          <div class="field-meta"><span id="embHelp"></span><span class="count" id="embCount">0/20</span></div>
           <div class="chips" id="embChips" aria-label="Forslag"></div>
           <p class="err" id="embErr" role="alert" hidden></p>
         </div>
@@ -238,7 +264,7 @@
 
           <div class="panel" id="panelVideo" hidden>
             <label class="file" for="videoFile">Ta opp eller velg video</label>
-            <input class="visually-hidden" id="videoFile" type="file" accept="video/*" capture="user" aria-describedby="videoHelp mediaErr">
+            <input class="visually-hidden" id="videoFile" type="file" accept="video/*" aria-describedby="videoHelp mediaErr">
             <p class="field-meta" id="videoHelp"><span>Maks 50 MB. Alt kan bli brukt mot deg.</span></p>
             <div class="media" id="videoPreview" hidden></div>
           </div>
@@ -265,7 +291,7 @@
     <section class="fstep fstep-split" data-step="3" hidden>
       <aside class="summary" id="summary" aria-label="Ordreoppsummering"></aside>
       <form class="form" id="form3" novalidate>
-        <h2 class="fstep-title" tabindex="-1">Hvor skal den dukke opp?</h2>
+        <h2 class="fstep-title" tabindex="-1" data-tekst="send.tittel">Hvor skal den dukke opp?</h2>
 
         <div class="field">
           <label for="toName">Mottakerens navn</label>
@@ -315,7 +341,7 @@
           <p class="field-meta" id="emailHelp"><span>Til kvittering. Mottakeren får aldri se den.</span></p>
           <p class="err" id="emailErr" role="alert" hidden></p>
         </div>
-        <p class="note" id="payNote"></p>
+        <p class="note" id="payNote">Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster sendes.</p>
         <p class="fineprint pay-terms">Når du bestiller, godtar du <a href="../vilkar.html" target="_blank" rel="noopener">kjøpsvilkårene</a>. Slik behandler vi <a href="../personvern.html" target="_blank" rel="noopener">personopplysninger</a>.</p>
       </form>
     </section>
@@ -327,6 +353,8 @@
   </div>
 
   <footer class="flow-bar" id="flowBar">
+    <div class="send-traad" id="sendThread" role="progressbar" aria-label="Hilsenen sendes" aria-valuemin="0" aria-valuemax="100" hidden></div>
+    <p class="send-si" id="sendMsg" role="alert" tabindex="-1" hidden></p>
     <button class="btn btn-ghost" id="flowBack" type="button">← Tilbake</button>
     <button class="btn btn-blaa btn-next" id="flowNext" type="button">Videre</button>
   </footer>
@@ -343,6 +371,8 @@
 <!-- /BODY -->
 
 <script src="../js/vendor/qrcode.js"></script>
+<script src="../js/innhold.js?side=frekk"></script>
+<script>if (/[?&]fersk/.test(location.search)) document.write('<script src="../js/innhold.js?side=frekk&fersk"><\/script>');</script>
 <script src="js/config.js"></script>
 <script src="../js/hamstere.js"></script>
 <script src="../js/felles.js"></script>

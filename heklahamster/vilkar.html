@@ -4,43 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e2e8da">
-<title>Kjøpsvilkår – Heklahamster.no</title>
+<title>Kjøpsvilkår | Heklahamster.no</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
 <link rel="stylesheet" href="css/style.css">
-<style>
-  .jus { max-width: 42em; padding: 48px var(--gutter-r) 80px var(--gutter-l); box-sizing: content-box; margin-inline: auto; }
-  .jus h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); margin-bottom: 20px; }
-  .jus h2 { font-size: 1.45rem; margin: 40px 0 10px; }
-  .jus p + p, .jus ul { margin-top: 12px; }
-  .jus ul { list-style: disc; padding-left: 1.3em; } .jus li + li { margin-top: 6px; }
-  .jus mark { background: var(--ull); color: inherit; padding: 1px 6px; border-radius: 4px; }
-  .jus .utkast { border: 1.5px dashed var(--nype); border-radius: var(--r); padding: 14px 18px; margin-bottom: 28px; }
-</style>
 </head>
 <body>
-<header class="top"><a class="logo" href="./">heklahamster<span>.</span>no</a></header>
+<header class="top"><a class="logo" href="index.html">heklahamster<span>.</span>no</a></header>
 <main class="jus">
 <h1>Kjøpsvilkår</h1>
-<p class="utkast">Utkast. Butikken tar ikke imot ekte bestillinger ennå. Det som er markert, fylles ut når firmaet er registrert.</p>
+<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger. Det som er merket, fylles ut før vi åpner.</p>
 <h2>Hvem du handler med</h2>
-<p><mark>[Firmanavn]</mark>, org.nr. <mark>[000 000 000]</mark><br><mark>[Postadresse]</mark><br>E-post: <mark>hei@heklahamster.no (ikke opprettet ennå)</mark></p>
+<p><span data-firma="navn"><mark>[Firmanavn]</mark></span>, org.nr. <span data-firma="orgnr"><mark>[000 000 000]</mark></span><br><span data-firma="adresse"><mark>[Postadresse]</mark></span><br>E-post: <span data-firma="epost"><mark>[E-postadresse]</mark></span><br>Telefon: <span data-firma="telefon"><mark>[Telefonnummer]</mark></span></p>
 <h2>Hva du kjøper</h2>
-<p>En heklet hamster på omtrent 12 cm, med en personlig hilsen bak en QR-kode og, hvis du vil, dine egne ord på magen. Hver hamster hekles for seg. Den blir derfor litt annerledes enn på bildet, i farge, form og uttrykk.</p>
+<p>En heklet hamster på omtrent <span id="vCm">12</span> cm, med en personlig hilsen bak en kode og, hvis du vil, dine egne ord på magen. Hver hamster hekles for seg. Den blir derfor litt annerledes enn på bildet, i farge, form og uttrykk.</p>
 <p>Hamsteren er pynt for voksne, ikke en leke.</p>
 <h2>Pris og betaling</h2>
-<p>Hamsteren koster 249 kr. Ord på magen koster 79 kr, og frakt i Norge 59 kr. Du ser totalprisen før du betaler. <mark>[Betalingsmåter, og om prisene er med mva.]</mark></p>
+<p id="vPris"><b>449 kr, alt er med.</b> Det gjelder hamsteren, ordene på magen, hilsenen og frakten i Norge. Det kommer ingenting i tillegg.</p>
+<p>Du ser prisen før du bestiller. <span data-firma="mva"><mark>[Om prisen er med merverdiavgift.]</mark></span> <mark>[Hvordan du betaler, og når pengene trekkes.]</mark></p>
 <h2>Levering</h2>
-<p>Vi sender innen 5 virkedager. Har du bedt oss spørre mottakeren om adressen, regnes tiden fra vi har fått den. Blir vi forsinket, sier vi fra, og du har de rettighetene forbrukerkjøpsloven gir.</p>
+<p>Vi sender til adresser i Norge, innen <span id="vDager">5 virkedager</span> fra du har bestilt. Har du bedt oss spørre mottakeren om adressen, regnes tiden fra vi har fått den. På siden «Følg bestillingen» ser du hvilken dag den sendes senest, og når den er sendt.</p>
+<p>Blir vi forsinket, sier vi fra, og du har de rettighetene forbrukerkjøpsloven gir.</p>
+<h2>Endre eller avbestille</h2>
+<p>På siden «Følg bestillingen» kan du selv endre ordene og avbestille, helt til vi begynner å brodere. Adressen kan du rette til hamsteren er pakket. Lenken til siden får du når du bestiller.</p>
 <h2>Angrerett</h2>
-<p>En hamster med dine egne ord på magen lages etter din bestilling og får et tydelig personlig preg. <strong>Da gjelder ikke angreretten</strong>, etter angrerettloven § 22. Du kan likevel skrive til oss og endre eller avbestille helt til vi har begynt å brodere.</p>
+<p>En hamster med dine egne ord på magen lages etter din bestilling og får et tydelig personlig preg. <strong>Da gjelder ikke angreretten</strong>, etter angrerettloven § 22. Det er derfor vi lar deg avbestille helt til vi begynner å brodere.</p>
 <p>Kjøper du en hamster uten ord på magen, har du 14 dagers angrerett fra du eller mottakeren får pakken. Skriv til oss, så får du skjemaet og returadressen. <mark>[Legg ved angreskjema, og avklar hvem som betaler returen.]</mark></p>
 <h2>Hvis noe er galt</h2>
 <p>Skriv til oss så snart du kan, gjerne med et bilde. Er det en feil ved varen, kan du klage etter forbrukerkjøpsloven. Fristen er minst to måneder fra du oppdaget feilen, og senest to år etter at du fikk varen, eller fem år for varer som er ment å vare vesentlig lenger.</p>
-<p>Blir vi ikke enige, kan du be Forbrukertilsynet om hjelp på <a href="https://www.forbrukertilsynet.no">forbrukertilsynet.no</a>.</p>
+<p>Blir vi ikke enige, kan du be Forbrukertilsynet om hjelp på <a href="https://www.forbrukertilsynet.no" rel="noopener">forbrukertilsynet.no</a>.</p>
 <h2>Hva du kan skrive</h2>
-<p>Hilsenen er ditt ansvar. Vi lager ikke hamstere med trusler, trakassering eller hat, og vi fjerner slike hilsener hvis noen sier fra. Er bestillingen betalt, får du pengene tilbake.</p>
+<p>Vi leser ordene på magen før vi broderer dem. Vi lager ikke hamstere med trusler, trakassering eller hat.</p>
+<p>Hilsenen er ditt ansvar, og den åpner vi ikke. Sier mottakeren fra om at den er ubehagelig, ser vi på den, og da kan den bli fjernet. Kan vi ikke lage en hamster du har betalt for, får du pengene tilbake.</p>
 </main>
+<script src="js/innhold.js?side=varm"></script>
+<script src="js/config.js"></script>
+<script src="js/hamstere.js"></script>
+<script src="js/felles.js"></script>
+<script>
+(function () {
+  var c = HH.config;
+  if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
+  document.getElementById('vCm').textContent = c.sizeCm;
+  document.getElementById('vDager').textContent = c.shipWithinDays + (c.shipWithinDays === 1 ? ' virkedag' : ' virkedager');
+  if (c.allInclusive) document.querySelector('#vPris b').textContent = c.priceNok + ' kr, alt er med.';
+  else document.getElementById('vPris').textContent = 'En hamster med hilsen koster ' + c.priceNok + ' kr.' + (c.embroideryPriceNok ? ' Ord på magen koster ' + c.embroideryPriceNok + ' kr.' : ' Ordene på magen er med.') + (c.shippingNok ? ' Frakt i Norge koster ' + c.shippingNok + ' kr.' : ' Frakten i Norge er med.');
+})();
+</script>
 </body>
 </html>

@@ -11,6 +11,7 @@ HH.applyContent = function () {
     c.shipWithinDays = i.levering.virkedager; c.shipLatest = i.levering.senest; c.sizeCm = i.storrelseCm;
     c.embroiderySuggestions = i.forslag; c.shop = i.butikk; c.company = i.firma; c.made = i.laget;
     c.paymentEnabled = i.betaling.aktiv; c.demo = !i.betaling.aktiv;
+    if (i.firma && i.firma.epost) c.contactEmail = i.firma.epost;
   }
   c.allInclusive = !c.embroideryPriceNok && !c.shippingNok;
   // Alle hamstere vi kjenner, også de som er tatt ut av butikken: en gammel hilsen skal fortsatt vise riktig hamster.
@@ -18,13 +19,13 @@ HH.applyContent = function () {
   HH.hamsters.forEach(function (h) { kjent[h.id] = Object.assign({ line: '' }, h, c.hamsterTexts[h.id]); });
   var rekke = HH.hamsters.map(function (h) { return h.id; });
   if (i) rekke = i.hamstere.map(function (h) {
-    var p = kjent[h.id] || { id: h.id, tint: h.farge || 'fersken', line: '', added: true };
+    var p = kjent[h.id] || { id: h.id, tint: /^[a-z]{2,12}$/.test(h.farge || '') ? h.farge : 'fersken', line: '', added: true };
     p.name = h.navn;
     p.nameHtml = HH.esc(h.navn).replace(/(.{3,})(hamsteren)$/, '$1&shy;$2');
-    if (h.bilde) { HH.assets = HH.assets || {}; HH.assets[h.id] = h.bilde; delete p.model; }     // nytt bilde: 3D-modellen passer ikke lenger
+    if (HH.safeImg(h.bilde)) { HH.assets = HH.assets || {}; HH.assets[h.id] = h.bilde; delete p.model; delete p.look; }     // nytt bilde: 3D-modellen og utsnittene passer ikke lenger
     if (h.mage) p.belly = h.mage;
     if (h.bred) p.bred = h.bred;
-    p.cutImage = h.utklipp || null;
+    p.cutImage = HH.safeImg(h.utklipp) || null;
     p.belly = p.belly || { x: 50, y: 66, w: 36 };
     Object.keys(h.tekst || {}).forEach(function (k) { if (h.tekst[k]) p[k] = h.tekst[k]; });
     kjent[h.id] = p;
@@ -38,6 +39,8 @@ HH.esc = function (s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 };
+/* Bare bilder fra vårt eget nettsted. Alt annet blir tomt. */
+HH.safeImg = function (url) { return /^\/(bilder|assets)\/[\w./-]+$/.test(url || '') ? url : ''; };
 HH.applyContent();
 
 /* Tekster som er endret i verkstedet. Elementer merket data-tekst="nøkkel" får ny tekst; linjeskift blir <br>. */
@@ -49,6 +52,20 @@ HH.applyTexts = function (root) {
   });
 };
 HH.applyTexts();
+
+/* Firmaopplysningene fra verkstedet. <span data-firma="navn"> beholder det som står der til feltet er fylt inn. */
+HH.applyCompany = function (root) {
+  var f = HH.config.company || {}, e = HH.esc;
+  var epost = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(f.epost || '') ? f.epost : '';
+  var v = {
+    navn: e(f.navn), orgnr: e(String(f.orgnr || '').replace(/(\d{3})(?=\d)/g, '$1 ')), telefon: e(f.telefon),
+    adresse: f.adresse && f.sted ? e(f.adresse + ', ' + ((f.postnr || '') + ' ' + f.sted).trim()) : '',
+    epost: epost && '<a href="mailto:' + e(epost) + '">' + e(epost) + '</a>',
+    mva: f.orgnr ? (f.mva ? 'Merverdiavgift er med i prisen.' : 'Vi er ikke registrert for merverdiavgift, så det er ingen avgift i prisen.') : ''
+  };
+  (root || document).querySelectorAll('[data-firma]').forEach(function (el) { if (v[el.dataset.firma]) el.innerHTML = v[el.dataset.firma]; });
+};
+HH.applyCompany();
 
 /* Prisen for en bestilling. Serveren regner ut den samme, og det er den som gjelder. */
 HH.priceOf = function (draft) {
@@ -66,7 +83,7 @@ HH.productOf = function (id, name, image) {
   var p = HH.known[id];
   if (!p) {
     p = HH.known[id] = { id: id, name: name || 'Hamsteren din', nameHtml: HH.esc(name || 'Hamsteren din'), line: '', tint: 'fersken', belly: { x: 50, y: 66, w: 36 }, added: true };
-    if (image) { HH.assets = HH.assets || {}; HH.assets[id] = image; }
+    if (HH.safeImg(image)) { HH.assets = HH.assets || {}; HH.assets[id] = image; }
   }
   return p;
 };
@@ -102,8 +119,37 @@ HH.hamsterFigure = function (product, embroidery, opts) {
   var b = product.belly;
   var text = embroidery || '';
   return '<figure class="hamster tint-' + product.tint + (opts.cls ? ' ' + opts.cls : '') + '">' +
-    '<img src="' + HH.config.img(product.id) + '" alt="' + HH.esc(product.name) + ', heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
+    '<img src="' + HH.esc(HH.config.img(product.id)) + '" alt="' + HH.esc(product.name) + ', heklet hamster" width="800" height="1000"' + (opts.lazy ? ' loading="lazy"' : '') + '>' +
     '<span class="stitch" data-stitch style="left:' + b.x + '%;top:' + b.y + '%;max-width:' + b.w + '%;width:max-content;--fs:' + HH.stitchSize(product, text) + '"' + (text ? '' : ' hidden') + '>' + HH.esc(text) + '</span>' +
     '</figure>';
 };
 
+/* Sidene som åpnes med en lenke (hilsen, adresse, bestilling): henter, og sier fra når det ikke går.
+   hent() gir et løfte. tegn(svar) tegner siden. Kommer nettet tilbake, prøver vi igjen av oss selv. */
+HH.openLink = function (root, hent, tegn, trygt) {
+  root.innerHTML = '<p class="venter" role="status"></p>';
+  var sakte = setTimeout(function () { var v = root.querySelector('.venter'); if (v) v.textContent = 'Henter …'; }, 600);
+  function igjen() { window.removeEventListener('online', igjen); HH.openLink(root, hent, tegn, trygt); }
+  return hent().then(function (svar) { clearTimeout(sakte); tegn(svar); }, function (e) {
+    clearTimeout(sakte);
+    var nett = e.kode === 'nett';
+    root.innerHTML = '<div class="gr gr-missing"><h1 class="gr-title" tabindex="-1">' + (nett ? 'Vi får ikke kontakt' : 'Det stoppet opp') + '</h1>' +
+      '<p>' + HH.esc(nett ? 'Sjekk at du har nett, og prøv igjen.' + (trygt ? ' ' + trygt : '') : e.kode === 'for_mange' ? e.message : 'Feilen ligger hos oss. Vent litt, og prøv igjen.' + (trygt ? ' ' + trygt : '')) + '</p>' +
+      '<button class="btn btn-blaa btn-big" type="button" data-igjen>Prøv igjen</button></div>';
+    root.querySelector('[data-igjen]').addEventListener('click', igjen);
+    root.querySelector('h1').focus({ preventScroll: true });
+    if (nett) window.addEventListener('online', igjen);
+  });
+};
+
+/* Knapper med data-kopier kopierer lenken i feltet rett foran. Går ikke det, merkes teksten så den kan kopieres for hånd. */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-kopier]'); if (!b) return;
+  var felt = document.getElementById(b.dataset.kopier), for_ = b.dataset.tekstFor || (b.dataset.tekstFor = b.textContent);
+  var si = function (t) { b.textContent = t; clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = for_; }, 3000); };
+  var merk = function () { felt.focus(); felt.select(); si('Merket. Kopier den nå'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(felt.value).then(function () { si('Kopiert'); }, merk); else merk();
+});
+HH.copyField = function (id, url, knapp) {
+  return '<p class="kopi"><input id="' + id + '" type="text" readonly value="' + HH.esc(url) + '" aria-label="Lenken"><button class="btn" type="button" data-kopier="' + id + '">' + HH.esc(knapp) + '</button></p>';
+};

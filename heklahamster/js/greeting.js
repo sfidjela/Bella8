@@ -113,9 +113,10 @@
     return { w: 9, annet: b };   // emoji og andre skrifttegn vises som de er
   }
   function ordbredde(tegnene) { return tegnene.reduce(function (s, t) { return s + t.w + 1.5; }, -1.5); }
-  // Alle måter å dele ordene på linjer. Teksten er høyst 20 tegn, så det er få.
+  // Alle måter å dele ordene på linjer. Teksten er høyst 20 tegn, så det er få. Er det likevel mange ord, slås de siste sammen på én linje.
   function delinger(ord) {
     if (ord.length === 1) return [[ord]];
+    if (ord.length > 10) return [ord.reduce(function (l, o, i) { if (i % 4) l[l.length - 1].push(o); else l.push([o]); return l; }, [])];
     return delinger(ord.slice(1)).reduce(function (ut, l) {
       ut.push([[ord[0]]].concat(l), [[ord[0]].concat(l[0])].concat(l.slice(1))); return ut;
     }, []);
@@ -182,34 +183,79 @@
   function notFound(root, opts) {
     root.innerHTML =
       '<div class="gr gr-missing">' +
-        '<p class="eyebrow">Heklahamster.no</p>' +
         '<h1 class="gr-title">Vi fant ingen hilsen her</h1>' +
-        '<p>Lenken er feil, eller hilsenen er slettet. Skann QR-koden på hamsteren en gang til.</p>' +
-        (HH.config.demo ? '<p class="note">Demo: hilsener lagres foreløpig bare i nettleseren de ble laget i, så de kan ikke åpnes fra en annen enhet ennå.</p>' : '') +
+        '<p>Skann koden på hamsteren en gang til. Virker det fortsatt ikke, er hilsenen slettet eller bestillingen avbestilt.</p>' +
         '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Til heklahamster.no</a>' +
       '</div>';
   }
 
-  /* opts: { homeHref, onHome } */
+  /* Avspilleren for lyd: én tråd som sys mens stemmen snakker. Dra i den for å spole.
+     Lenken til filen virker i to timer. Er den gått ut, henter vi en ny (fornyUrl) og fortsetter der vi var. */
+  function klokke(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function avspiller(root, el, fornyUrl) {
+    var knapp = root.querySelector('[data-spill]'), traad = root.querySelector('[data-spol]'), tid = root.querySelector('[data-tid]'), feil = root.querySelector('[data-mediefeil]');
+    var fornyet = false, drar = false, maaler = false;
+    function lengde() { return isFinite(el.duration) && el.duration > 0 ? el.duration : 0; } 
+    function tegn() {
+      if (!knapp || maaler) return;
+      var l = lengde(), n = el.currentTime || 0;
+      knapp.textContent = el.paused ? (n > 0 && !el.ended ? 'Fortsett' : el.ended ? 'Hør en gang til' : 'Hør hilsenen') : 'Pause';
+      if (!drar) { traad.value = l ? Math.round(n / l * 1000) : 0; }
+      traad.disabled = !l;
+      traad.style.setProperty('--sydd', traad.value / 10 + '%');
+      traad.setAttribute('aria-valuetext', klokke(n) + (l ? ' av ' + klokke(l) : ''));
+      tid.textContent = klokke(n) + (l ? ' / ' + klokke(l) : '');
+    }
+    function spill() { if (maaler) { maaler = false; el.currentTime = 0; } var p = el.play(); if (p && p.catch) p.catch(function () { tegn(); }); }   // sier telefonen nei, står knappen der fortsatt
+    if (knapp) {
+      knapp.addEventListener('click', function () { if (el.paused) spill(); else el.pause(); });
+      traad.addEventListener('input', function () { drar = true; if (lengde()) el.currentTime = traad.value / 1000 * lengde(); tegn(); });
+      traad.addEventListener('change', function () { drar = false; });
+      // Opptak rett fra nettleseren mangler ofte lengden. Den blir kjent når vi hopper til slutten og tilbake.
+      el.addEventListener('loadedmetadata', function () { if (el.duration === Infinity && el.paused) { maaler = true; el.currentTime = 1e7; } });
+      ['durationchange', 'timeupdate', 'seeked'].forEach(function (h) { el.addEventListener(h, function () { if (maaler && lengde()) { maaler = false; el.currentTime = 0; } }); });
+      ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange', 'seeked'].forEach(function (h) { el.addEventListener(h, tegn); });
+      tegn();
+    }
+    el.addEventListener('playing', function () { feil.hidden = true; fornyet = false; });
+    el.addEventListener('error', function () {
+      var her = el.currentTime || 0, spilte = !el.paused;
+      if (fornyet || !fornyUrl) {
+        feil.textContent = navigator.onLine === false ? 'Du er uten nett akkurat nå. Prøv igjen når du er på nett.' : 'Denne telefonen klarer ikke å spille av filen. Prøv lenken på en annen telefon eller en datamaskin.';
+        feil.hidden = false; return;
+      }
+      fornyet = true;
+      fornyUrl().then(function (url) {
+        if (!url) throw new Error();
+        el.src = url; el.load();
+        el.addEventListener('loadedmetadata', function () { if (her) el.currentTime = her; }, { once: true });
+        if (spilte || her) spill();
+      }).catch(function () { fornyet = false; feil.textContent = 'Vi får ikke hentet hilsenen akkurat nå. Sjekk nettet, og prøv igjen.'; feil.hidden = false; });
+    });
+    return spill;
+  }
+
+  /* data: { greeting, mediaUrl }. opts: { homeHref, onHome, fornyUrl, prove (avsenderen ser på sin egen) } */
   HH.renderGreeting = function (root, data, opts) {
     opts = opts || {};
     if (!data || !data.greeting) { notFound(root, opts); bindHome(root, opts); return; }
 
-    var g = data.greeting;
-    var product = HH.product(g.productId) || HH.config.products[0];
-    var mediaUrl = data.media ? URL.createObjectURL(data.media) : '';
+    var g = data.greeting, type = /^(lyd|video)$/.test(g.type) ? g.type : 'tekst';
+    var product = HH.productOf(g.productId, g.productName, g.image);
+    var mediaUrl = data.mediaUrl || '', feilfelt = '<p class="err" data-mediefeil role="alert" hidden></p>';
 
     var body;
-    if (g.type === 'lyd') {
-      body = mediaUrl
-        ? '<p class="gr-kind">Lydhilsen</p><audio id="grAudio" controls preload="metadata" src="' + mediaUrl + '"></audio>'
-        : '<p class="gr-text">Lydhilsenen ble dessverre borte på veien.</p>';
-    } else if (g.type === 'video') {
-      body = mediaUrl
-        ? '<p class="gr-kind">Videohilsen</p><video id="grVideo" controls playsinline preload="metadata" src="' + mediaUrl + '"></video>'
-        : '<p class="gr-text">Videohilsenen ble dessverre borte på veien.</p>';
+    if (type !== 'tekst' && !mediaUrl) {
+      body = '<p class="gr-text">' + (type === 'lyd' ? 'Lyden' : 'Videoen') + ' er dessverre borte. Men noen tenkte på deg, og det gjelder fortsatt.</p>';
+    } else if (type === 'lyd') {
+      body = '<div class="gr-lyd"><audio id="grAudio" preload="metadata" src="' + esc(mediaUrl) + '"></audio>' +
+        '<button class="btn btn-blaa btn-big" type="button" data-spill>Hør hilsenen</button>' +
+        '<input class="gr-spol" type="range" min="0" max="1000" value="0" step="1" aria-label="Hvor i hilsenen" data-spol>' +
+        '<span class="gr-tid" data-tid aria-hidden="true"></span></div>' + feilfelt;
+    } else if (type === 'video') {
+      body = '<video id="grVideo" controls playsinline preload="metadata" src="' + esc(mediaUrl) + '"></video>' + feilfelt;
     } else {
-      body = '<p class="gr-text">' + esc(g.text || 'Noen tenker på deg.').replace(/\n/g, '<br>') + '</p>';
+      body = '<p class="gr-text' + (HH.chars(g.text || '').length > 160 ? ' er-lang' : '') + '">' + esc(g.text || 'Noen tenker på deg.').replace(/\n/g, '<br>') + '</p>';
     }
 
     var who = g.revealSender && g.senderName
@@ -221,34 +267,36 @@
         '<section class="gr-closed" id="grClosed">' +
           '<div class="gr-motiv">' + HH.korsstingHamster() + '</div>' +
           '<div class="gr-duk"><h1 class="korssting" data-korssting="NOEN|TENKER|PÅ DEG">Noen tenker på deg</h1>' +
-          '<p class="gr-lead">Derfor fikk du en hamster. Det følger en hilsen med.</p>' +
-          '<button class="btn btn-blaa btn-big" type="button" id="grOpen">Åpne hilsenen</button>' +
+          '<p class="gr-lead">Derfor fikk du en hamster. Det følger en ' + ({ lyd: 'stemme', video: 'film' }[type] || 'hilsen') + ' med.</p>' +
+          '<button class="btn btn-blaa btn-big" type="button" id="grOpen">' + ({ lyd: 'Hør hilsenen', video: 'Se hilsenen' }[type] || 'Åpne hilsenen') + '</button>' +
           '<p class="gr-brand">heklahamster.no</p></div>' +
         '</section>' +
         '<section class="gr-open" id="grOpened" tabindex="-1" aria-label="Hilsenen til deg" hidden>' +
           HH.hamsterFigure(product, g.embroidery, { cls: 'gr-hamster' }) +
-          '<div class="gr-ord"><div class="gr-card">' + body + '</div>' +
+          '<div class="gr-ord"><div class="gr-card gr-' + type + '">' + body + '</div>' +
           '<button class="btn btn-big" type="button" id="grWhoBtn">Hvem er den fra?</button>' +
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
           '<div class="gr-slutt"><p>Hamsteren din er heklet for seg, i Norge. Ingen andre har en som er helt lik.</p>' +
           '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
+          (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. Et menneske ser på saken.</p>' :
           '<details class="gr-report">' +
             '<summary>Meld fra om denne hilsenen</summary>' +
-            '<p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så ser et menneske på saken.</p>' +
-            '<button class="btn btn-small" type="button" id="grReport">Meld fra</button>' +
+            '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så ser et menneske på saken.</p>' +
+            '<div class="field"><label for="grGrunn">Vil du si hvorfor?</label><textarea id="grGrunn" rows="2" maxlength="500" placeholder="Du kan også la det stå tomt"></textarea></div>' +
+            '<button class="btn" type="submit" id="grReport">Meld fra</button></form>' +
             '<p id="grReportStatus" role="status"></p>' +
-          '</details></div></div>' +
+          '</details>') + '</div></div>' +
         '</section>' +
       '</div>';
 
     HH.korssting(root);
     HH.broder(root);
     var $ = function (id) { return root.querySelector('#' + id); };
+    var media = $('grAudio') || $('grVideo'), spill = media && avspiller(root, media, opts.fornyUrl);
     $('grOpen').addEventListener('click', function () {
       $('grClosed').hidden = true;
       $('grOpened').hidden = false;
-      var media = $('grAudio') || $('grVideo');
-      if (media) { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
+      if (spill) spill();        // må skje i selve trykket, ellers sier iPhone nei
       root.scrollTop = 0; window.scrollTo(0, 0);
       $('grOpened').focus({ preventScroll: true });
     });
@@ -257,12 +305,13 @@
       $('grWho').hidden = false;
       $('grWho').focus({ preventScroll: true });
     });
-    $('grReport').addEventListener('click', function () {
-      HH.store.reportGreeting(g.token);
-      $('grReport').hidden = true;
-      $('grReportStatus').textContent = HH.config.demo
-        ? 'Registrert i demoen. Når butikken er live går meldingen til ' + HH.config.contactEmail + '.'
-        : 'Takk. Vi ser på saken.';
+    if ($('grReportForm')) $('grReportForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = $('grReport'), status = $('grReportStatus');
+      b.disabled = true; status.textContent = 'Sender …';
+      HH.store.reportGreeting(g.token, $('grGrunn').value.trim()).then(function () {
+        $('grReportForm').hidden = true; status.textContent = 'Takk for at du sa fra. Et menneske ser på saken.';
+      }, function (err) { b.disabled = false; status.textContent = err.kode === 'nett' ? 'Vi får ikke kontakt akkurat nå. Prøv en gang til.' : err.message; });
     });
     bindHome(root, opts);
   };
