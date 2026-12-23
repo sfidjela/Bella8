@@ -1,0 +1,7 @@
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob: https://wtfjeflnyuofarpopzjy.supabase.co; connect-src 'self' blob: data: https://wtfjeflnyuofarpopzjy.supabase.co https://ws.geonorge.no; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'

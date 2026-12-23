@@ -9,12 +9,12 @@ HH.config = {
 
   // FUNKSJONSFLAGG
   paymentEnabled: false,      // Ikke sett til true før Vipps/Stripe er konfigurert og godkjent.
-  demo: true,                 // Viser demo-merking og lagrer alt lokalt i nettleseren.
+  demo: true,                 // Prøvebestillinger: lagres, men ingen penger trekkes og ingen hamster sendes.
 
-  // PRIS (besluttet 16.11.2026)
-  priceNok: 249,             // hamster med QR-hilsen
-  embroideryPriceNok: 79,     // tillegg for brodering
-  shippingNok: 59,            // frakt i hele Norge
+  // PRIS (besluttet 23.12.2026): 449 kr alt inkludert. Endres i verkstedet. Tallene her brukes bare hvis serveren ikke svarer.
+  priceNok: 449,
+  embroideryPriceNok: 0,      // 0 = ordene på magen er med i prisen
+  shippingNok: 0,             // 0 = frakten er med i prisen
 
   // PRODUKTFAKTA
   sizeCm: 12,
@@ -22,18 +22,14 @@ HH.config = {
 
   // Adresseoppslag: Kartverkets åpne adresseregister. Tom streng slår det av.
   addressApi: 'https://ws.geonorge.no/adresser/v1/sok',
-  priceIsPlaceholder: false,
 
-  // GRENSER – må også valideres på serveren når backend kobles til.
+  // GRENSER – serveren har sine egne (supabase/migrations/02_butikk.sql).
   embroideryMax: 20,
   greetingTextMax: 500,
   audioMaxSeconds: 60,
   audioMaxBytes: 10 * 1024 * 1024,
   videoMaxBytes: 50 * 1024 * 1024,
 
-  // QR-lenker. Tom streng = samme mappe som nettsiden (hilsen.html#<token>).
-  greetingBaseUrl: '',
-  addressBaseUrl: '',         // tilsvarende for adresse.html#<token>
   // Settes til true av forhåndsvisningsbygget, der alt ligger i én fil.
   singleFile: false,
 

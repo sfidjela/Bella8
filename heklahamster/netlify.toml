@@ -1,4 +1,17 @@
-# Publisering av demoen på Netlify. Hele nettstedet ligger bak en kode (netlify/edge-functions/kode.js).
+# Publisering på Netlify. Porten (netlify/edge-functions/port.js) krever kode for butikken og sender /api/ videre til Supabase.
 [build]
   command = "sh tools/build-site.sh"
   publish = "dist"
+
+# Bildene som er lagt inn i verkstedet.
+[[redirects]]
+  from = "/bilder/*"
+  to = "https://wtfjeflnyuofarpopzjy.supabase.co/storage/v1/object/public/bilder/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin.html"
+  to = "/verksted/"
+  status = 302
+  force = true

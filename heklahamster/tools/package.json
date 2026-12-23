@@ -1,0 +1,7 @@
+{
+  "name": "heklahamster-verktoy",
+  "private": true,
+  "type": "module",
+  "description": "Bare til utvikling: kjører nettsidene, API-et og en liten Supabase-etterligning lokalt.",
+  "dependencies": { "postgres": "3.4.7" }
+}

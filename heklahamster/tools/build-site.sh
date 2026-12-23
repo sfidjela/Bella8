@@ -3,8 +3,9 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir -p dist
-cp index.html hilsen.html adresse.html admin.html vilkar.html personvern.html products.json dist/
+cp index.html hilsen.html adresse.html vilkar.html personvern.html products.json dist/
+[ -f bestilling.html ] && cp bestilling.html dist/
 cp -R css js assets frekk dist/   # frekk/ er den andre nettsiden, med felles js/ og assets/
-# Demoen skal ikke indekseres av søkemotorer.
-printf '/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n' > dist/_headers
+[ -d verksted ] && cp -R verksted dist/
+cp tools/hoder.txt dist/_headers
 echo "dist/ er klar: $(du -sh dist | cut -f1)"

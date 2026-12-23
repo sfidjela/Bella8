@@ -1,39 +1,26 @@
 /* Heklahamster – datalag.
-   Hele nettsiden snakker kun med HH.store. I dag lagres alt lokalt i nettleseren (demo).
-   Når Supabase kobles til, byttes innmaten i disse funksjonene ut – resten av koden står urørt.
-   Se docs/supabase-schema.sql for tabellene funksjonene er tenkt å gå mot. */
+   Nettsidene snakker bare med HH.store. Kladden ligger i nettleseren til den er sendt. Alt annet går til /api/ (se docs/backend.md).
+   Forhåndsvisningen i én fil bruker js/store-lokal.js i stedet. */
 'use strict';
 (function () {
   var BRAND = HH.config.brand || 'varm';
-  var DRAFT_KEY = 'hh_draft_v1' + (BRAND === 'varm' ? '' : '_' + BRAND);   // hver nettside har sin egen kladd
-  var DRAFT_MEDIA = 'draft-media' + (BRAND === 'varm' ? '' : '-' + BRAND);
-  var ORDERS_KEY = 'hh_orders_v1';
-  var mem = {};          // reserve når nettleseren blokkerer lagring
-  var dbPromise = null;
+  var NAVN = BRAND === 'varm' ? '' : '-' + BRAND;      // hver nettside har sin egen kladd
+  var DRAFT_KEY = 'hh_kladd' + NAVN, REF_KEY = 'hh_ref' + NAVN, MEDIA_KEY = 'fil' + NAVN;
+  var ROT = BRAND === 'varm' ? '' : '../';
+  var mem = {}, dbPromise = null;                        // mem: reserve når nettleseren blokkerer lagring
 
-  function lsGet(key) {
-    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : (mem[key] || null); }
-    catch (e) { return mem[key] || null; }
-  }
-  function lsSet(key, value) {
-    mem[key] = value;
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* privat modus e.l. */ }
-  }
-  function lsDel(key) {
-    delete mem[key];
-    try { localStorage.removeItem(key); } catch (e) { /* ignorer */ }
-  }
+  function lsGet(key) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : (mem[key] || null); } catch (e) { return mem[key] || null; } }
+  function lsSet(key, value) { mem[key] = value; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* privat modus e.l. */ } }
+  function lsDel(key) { delete mem[key]; try { localStorage.removeItem(key); } catch (e) { /* ignorer */ } }
 
-  // IndexedDB brukes til hilsener og lyd-/videofiler (for store for localStorage).
+  // Lyd og video er for store for localStorage.
   function db() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise(function (resolve) {
+    if (!dbPromise) dbPromise = new Promise(function (resolve) {
       try {
-        var req = indexedDB.open('heklahamster', 1);
+        var req = indexedDB.open('hh', 1);
         req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
         req.onsuccess = function () { resolve(req.result); };
-        req.onerror = function () { resolve(null); };
-        req.onblocked = function () { resolve(null); };
+        req.onerror = req.onblocked = function () { resolve(null); };
       } catch (e) { resolve(null); }
     });
     return dbPromise;
@@ -43,146 +30,122 @@
       if (!d) return undefined;
       return new Promise(function (resolve) {
         try {
-          var tx = d.transaction('kv', mode);
-          var req = fn(tx.objectStore('kv'));
+          var tx = d.transaction('kv', mode), req = fn(tx.objectStore('kv'));
           tx.oncomplete = function () { resolve(req && req.result); };
           tx.onerror = tx.onabort = function () { resolve(undefined); };
         } catch (e) { resolve(undefined); }
       });
     });
   }
-  function kvPut(key, value) { mem['kv:' + key] = value; return kv('readwrite', function (s) { return s.put(value, key); }); }
-  function kvGet(key) {
-    return kv('readonly', function (s) { return s.get(key); }).then(function (v) {
-      return v === undefined ? (mem['kv:' + key] || null) : v;
-    });
-  }
-  function kvDel(key) { delete mem['kv:' + key]; return kv('readwrite', function (s) { return s.delete(key); }); }
 
-  /* Uforutsigbar nøkkel: 128 bit fra nettleserens kryptografiske generator.
-     I produksjon skal nøkkelen lages på serveren. */
-  function randomToken() {
-    var bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  /* Alle feil fra HH.store har .kode (f.eks. 'pris_endret'), .felt (hvilket felt det gjelder) og en melding kunden kan lese. */
+  function feil(kode, melding, felt, status) { var e = new Error(melding); e.kode = kode; e.felt = felt || ''; e.status = status || 0; return e; }
+  function api(vei, data) {
+    var ctrl = window.AbortController ? new AbortController() : null, t = ctrl && setTimeout(function () { ctrl.abort(); }, 25000);
+    return fetch(ROT + 'api/' + vei, {
+      method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer',
+      signal: ctrl ? ctrl.signal : undefined, headers: data ? { 'content-type': 'application/json', 'x-hh': '1' } : {}
+    }).catch(function () {
+      throw feil('nett', navigator.onLine === false ? 'Du er uten nett akkurat nå. Det du har skrevet er trygt.' : 'Vi får ikke kontakt akkurat nå. Det du har skrevet er trygt. Prøv en gang til.');
+    }).then(function (r) {
+      return r.json().catch(function () { throw feil('server', 'Noe gikk galt hos oss. Det du har skrevet er trygt. Prøv en gang til.', '', r.status); }).then(function (j) {
+        if (r.ok) return j;
+        var f = j.feil || {};
+        throw feil(f.kode || 'server', f.melding || 'Noe gikk galt hos oss. Prøv en gang til.', f.felt, r.status);
+      });
+    }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+  }
+  // Ukjent eller utløpt lenke er et svar, ikke en feil. Alt annet (uten nett, serverfeil) må vises som det.
+  function ellerNull(e) { if (e.status === 404) return null; throw e; }
+  var erNokkel = function (t) { return /^[0-9a-f]{32}$/.test(t || ''); };
+
+  HH.mimeOf = function (file) {
+    var t = String(file.type || '').split(';')[0].toLowerCase();
+    if (t) return t;
+    var ende = (String(file.name || '').match(/\.(\w+)$/) || [])[1];
+    return ({ m4a: 'audio/mp4', mp3: 'audio/mpeg', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', amr: 'audio/amr', mov: 'video/quicktime', mp4: 'video/mp4', webm: 'video/webm', '3gp': 'video/3gpp' })[(ende || '').toLowerCase()] || '';
+  };
+
+  // Rett fra nettleseren til fillageret, med fremdrift. En fil som er kommet frem, sendes ikke på nytt om bestillingen må prøves igjen.
+  var sendt = { file: null, id: null };
+  function lastOpp(type, file, onProgress) {
+    if (sendt.file === file && sendt.id) return Promise.resolve(sendt.id);
+    return api('opplasting', { type: type, mime: HH.mimeOf(file), storrelse: file.size }).then(function (o) {
+      return new Promise(function (resolve, reject) {
+        var x = new XMLHttpRequest();
+        x.open('PUT', o.url);
+        x.setRequestHeader('content-type', o.mime);
+        x.upload.onprogress = function (e) { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+        x.onload = function () { if (x.status >= 200 && x.status < 300) { sendt = { file: file, id: o.id }; resolve(o.id); } else reject(feil('opplasting', 'Filen kom ikke frem. Prøv en gang til.', 'hilsen', x.status)); };
+        x.onerror = x.ontimeout = x.onabort = function () { reject(feil('nett', 'Forbindelsen ble brutt mens filen ble sendt. Prøv en gang til.', 'hilsen')); };
+        x.send(file);
+      });
+    });
   }
 
   HH.store = {
     // ----- Kladd (det kunden holder på å fylle ut) -----
     loadDraft: function () { return lsGet(DRAFT_KEY); },
     saveDraft: function (draft) { lsSet(DRAFT_KEY, draft); },
-    clearDraft: function () { lsDel(DRAFT_KEY); return kvDel(DRAFT_MEDIA); },
-    saveDraftMedia: function (file) { return file ? kvPut(DRAFT_MEDIA, file) : kvDel(DRAFT_MEDIA); },
-    loadDraftMedia: function () { return kvGet(DRAFT_MEDIA); },
+    clearDraft: function () { lsDel(DRAFT_KEY); lsDel(REF_KEY); return HH.store.saveDraftMedia(null); },
+    saveDraftMedia: function (file) { mem[MEDIA_KEY] = file; return kv('readwrite', function (s) { return file ? s.put(file, MEDIA_KEY) : s.delete(MEDIA_KEY); }); },
+    loadDraftMedia: function () { return kv('readonly', function (s) { return s.get(MEDIA_KEY); }).then(function (v) { return v === undefined ? (mem[MEDIA_KEY] || null) : v; }); },
 
-    /* ----- Opprett ordre -----
-       Senere: POST til server → ordrekladd → betalingslenke → webhook markerer betalt.
-       Leveringsadresse og hilsen lagres hver for seg: hilsensiden får aldri adressen. */
-    createOrder: function (draft, mediaFile) {
-      var token = randomToken();
-      var orderId = 'DEMO-' + token.slice(0, 6).toUpperCase();
-      var now = new Date().toISOString();
-
-      var greeting = {
-        token: token, brand: BRAND,
-        productId: draft.product,
-        embroidery: draft.embroidery,
-        type: draft.greetType,                       // 'tekst' | 'lyd' | 'video'
-        text: draft.greetType === 'tekst' ? draft.greetText : '',
-        revealSender: !!draft.reveal,
-        senderName: draft.reveal ? draft.senderName : '',  // lagres ikke når avsender er hemmelig
-        createdAt: now
-      };
-      var ask = draft.addrMode === 'spor';
-      var price = HH.priceOf(draft);
-      var order = {
-        id: orderId, brand: BRAND, createdAt: now,
-        // Status i produksjon: venter_betaling → betalt → brodert → sendt. «paid» settes kun av betalings-webhook.
-        status: ask ? 'venter_adresse' : 'ny', paid: false,
-        productId: draft.product, embroidery: draft.embroidery,
-        priceNok: price.total, priceLines: price,
-        greetingToken: token, greetingType: draft.greetType,
-        recipient: ask
-          ? { name: draft.toName, phone: draft.toPhone, address: '', zip: '', city: '' }
-          : { name: draft.toName, address: draft.toAddress, zip: draft.toZip, city: draft.toCity },
-        addressToken: ask ? randomToken() : '',     // egen nøkkel til «skriv adressen din»-siden
-        buyerEmail: draft.email
-      };
-
-      var orders = lsGet(ORDERS_KEY) || [];
-      orders.push(order);
-      lsSet(ORDERS_KEY, orders);
-
-      var saves = [kvPut('greeting-' + token, greeting)];
-      if (mediaFile && greeting.type !== 'tekst') saves.push(kvPut('media-' + token, mediaFile));
-      return Promise.all(saves).then(function () { return { order: order, greeting: greeting }; });
+    /* ----- Bestill -----
+       opts.onProgress(0–1) mens lyd eller video sendes. Avvises med en feil som har .kode, .felt og en lesbar melding.
+       Samme innhold sendt to ganger (dobbelttrykk, dårlig nett) gir samme bestilling. */
+    createOrder: function (draft, mediaFile, opts) {
+      opts = opts || {};
+      var spor = draft.addrMode === 'spor', type = draft.greetType;
+      return (type === 'tekst' ? Promise.resolve(null) : lastOpp(type, mediaFile, opts.onProgress)).then(function (fil) {
+        var inn = {
+          side: BRAND, hamster: draft.product, brodering: draft.embroidery, visteSum: HH.priceOf(draft).total, epost: draft.email,
+          hilsen: { type: type, tekst: type === 'tekst' ? draft.greetText : '', opplasting: fil, visAvsender: !!draft.reveal, avsender: draft.reveal ? draft.senderName : '' },
+          mottaker: spor ? { modus: 'spor', navn: draft.toName, mobil: draft.toPhone } : { modus: 'har', navn: draft.toName, adresse: draft.toAddress, postnr: draft.toZip, sted: draft.toCity }
+        };
+        var innhold = JSON.stringify(inn), ref = lsGet(REF_KEY);
+        if (!ref || ref.innhold !== innhold) {
+          ref = { innhold: innhold, id: crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); }) };
+          lsSet(REF_KEY, ref);
+        }
+        inn.klientRef = ref.id;
+        return api('bestilling', inn);
+      }).then(function (r) {
+        lsDel(REF_KEY); sendt = { file: null, id: null };
+        return {
+          order: { id: r.nr, brand: r.side, createdAt: r.opprettet, test: r.prove, productId: r.hamster, embroidery: r.brodering, priceNok: r.pris.sum,
+            priceLines: { base: r.pris.hamster, embroidery: r.pris.brodering, shipping: r.pris.frakt, total: r.pris.sum },
+            greetingToken: r.hilsenNokkel, greetingType: r.hilsen.type, addressToken: r.adresseNokkel || '', orderToken: r.bestillingNokkel,
+            recipient: { name: r.mottaker.navn, phone: r.mottaker.mobil || '' }, buyerEmail: draft.email, dueDate: r.frist },
+          greeting: { token: r.hilsenNokkel, brand: r.side, productId: r.hamster, embroidery: r.brodering, type: r.hilsen.type, text: r.hilsen.tekst, revealSender: r.hilsen.visAvsender, senderName: r.hilsen.avsender }
+        };
+      }).catch(function (e) { if (e.kode === 'opplasting') sendt = { file: null, id: null }; throw e; });
     },
+    /* Prisen er endret mens kunden handlet: hent den nye, og tegn oppsummeringen på nytt. */
+    refreshContent: function () { return api('innhold?side=' + BRAND).then(function (i) { HH.innhold = i; HH.applyContent(); return i; }); },
 
-    /* ----- Hent hilsen for mottaker -----
-       Senere: kall til serverfunksjon som slår opp på token. Tabellen skal ikke kunne listes. */
+    // ----- Mottakeren -----
+    /* null når lenken ikke finnes. Avvises når vi ikke får kontakt, så siden kan si det som det er. */
     getGreeting: function (token) {
-      if (!/^[0-9a-f]{32}$/.test(token || '')) return Promise.resolve(null);
-      return kvGet('greeting-' + token).then(function (g) {
-        if (!g) return null;
-        if (g.type === 'tekst') return { greeting: g, media: null };
-        return kvGet('media-' + token).then(function (m) { return { greeting: g, media: m || null }; });
-      });
+      if (!erNokkel(token)) return Promise.resolve(null);
+      return api('hilsen', { nokkel: token }).then(function (h) {
+        return { mediaUrl: h.medieUrl || '', greeting: { token: token, brand: h.side, productId: h.hamster, productName: h.hamsterNavn, image: h.bilde, embroidery: h.brodering,
+          type: h.type, text: h.tekst, revealSender: h.visAvsender, senderName: h.avsender, reported: h.meldt } };
+      }, ellerNull);
     },
-
-    /* ----- Ordreoversikt (admin) -----
-       Senere: krever innlogging, og leses fra tabellen «orders» på serveren. */
-    listOrders: function () { return (lsGet(ORDERS_KEY) || []).slice().reverse(); },
-    updateOrder: function (id, patch) {
-      var orders = lsGet(ORDERS_KEY) || [], found = null;
-      orders.forEach(function (o) { if (o.id === id) { Object.assign(o, patch); found = o; } });
-      lsSet(ORDERS_KEY, orders);
-      return found;
-    },
-    /* Finn ordre fra ordrenummer, hilsenlenke eller skannet QR-kode. */
-    findOrder: function (text) {
-      var q = String(text || '').trim(), m = q.match(/[0-9a-f]{32}/);
-      var orders = lsGet(ORDERS_KEY) || [];
-      for (var i = 0; i < orders.length; i++) {
-        if ((m && orders[i].greetingToken === m[0]) || orders[i].id.toLowerCase() === q.toLowerCase()) return orders[i];
-      }
-      return null;
-    },
-
-    /* ----- Mottakeren skriver adressen sin selv -----
-       Siden får bare fornavnet. Ingenting om avsender, hamster eller hilsen. */
+    reportGreeting: function (token, reason) { return api('hilsen/meld', { nokkel: token, grunn: reason || '' }); },
     getAddressRequest: function (token) {
-      if (!/^[0-9a-f]{32}$/.test(token || '')) return null;
-      var o = (lsGet(ORDERS_KEY) || []).filter(function (x) { return x.addressToken === token; })[0];
-      return o ? { firstName: String(o.recipient.name || '').split(' ')[0], done: !!o.recipient.address } : null;
+      if (!erNokkel(token)) return Promise.resolve(null);
+      return api('adresse', { nokkel: token }).then(function (r) { return { firstName: r.fornavn, done: r.ferdig }; }, ellerNull);
     },
-    saveAddress: function (token, addr) {
-      var orders = lsGet(ORDERS_KEY) || [], ok = false;
-      orders.forEach(function (o) {
-        if (o.addressToken !== token) return;
-        o.recipient.address = addr.address; o.recipient.zip = addr.zip; o.recipient.city = addr.city;
-        if (o.status === 'venter_adresse') o.status = 'ny';
-        ok = true;
-      });
-      lsSet(ORDERS_KEY, orders);
-      return ok;
-    },
-    addressUrl: function (token) {
-      var base = HH.config.addressBaseUrl;
-      if (!base) { try { base = new URL('adresse.html', location.href).href.split('#')[0]; } catch (e) { base = 'adresse.html'; } }
-      return base + '#' + token;
-    },
+    saveAddress: function (token, addr) { return api('adresse/lagre', { nokkel: token, adresse: addr.address, postnr: addr.zip, sted: addr.city }); },
 
-    /* ----- Meld fra om hilsen (misbruk / sletting) – lagres lokalt i demo ----- */
-    reportGreeting: function (token) { return kvPut('report-' + token, { at: new Date().toISOString() }); },
+    // ----- Kjøperen følger med på bestillingen sin (bestilling.html#<nøkkel>) -----
+    getOrder: function (token) { return erNokkel(token) ? api('min', { nokkel: token }).catch(ellerNull) : Promise.resolve(null); },
+    changeOrder: function (token, endring) { return api('min/endre', Object.assign({ nokkel: token }, endring)); },
 
-    /* brand: hvilken nettside hilsenen hører til. Ordreoversikten i roten skriver ut lapper for begge. */
-    greetingUrl: function (token, brand) {
-      var base = HH.config.greetingBaseUrl;
-      if (!base) {
-        try { base = new URL((brand && brand !== BRAND ? brand + '/' : '') + 'hilsen.html', location.href).href.split('#')[0]; }
-        catch (e) { base = 'hilsen.html'; }
-      }
-      return base + '#' + token;
-    }
+    greetingUrl: function (token) { return new URL('hilsen.html', location.href).href.split('#')[0] + '#' + token; },
+    addressUrl: function (token) { return new URL('adresse.html', location.href).href.split('#')[0] + '#' + token; },
+    orderUrl: function (token) { return new URL('bestilling.html', location.href).href.split('#')[0] + '#' + token; }
   };
 })();

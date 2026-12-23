@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Verkstedet</title>
+<link rel="stylesheet" href="css/verksted.css">
+<link rel="stylesheet" href="css/nettside.css">
+</head>
+<body class="er-ute">
+<header class="topp"><a class="merke" href="#idag">Verkstedet</a><nav id="meny" aria-label="Verkstedet"></nav>
+  <p class="meg"><span id="megNavn"></span> <button type="button" id="loggUt">Logg ut</button></p></header>
+<main id="innhold"></main>
+<section class="dor" id="dor" hidden><div id="dorInnhold"></div></section>
+<div class="beskjed" id="beskjed" role="status" aria-live="polite" hidden></div>
+<script src="../js/vendor/qrcode.js"></script>
+<script src="js/kjerne.js"></script>
+<!-- Ordrene: idag.js, ordrer.js, skann.js, utskrift.js, meldinger.js, folk.js, tall.js -->
+<script src="js/idag.js"></script>
+<script src="js/ordrer.js"></script>
+<script src="js/skann.js"></script>
+<script src="js/utskrift.js"></script>
+<!-- Nettsiden: laget.js, hamstere.js, nettsiden.js -->
+<script src="js/laget.js"></script>
+<script src="js/hamstere.js"></script>
+<script src="js/nettsiden.js"></script>
+<script src="js/meldinger.js"></script>
+<script src="js/tall.js"></script>
+<script src="js/folk.js"></script>
+</body>
+</html>

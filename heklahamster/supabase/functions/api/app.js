@@ -1,0 +1,243 @@
+// Heklahamster – serverfunksjonen «api». Tynn med vilje: reglene ligger i databasen (supabase/migrations).
+// Her: hvem spør, hvor ofte, og filer. Samme kode kjører hos Supabase (index.ts) og lokalt (tools/lokal.mjs).
+
+const DØGN = 86400;
+const MIME = { lyd: /^audio\/[\w.+-]+$/, video: /^video\/[\w.+-]+$/ };
+const MAKS = { lyd: 10 * 1024 * 1024, video: 50 * 1024 * 1024 };
+const BILDE = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+
+class Feil extends Error {
+  constructor(status, kode, melding, felt = '', ekstra = {}) { super(melding); Object.assign(this, { status, kode, felt, ekstra }); }
+}
+const svar = (data, status = 200, hoder = {}) => new Response(JSON.stringify(data), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...hoder }
+});
+// Kodene databasen svarer med, og hva nettleseren skal få.
+const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409 };
+
+/* sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til. */
+export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
+  const kall = async (rad) => { const r = await rad; return r[0]?.r ?? null; };
+  const brems = async (ip, hva, maks, sekunder) => {
+    const ok = await kall(sql`select hh.hit(${hva + ':' + ip}, ${maks}, ${sekunder}) as r`);
+    if (!ok) throw new Feil(429, 'for_mange', 'Det gikk litt fort. Vent et par minutter og prøv igjen.');
+  };
+
+  async function sendEpost() {
+    if (!epost) return;
+    for (const m of await kall(sql`select hh.mail_take() as r`) || []) {
+      const feil = await epost(m).then(() => null, (e) => String(e?.message || e));
+      await sql`select hh.mail_done(${m.id}::uuid, ${feil})`;
+    }
+  }
+  async function slettFiler(stier) { if (stier?.length) await lager.slett('hilsener', stier); }
+  const medFil = async (h) => {
+    if (h.mediePath) h.medieUrl = await lager.les('hilsener', h.mediePath, 2 * 3600);
+    delete h.mediePath;
+    return h;
+  };
+
+  const ruter = {
+    // ---------- Nettsidene ----------
+    'GET innhold': async ({ url }) => svar(await kall(sql`select hh.public_content(${url.searchParams.get('side') === 'frekk' ? 'frekk' : 'varm'}) as r`)),
+
+    'POST opplasting': async ({ ip, inn }) => {
+      await brems(ip, 'fil', 20, 600);
+      const mime = String(inn.mime || '').split(';')[0].trim().toLowerCase(), type = inn.type === 'video' ? 'video' : 'lyd';
+      if (!MIME[type].test(mime)) throw new Feil(400, 'filtype', type === 'lyd' ? 'Dette er ikke en lydfil. Prøv en annen.' : 'Dette er ikke en video. Prøv en annen.', 'hilsen');
+      if (!(inn.storrelse > 0) || inn.storrelse > MAKS[type]) throw new Feil(400, 'for_stor', 'Filen er for stor.', 'hilsen');
+      const sti = crypto.randomUUID() + '/' + crypto.randomUUID();
+      const id = await kall(sql`insert into hh.uploads (path, kind) values (${sti}, ${type}) returning id as r`);
+      return svar({ id, url: await lager.skriv('hilsener', sti), mime });
+    },
+    'POST bestilling': async ({ ip, inn }) => {
+      await brems(ip, 'bestill', 15, 600);
+      const r = await kall(sql`select hh.create_order(${sql.json(inn)}) as r`);
+      senere(sendEpost());
+      return svar(r, 201);
+    },
+
+    // ---------- Mottakeren. Nøkkelen sendes i kroppen, aldri i adressen, så den ikke havner i logger. ----------
+    'POST hilsen': async ({ ip, inn }) => {
+      await brems(ip, 'les', 120, 600);
+      const h = await kall(sql`select hh.open_greeting(${String(inn.nokkel || '')}) as r`);
+      if (!h) throw new Feil(404, 'lenke', 'Vi fant ikke denne hilsenen.');
+      return svar(await medFil(h));
+    },
+    'POST hilsen/meld': async ({ ip, inn }) => {
+      await brems(ip, 'meld', 10, 600);
+      if (!await kall(sql`select hh.report_greeting(${String(inn.nokkel || '')}, ${String(inn.grunn || '')}) as r`)) throw new Feil(404, 'lenke', 'Vi fant ikke denne hilsenen.');
+      return svar({ ok: true });
+    },
+    'POST adresse': async ({ ip, inn }) => {
+      await brems(ip, 'les', 120, 600);
+      const r = await kall(sql`select hh.address_request(${String(inn.nokkel || '')}) as r`);
+      if (!r) throw new Feil(404, 'lenke', 'Denne lenken virker ikke.');
+      return svar(r);
+    },
+    'POST adresse/lagre': async ({ ip, inn }) => {
+      await brems(ip, 'skriv', 30, 600);
+      await kall(sql`select hh.save_address(${String(inn.nokkel || '')}, ${sql.json(inn)}) as r`);
+      return svar({ ok: true });
+    },
+
+    // ---------- Kjøperen ----------
+    'POST min': async ({ ip, inn }) => {
+      await brems(ip, 'les', 120, 600);
+      const r = await kall(sql`select hh.buyer_view(${String(inn.nokkel || '')}) as r`);
+      if (!r) throw new Feil(404, 'lenke', 'Vi fant ikke bestillingen.');
+      return svar(r);
+    },
+    'POST min/endre': async ({ ip, inn }) => {
+      await brems(ip, 'skriv', 30, 600);
+      const { nokkel, ...endring } = inn;
+      const r = await kall(sql`select hh.buyer_change(${String(nokkel || '')}, ${sql.json(endring)}) as r`);
+      senere(sendEpost());
+      return svar(r);
+    },
+
+    // ---------- Inn og ut av verkstedet ----------
+    'POST inn': async ({ ip, inn }) => {
+      const e = String(inn.epost || '').trim().toLowerCase();
+      await brems(ip, 'inn', 15, 900);
+      await brems(e.slice(0, 120), 'inn-epost', 10, 900);
+      const kjent = await kall(sql`select hh.login_name(${e}) as r`);
+      const bruker = await auth.sjekk(e, String(inn.passord || ''));
+      if (!kjent || bruker !== kjent) throw new Feil(401, 'feil_passord', 'E-posten eller passordet stemmer ikke.');
+      return start(bruker);
+    },
+    'POST ut': async ({ okt }) => { await sql`select hh.session_end(${okt})`; return svar({ ok: true }, 200, { 'x-hh-okt': 'slett' }); },
+    'GET meg': async ({ okt }) => {
+      const r = okt && await kall(sql`select hh.me(${okt}) as r`);
+      if (!r) throw new Feil(401, 'logg_inn', 'Logg inn for å fortsette.');
+      return svar(r);
+    },
+    'POST invitasjon': async ({ ip, inn }) => {
+      await brems(ip, 'inv', 20, 900);
+      return svar(await kall(sql`select hh.invite_check(${String(inn.kode || '')}) as r`));
+    },
+    'POST invitasjon/bruk': async ({ ip, inn }) => {
+      await brems(ip, 'inv', 20, 900);
+      const kode = String(inn.kode || ''), passord = String(inn.passord || '');
+      if (passord.length < 10) throw new Feil(400, 'mangler', 'Passordet må ha minst ti tegn. Tre–fire ord etter hverandre er fint.', 'passord');
+      if (passord.length > 72) throw new Feil(400, 'for_langt', 'Passordet kan ha høyst 72 tegn.', 'passord');
+      const b = await kall(sql`select hh.invite_begin(${kode}, ${String(inn.epost || '')}) as r`);
+      if (b.bruker) await auth.nyttPassord(b.bruker, passord);
+      else b.bruker = await auth.opprett(b.epost, passord);
+      await kall(sql`select hh.invite_finish(${kode}, ${b.bruker}::uuid, ${String(inn.navn || '')}, ${b.epost}) as r`);
+      return start(b.bruker);
+    },
+
+    'POST rydd': async ({ req }) => {
+      const n = req.headers.get('x-hh-rydd') || '';
+      if (n.length < 20 || !await kall(sql`select (hh.setting('rydd') #>> '{}') = ${n} as r`)) throw new Feil(403, 'ingen_tilgang', 'Nei.');
+      const r = await kall(sql`select hh.tidy() as r`);
+      await slettFiler(r.slettFiler);
+      await sendEpost();
+      return svar({ slettet: r.slettFiler.length });
+    }
+  };
+
+  async function start(bruker) {
+    const okt = await kall(sql`select hh.session_start(${bruker}::uuid) as r`);
+    return svar(await kall(sql`select hh.me(${okt}) as r`), 200, { 'x-hh-okt': okt });
+  }
+
+  async function verksted(handling, { okt, inn }) {
+    if (handling === 'bilde') {        // plass til et nytt bilde i den åpne bøtta
+      const meg = okt && await kall(sql`select hh.me(${okt}) as r`);
+      if (!meg) throw new Feil(401, 'logg_inn', 'Du er logget ut. Logg inn igjen.');
+      const ende = BILDE[inn.mime];
+      if (!ende) throw new Feil(400, 'filtype', 'Bruk et vanlig bilde (JPG, PNG eller WebP).', 'bilde');
+      const sti = new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + ende;
+      return svar({ path: sti, url: await lager.skriv('bilder', sti), bilde: '/bilder/' + sti });
+    }
+    const r = await kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`);
+    if (r?.mediePath !== undefined) return svar(await medFil(r));
+    if (r?.slettFiler) { await slettFiler(r.slettFiler); delete r.slettFiler; }
+    if (['steg', 'avbestill', 'melding_ny'].includes(handling)) senere(sendEpost());
+    return svar(r);
+  }
+
+  return async function app(req) {
+    const url = new URL(req.url), sti = url.pathname.replace(/^.*?\/api\//, '').replace(/\/+$/, '');
+    try {
+      const rydd = sti === 'rydd';
+      if (!rydd && !await kall(sql`select hh.door_ok(${req.headers.get('x-hh-dor') || ''}) as r`)) throw new Feil(403, 'ingen_tilgang', 'Bruk nettsiden.');
+      let inn = {};
+      if (req.method === 'POST') {
+        const tekst = await req.text();
+        if (tekst.length > 65536) throw new Feil(413, 'for_stor', 'Det var for mye på én gang.');
+        try { inn = tekst ? JSON.parse(tekst) : {}; } catch { throw new Feil(400, 'ugyldig', 'Vi forsto ikke det nettsiden sendte. Last siden på nytt.'); }
+        if (!inn || typeof inn !== 'object' || Array.isArray(inn)) throw new Feil(400, 'ugyldig', 'Vi forsto ikke det nettsiden sendte. Last siden på nytt.');
+      }
+      const k = { req, url, inn, ip: req.headers.get('x-hh-ip') || 'ukjent', okt: req.headers.get('x-hh-okt') || '' };
+      const m = sti.match(/^verksted\/([a-z_]+)$/);
+      if (m && req.method === 'POST') return await verksted(m[1], k);
+      const rute = ruter[req.method + ' ' + sti];
+      if (!rute) throw new Feil(404, 'finnes_ikke', 'Finnes ikke.');
+      return await rute(k);
+    } catch (e) {
+      if (e instanceof Feil) return svar({ feil: { kode: e.kode, melding: e.message, felt: e.felt } }, e.status);
+      if (e?.code === 'P0001' && e.hint) return svar({ feil: { kode: e.hint, melding: e.message, felt: e.detail || '' } }, STATUS[e.hint] || 400);
+      if (/^(22|23)/.test(e?.code || '')) { console.error(sti, e.code, e.message); return svar({ feil: { kode: 'ugyldig', melding: 'Noe av det som ble sendt var feil. Se over og prøv igjen.', felt: '' } }, 400); }
+      console.error(sti, e?.code || '', e?.message || e);
+      return svar({ feil: { kode: 'server', melding: 'Noe gikk galt hos oss. Det du har skrevet er trygt. Prøv en gang til.', felt: '' } }, 500);
+    }
+  };
+}
+
+/* Filer og passord hos Supabase, med vanlige HTTP-kall. */
+export function supabaseLager(base, nokkel, utad = base) {
+  const h = { apikey: nokkel, authorization: 'Bearer ' + nokkel, 'content-type': 'application/json' };
+  const sti = (s) => s.split('/').map(encodeURIComponent).join('/');
+  const be = async (vei, metode, kropp) => {
+    const r = await fetch(base + '/storage/v1' + vei, { method: metode, headers: h, body: JSON.stringify(kropp || {}) });
+    if (!r.ok) throw new Error('lager ' + metode + ' ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return r.json();
+  };
+  return {
+    skriv: async (b, s) => utad + '/storage/v1' + (await be('/object/upload/sign/' + b + '/' + sti(s), 'POST')).url,
+    les: async (b, s, sek) => utad + '/storage/v1' + (await be('/object/sign/' + b + '/' + sti(s), 'POST', { expiresIn: sek })).signedURL,
+    slett: (b, stier) => be('/object/' + b, 'DELETE', { prefixes: stier })
+  };
+}
+export function supabaseAuth(base, nokkel) {
+  const h = { apikey: nokkel, authorization: 'Bearer ' + nokkel, 'content-type': 'application/json' };
+  const be = (vei, metode, kropp) => fetch(base + '/auth/v1' + vei, { method: metode, headers: h, body: JSON.stringify(kropp) });
+  return {
+    sjekk: async (email, password) => {
+      const r = await be('/token?grant_type=password', 'POST', { email, password });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return j.user?.id || null;
+      if (r.status === 429) throw new Feil(429, 'for_mange', 'For mange forsøk. Vent litt og prøv igjen.');
+      if (r.status >= 500) throw new Error('auth ' + r.status);
+      return null;
+    },
+    opprett: async (email, password) => {
+      const r = await be('/admin/users', 'POST', { email, password, email_confirm: true });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw svarFeil(r.status, j);
+      return j.id;
+    },
+    nyttPassord: async (id, password) => {
+      const r = await be('/admin/users/' + id, 'PUT', { password });
+      if (!r.ok) throw svarFeil(r.status, await r.json().catch(() => ({})));
+    }
+  };
+  function svarFeil(status, j) {
+    const kode = j.error_code || j.code || '';
+    if (/weak_password/.test(kode)) return new Feil(400, 'mangler', 'Passordet er for lett å gjette. Prøv et lengre.', 'passord');
+    if (/email_exists|user_already/.test(kode)) return new Feil(409, 'finnes', 'Den e-postadressen er allerede i bruk.', 'epost');
+    if (/email_address_invalid|validation_failed/.test(kode)) return new Feil(400, 'mangler', 'Skriv en e-postadresse som finnes.', 'epost');
+    return new Error('auth ' + status + ' ' + kode + ' ' + (j.msg || j.message || ''));
+  }
+}
+/* E-post gjennom Resend. Brukes bare når nøkkelen er lagt inn hos Supabase. */
+export function resendEpost(nokkel, fra) {
+  return async (m) => {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + nokkel, 'content-type': 'application/json', 'idempotency-key': m.id },
+      body: JSON.stringify({ from: fra, to: [m.til], subject: m.emne, text: m.tekst }) });
+    if (!r.ok) throw new Error('epost ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  };
+}
