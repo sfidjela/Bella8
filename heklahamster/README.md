@@ -11,7 +11,7 @@ Tre deler, samme selskap og samme hamstere:
 Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
 **Status:** Alt virker med prøvebestillinger. Betaling er slått av og kan ikke slås på fra Verkstedet. Prisen er 449 kr, alt inkludert.
-Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast med markerte felt.
+Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast. Det som ikke er bestemt ennå, har `data-mangler` i koden. Ta bort merket når teksten er ferdig.
 
 ## Hvor ting er
 
