@@ -75,7 +75,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `tall`, `eksport`, `rydd_prove` | `prove` true/false, `fra, til` | |
 | `hilsen_vis`, `hilsen_skjul` | `id` / `id, skjul`, `tilbake: true` (angre: den er fortsatt meldt) | bare meldte hilsener, bare eier |
 
-En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt), `notat` (det nyeste), `arkGammelt` og `adresselappGammel` (skrevet ut, men endret etterpå), `lappFeil` (når det sist ikke stemte), `erHeklet` og `paaHylla` (nummeret til hamsteren når ordren er avbestilt). Meldinger som ligger klare, skrives om når ordren endres.
+En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt), `notat` (det nyeste), `arkGammelt` og `adresselappGammel` (skrevet ut, men endret etterpå), `lappFeil` (når det sist ikke stemte), `erHeklet` og `paaHylla` (nummeret til hamsteren som ble heklet til ordren, når ordren er avbestilt eller hamsteren er byttet). Meldinger som ligger klare, skrives om når ordren endres.
 
 **To som jobber samtidig.** `rev` er stempelet på ordren. Det øker med 1000 når hamsteren eller ordene endres, og med 1 når adressen gjør det. Sender siden med `rev` og noe er endret imens, blir svaret `endret`. Den som hekler, stoppes bare av nye ord eller ny hamster. Den som pakker og sender, stoppes også av ny adresse.
 
@@ -83,9 +83,11 @@ En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, m
 
 **Merkelappen skannes tre ganger**, med det samme trykket:
 
-1. Den som hekler, skanner den med mobilkameraet når hamsteren er ferdig, uten å logge inn (`verksted/lapp.html`). Siden spør hvilken hamster den ligner på, og hva som står på magen, uten å røpe svaret. Stemmer begge, går bestillingen videre. Stemmer noe ikke, sier siden stopp, og det står øverst på «I dag».
+1. Den som hekler, skanner den med mobilkameraet når hamsteren er ferdig, uten å logge inn (`verksted/lapp.html`). Siden spør hvilken hamster den ligner på, og hva som står på magen, uten å røpe svaret. Stemmer begge, går bestillingen videre. Stemmer noe ikke, sier siden stopp, og det står øverst på «I dag». Den siste sjekken gjelder: stopper det i pakkingen, må merkelappen skannes på nytt. Ett av de gale svarene er de riktige ordene med én bokstav byttet ut (`hh.almost`), så man må lese alt.
 2. Den som pakker, skanner den i Verkstedet og får de samme spørsmålene. Så må nummeret på adresselappen stemme.
-3. Når pakken er lukket, åpner koden hilsenen for mottakeren. Mobilen som laget hamsteren, får ikke se den. Er pakken sendt uten at noen har sagt fra i Verkstedet, kan mottakeren skrive postnummeret på esken og få hilsenen likevel. Navnet holder ikke, for det står ofte på magen.
+3. Når pakken er lukket, åpner koden hilsenen for mottakeren. Mobilen som laget hamsteren, får ikke se den, og heller ikke en mobil som er logget inn i Verkstedet. Er pakken sendt uten at noen har sagt fra i Verkstedet, kan mottakeren skrive postnummeret på esken og få hilsenen likevel. Navnet holder ikke, for det står ofte på magen.
+
+Et bilde der koden er til å lese, blir ikke tatt imot (`V.lagreBilde`), for da kunne alle som så bildet, åpne hilsenen.
 
 Tilstandene til en merkelapp (`tag_state`): `lages`, `ferdig`, `vent`, `gammel`, `avbestilt`, `pakket`. Siden bak merkelappen viser aldri hvem hamsteren er til, hvem den er fra, eller at det finnes en hilsen med innhold.
 

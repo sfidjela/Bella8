@@ -63,11 +63,22 @@
   /* Feil som betyr at skjermen viser noe gammelt. Da hentes siden på nytt. */
   V.utdatert = function (e) { return /^(endret|rekkefolge|avbestilt|sendt|vent|opptatt|finnes_ikke|ikke_betalt|meldt)$/.test(e.kode); };
   /* Bilde fra kamera eller filer → krympet til maks `kant` piksler, uten sted og annen skjult informasjon → lagret. Gir {path, bilde}. */
+  /* QR-leseren hentes første gang den trengs. */
+  V.qrLeser = function () {
+    return window.jsQR ? Promise.resolve() : new Promise(function (ok, nei) {
+      var s = document.createElement('script'); s.src = '../js/vendor/jsqr.js'; s.onload = ok; s.onerror = function () { s.remove(); nei(new Error('Fikk ikke hentet QR-leseren. Sjekk nettet, eller skriv nummeret i stedet.')); }; document.head.appendChild(s);
+    });
+  };
+  function lesKode(c) { try { return (window.jsQR(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height) || {}).data || ''; } catch (e) { return ''; } }
+  /* Det man gjør med en hamster som går på hylla, så den er til å kjenne igjen. */
+  V.tilHylla = function (nr) { return 'Ta av merkelappen, og adresselappen hvis den er pakket. Fest en lapp med tallet ' + nr + ' på hamsteren.'; };
   V.lagreBilde = function (fil, kant) {
     return createImageBitmap(fil, { imageOrientation: 'from-image' }).catch(function () { throw feil('filtype', 'Dette bildet klarte vi ikke å åpne. Prøv et vanlig bilde (JPG eller PNG).'); }).then(function (b) {
       var m = Math.min(1, (kant || 1600) / Math.max(b.width, b.height)), c = document.createElement('canvas');
       c.width = Math.round(b.width * m); c.height = Math.round(b.height * m);
       c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+      return V.qrLeser().then(function () { return lesKode(c); }, function () { return ''; }).then(function (kode) { if (kode) throw feil('kode', 'Koden på merkelappen er med på bildet, og den åpner hilsenen. Snu merkelappen, og ta et nytt bilde.'); return c; });
+    }).then(function (c) {
       return new Promise(function (ok) { c.toBlob(function (webp) { if (webp && webp.type === 'image/webp') ok(webp); else c.toBlob(ok, fil.type === 'image/png' ? 'image/png' : 'image/jpeg', .86); }, 'image/webp', .86); });
     }).then(function (blob) {
       return V.api('bilde', { mime: blob.type }).then(function (p) {

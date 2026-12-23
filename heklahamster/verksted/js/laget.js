@@ -94,18 +94,18 @@
     var pa = !m.publisert; knapp.disabled = true;
     return V.api('laget_lagre', { id: m.id, publisert: pa }).then(function (ny) {
       bytt(ny); var b = rot.querySelector('[data-vis="' + m.id + '"]'); if (b) b.focus();
-      V.si(pa ? 'Nummer ' + m.nr + ' vises på nettsiden innen ett minutt. Står det en kundes ord på magen, må kunden ha sagt ja.' : 'Nummer ' + m.nr + ' er tatt bort fra nettsiden.', { angre: function () { V.api('laget_lagre', { id: m.id, publisert: !pa }).then(bytt, V.siFeil); } });
+      V.si(pa ? 'Nummer ' + m.nr + ' vises på nettsiden innen ett minutt. Står det en kundes ord på magen, må kunden ha sagt ja. Merkelappen må ikke være med på bildet.' : 'Nummer ' + m.nr + ' er tatt bort fra nettsiden.', { angre: function () { V.api('laget_lagre', { id: m.id, publisert: !pa }).then(bytt, V.siFeil); } });
     }, function (e) { knapp.disabled = false; V.siFeil(e); });
   }
 
   // ---------- Nye bilder: ett trykk per hamster. Sendingen går i bakgrunnen, så man kan ta neste med en gang. ----------
   var ko = [], nye = [], antall = 0, igang = 0, boks = null, lagetAv = '', sending = Promise.resolve(), lagring = Promise.resolve();
-  function taImot(liste) {
-    if (!ko.length) { antall = 0; nye = []; }
+  function taImot(liste, istedet) {
+    if (!ko.length && !istedet) { antall = 0; nye = []; }
     liste.forEach(function (fil) {
       var b = { fil: fil, url: URL.createObjectURL(fil) };
       b.sendt = sending = sending.catch(function () {}).then(function () { return V.lagreBilde(fil); });
-      b.sendt.catch(function () {});       // feilen vises når den skal på hylla
+      b.sendt.catch(function (e) { if (e.kode === 'kode') { b.stopp = e.message; if (boks && ko[0] === b) visKo(); } });       // andre feil vises når den skal på hylla
       ko.push(b); antall++;
     });
     if (ko.length) visKo();
@@ -122,23 +122,26 @@
     if (!boks) {
       boks = document.createElement('dialog'); boks.className = 'boks hy-boks'; boks.setAttribute('aria-labelledby', 'hyT'); document.body.appendChild(boks);
       boks.addEventListener('close', function () { boks.remove(); boks = null; ko.forEach(function (b) { URL.revokeObjectURL(b.url); }); ko = V.meg ? [] : ko; });
-      boks.addEventListener('change', function (e) { if (e.target.matches('[data-nye]')) { var f = [].slice.call(e.target.files); e.target.value = ''; taImot(f); } });
+      boks.addEventListener('change', function (e) { if (!e.target.matches('[data-nye]')) return; var f = [].slice.call(e.target.files), bort = f.length && ko[0] && ko[0].stopp; e.target.value = ''; if (bort) { URL.revokeObjectURL(ko.shift().url); antall--; } taImot(f, bort); });
       boks.showModal();
     }
     var b = ko[0], nr = antall - ko.length + 1, navn = laget.map(function (m) { return m.lagetAv; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     if (V.meg.rolle === 'hekler' && !lagetAv) lagetAv = V.meg.navn.slice(0, 40);
-    boks.innerHTML = '<div class="hy-velg"><img class="hy-foto" src="' + b.url + '" alt="Bildet du tok"><div>' + (antall > 1 ? '<p>Bilde ' + nr + ' av ' + antall + '</p>' : '') + '<h2 id="hyT" tabindex="-1">Hvem ligner den mest på?</h2><p class="hjelp">Trykk på én, så står den på hylla.</p></div></div>' +
+    var hopp = '<button type="button" class="knapp" data-hopp>' + (ko.length > 1 ? 'Hopp over dette' : 'Avbryt') + '</button>';
+    if (b.stopp) boks.innerHTML = '<div class="hy-velg"><img class="hy-foto" src="' + b.url + '" alt="Bildet du tok"><div><h2 id="hyT" tabindex="-1">Dette bildet kan ikke brukes</h2><p>' + esc(b.stopp) + '</p></div></div><div class="boks-knapper">' + kamera('Ta et nytt bilde', 'knapp knapp-hoved') + hopp + '</div>';
+    else boks.innerHTML = '<div class="hy-velg"><img class="hy-foto" src="' + b.url + '" alt="Bildet du tok"><div>' + (antall > 1 ? '<p>Bilde ' + nr + ' av ' + antall + '</p>' : '') + '<h2 id="hyT" tabindex="-1">Hvem ligner den mest på?</h2><p class="hjelp">Trykk på én, så står den på hylla.</p>' + (b.feil ? '<p class="feil" role="alert">' + esc(b.feil) + '</p>' : '') + '</div></div>' +
       '<div class="hy-typer">' + typer.map(function (h) { return '<button type="button" data-type="' + esc(h.id) + '"><img src="' + esc(h.bilde) + '" alt=""><span>' + esc(h.navn.replace(/hamsteren$/, '')) + '</span></button>'; }).join('') + '<button type="button" data-type="" class="hy-egen"><span>Den ligner ingen av dem</span></button></div>' +
       '<div class="felt"><label for="hyAv">Laget av (valgfritt)</label><input id="hyAv" aria-describedby="hyAvH" list="hyNavn" maxlength="40" autocomplete="off" value="' + esc(lagetAv) + '"><datalist id="hyNavn">' + navn.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hjelp" id="hyAvH">Vises bare her i verkstedet.</p></div>' +
-      '<div class="boks-knapper"><button type="button" class="knapp" data-hopp>' + (ko.length > 1 ? 'Hopp over dette' : 'Avbryt') + '</button></div>';
+      '<div class="boks-knapper">' + hopp + '</div>';
     boks.scrollTop = 0; boks.querySelector('h2').focus();
     boks.onclick = function (e) {
       var t = e.target.closest('[data-type],[data-hopp]'); if (!t) return;
-      lagetAv = boks.querySelector('#hyAv').value.trim(); b.av = lagetAv;
-      if (t.hasAttribute('data-hopp')) { ko.shift(); if (!ko.length && !nye.length && !igang) return boks.close(); return ko.length ? visKo() : ferdig(); }
-      ko.shift(); b.jobb = lagre(b, t.dataset.type);
+      var av = boks.querySelector('#hyAv'); if (av) b.av = lagetAv = av.value.trim();
+      ko.splice(ko.indexOf(b), 1);       // ikke bare den første, for et bilde som ikke kom frem, kan ha lagt seg foran
+      if (t.hasAttribute('data-hopp')) { if (!ko.length && !nye.length && !igang) return boks.close(); return ko.length ? visKo() : ferdig(); }
+      b.jobb = lagre(b, t.dataset.type);
       // Kom det ikke frem, ligger bildet først i bunken igjen. Var man logget ut, venter det til man er inne.
-      b.jobb.catch(function (e) { ko.unshift(b); if (!boks || boks.querySelector('.hy-ferdig')) V.naarInne(visKo); V.siFeil(e); });
+      b.jobb.catch(function (e) { ko.unshift(b); b.feil = b.stopp || e.status === 401 ? '' : e.message; if (!boks || boks.querySelector('.hy-ferdig')) V.naarInne(visKo); V.siFeil(e); });
       if (ko.length) visKo(); else ferdig(b.jobb);
     };
   }
@@ -173,7 +176,7 @@
       '<div class="felt"><label for="heNavn">Navn (valgfritt)</label><input id="heNavn" aria-describedby="heNavnH" name="navn" maxlength="40" autocomplete="off" value="' + esc(m.navn) + '"><p class="hjelp" id="heNavnH">Står under bildet på nettsiden.</p></div>' +
       '<div class="felt"><label for="heAv">Laget av (valgfritt)</label><input id="heAv" aria-describedby="heAvH" name="lagetAv" maxlength="40" autocomplete="off" value="' + esc(m.lagetAv) + '"><p class="hjelp" id="heAvH">Vises bare her i verkstedet.</p></div>' +
       '<div class="felt"><label for="heNotat">Notat (valgfritt)</label><textarea id="heNotat" name="notat" rows="2" maxlength="500">' + esc(m.notat) + '</textarea></div>' +
-      (sjef && m.bilde ? '<div class="felt"><label class="hake"><input type="checkbox" name="publisert"' + (m.publisert ? ' checked' : '') + '> Vis på nettsiden</label><p class="hjelp">Står det en kundes ord på magen, må kunden ha sagt ja først.</p></div>' : '') +
+      (sjef && m.bilde ? '<div class="felt"><label class="hake"><input type="checkbox" name="publisert"' + (m.publisert ? ' checked' : '') + '> Vis på nettsiden</label><p class="hjelp">Står det en kundes ord på magen, må kunden ha sagt ja først. Merkelappen må ikke være med på bildet, for koden på den åpner hilsenen.</p></div>' : '') +
       '<p class="feil" role="alert" hidden></p>' +
       '<div class="boks-knapper"><button type="button" class="knapp" data-lukk>Lukk</button><button type="submit" class="knapp knapp-hoved">Lagre</button></div>' +
       '<div class="hy-mer"><label class="lenke">Bytt bilde<input class="kun-lest" type="file" accept="image/*" data-bytt></label>' +

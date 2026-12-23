@@ -13,7 +13,8 @@
   }
   var svar = function (s) { return api('min/endre', { nokkel: kode, lapp: s }).then(function (r) { if (r.lapp) l = r.lapp; return r; }); };
   /* Den som har vært innlogget i Verkstedet på denne mobilen, kan gå rett til pakkingen (se kjerne.js). */
-  function pakker() { try { return /^(eier|verksted)$/.test(localStorage.getItem('hh_rolle') || ''); } catch (e) { return false; } }
+  function rolle() { try { return localStorage.getItem('hh_rolle') || ''; } catch (e) { return ''; } }
+  function pakker() { return /^(eier|verksted)$/.test(rolle()); }
   /* Denne mobilen har sett arbeidet, og skal ikke få opp hilsenen når lappen skannes igjen etter at pakken er lukket. Bare begynnelsen av koden huskes. */
   function husk() {
     try { var alle = (localStorage.getItem('hh_laget') || '').split(' ').filter(Boolean), min = kode.slice(0, 10); if (alle.indexOf(min) < 0) localStorage.setItem('hh_laget', alle.concat(min).slice(-300).join(' ')); } catch (e) { /* privat modus */ }
@@ -54,7 +55,7 @@
     vent: function () { vis('<h1>Vent med denne</h1><p>Spør den som ga deg arket, før du lager mer på ' + esc(l.nr) + '.</p><div class="knapper"><button type="button" class="knapp" id="hva">Vis arket</button></div>'); trykk('#hva', visArket); },
     gammel: function () { vis('<h1>Dette arket gjelder ikke lenger</h1><p>Noe er endret etter at det ble skrevet ut. Ikke lag mer. Spør den som ga deg arket, om et nytt, og kast dette.</p>'); },
     avbestilt: function () { vis('<h1>Denne er avbestilt</h1><p>Ikke lag mer på ' + esc(l.nr) + '. Lever tilbake arket, og hamsteren hvis du har begynt på den.</p>'); },
-    pakket: function () { vis('<h1>Denne er pakket</h1><p>' + esc(l.nr) + ' er ferdig, og esken er lukket. Du trenger ikke gjøre noe. Hilsenen er bare til den som får hamsteren.</p>'); }
+    pakket: function () { vis('<h1>Denne er pakket</h1><p>' + esc(l.nr) + ' er ferdig, og esken er lukket. Du trenger ikke gjøre noe. Hilsenen er bare til den som får hamsteren.</p>' + (rolle() ? '<p>Du er logget inn i Verkstedet på denne mobilen, så her åpnes den ikke. Vil du prøve hele løpet selv, skanner du med en mobil som ikke er logget inn.</p>' : '')); }
   };
   function tegn() {
     $('lpNr').textContent = l.nr + (l.prove ? ' (prøve)' : '');
@@ -65,7 +66,7 @@
   function visArket() {
     var h = l.laget && l.laget.bilde ? l.laget.bilde : l.hamster.bilde;
     vis('<h1>' + esc(l.hamster.navn).replace(/(.{3,})(hamsteren)$/, '$1&shy;$2') + '</h1>' + (l.ferdigSenest ? '<p><b>Ferdig senest ' + dag(l.ferdigSenest) + '</b></p>' : '') +
-      '<div class="lp-hva">' + (h ? '<img src="' + esc(h) + '" alt="' + esc(l.hamster.navn) + '">' : '<span></span>') + '<div><p>' + M.hva(l)[1] + '</p><p style="margin-top:14px"><b>På magen</b></p>' + M.ordene(l.brodering) + (l.brodering ? '<p class="hjelp">' + M.tegn(l.brodering).length + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '') + '</div></div>' +
+      '<div class="lp-hva">' + (h ? '<img src="' + esc(h) + '" alt="' + esc(l.hamster.navn) + '">' : '<span></span>') + '<div><p>' + M.hva(l)[1] + '</p><p style="margin-top:14px"><b>På magen</b></p>' + M.ordene(l.brodering) + (l.brodering ? '<p class="hjelp">' + M.antall(l.brodering) + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '') + '</div></div>' +
       (l.tilstand !== 'lages' ? '' : '<h2 style="margin-top:28px">Slik gjør du</h2><ol class="lp-steg">' + M.steg(l).map(function (s) { return '<li><b>' + s[0] + '</b><br>' + s[1] + '</li>'; }).join('') + '</ol>' +
         '<div class="knapper"><button type="button" class="knapp knapp-hoved" id="ferdig">Den er ferdig. Sjekk at alt stemmer</button></div>') +
       (l.laget || l.erHeklet ? '' : '<div class="op" style="margin-top:34px">' + (l.oppskrift ? M.oppskrift(l.oppskrift) : '<h4>Oppskriften</h4><p>Den er ikke skrevet ennå. Spør den som ga deg arket.</p>') + '</div>') +

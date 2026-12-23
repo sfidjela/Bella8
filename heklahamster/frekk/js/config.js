@@ -33,7 +33,7 @@ HH.config = {
   // Settes til true av forhåndsvisningsbygget, der alt ligger i én fil.
   singleFile: false,
 
-  shopUrl: new URL('./', location.href).href,   // det kunden deler videre, og koden i eskebildet: denne siden, ikke den varme
+  shopUrl: new URL('./', document.baseURI).href,   // det kunden deler videre, og koden i eskebildet: denne siden, ikke den varme. baseURI, for Verkstedet leser filen i en ramme uten egen adresse
   contactEmail: 'hei@heklahamster.no', // eksempel – ikke opprettet ennå
 
   // Bildestier. Forhåndsvisningsbygget bytter disse ut med innebygde bilder.

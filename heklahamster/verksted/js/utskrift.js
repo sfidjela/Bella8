@@ -79,7 +79,7 @@
   // ---------- Arket til den som hekler ----------
   function navnet(o) { return '<h2 class="uj-navn">' + V.delbart(o.hamster.navn) + '</h2>'; }
   function forside(o) {
-    var b = bilde(o.laget && o.laget.bilde) || bilde(o.hamster.bilde), n = V.tegn(o.brodering).length;
+    var b = bilde(o.laget && o.laget.bilde) || bilde(o.hamster.bilde), n = Merkelapp.antall(o.brodering);
     return '<div class="uj"><header class="uj-topp"><p class="uj-nr">' + esc(o.nr) + '</p>' + stempel(o) + '<p class="uj-frist">' + (o.ferdigSenest ? 'Ferdig senest<b>' + esc(V.dato(o.ferdigSenest, LANG)) + '</b>' : '') + '</p></header>' +
       '<div class="uj-hva">' + (b ? '<img src="' + b + '" alt="">' : '<span class="uj-uten"></span>') + '<div><p class="uj-over">' + Merkelapp.hva(o)[0] + '</p>' + navnet(o) + '<p>' + Merkelapp.hva(o)[1] + '</p>' +
       '<p class="uj-over">På magen skal det stå</p>' + (o.brodering ? '<div class="uj-ord">' + Merkelapp.ruter(o.brodering) + '</div><p>' + n + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '<p class="uj-bar">Ingenting. Magen skal være bar.</p>') + '</div></div>' +
@@ -97,7 +97,7 @@
   function broderiark(del, side, av) {
     return '<header class="ut-liste-topp"><h2>Skal broderes</h2><p>' + esc(V.dato(new Date(), LANG)) + (av > 1 ? '<br>Ark ' + side + ' av ' + av : '') + '</p></header><p class="ut-liste-hjelp">Skriv ordene nøyaktig slik de står, med store og små bokstaver og tegn. Tell gjerne til slutt.</p>' +
       '<ol class="ut-liste">' + del.map(function (o) {
-        return '<li><i class="ut-rute"></i>' + pass('ut-sydd', o.brodering, 10, 3.4, 24) + '<p class="ut-liste-om"><b>' + esc(o.nr) + '</b>' + (o.prove ? '<b class="ut-liste-prove">PRØVE</b>' : '') + '<span>' + esc(o.hamster.navn) + '</span><span>' + V.flertall(V.tegn(o.brodering).length, 'tegn', 'tegn') + '</span>' + (o.frist ? '<span>Sendes senest ' + esc(V.dato(o.frist, { day: 'numeric', month: 'short' })) + '</span>' : '') + '</p></li>';
+        return '<li><i class="ut-rute"></i>' + pass('ut-sydd', o.brodering, 10, 3.4, 24) + '<p class="ut-liste-om"><b>' + esc(o.nr) + '</b>' + (o.prove ? '<b class="ut-liste-prove">PRØVE</b>' : '') + '<span>' + esc(o.hamster.navn) + '</span><span>' + V.flertall(Merkelapp.antall(o.brodering), 'tegn', 'tegn') + '</span>' + (o.frist ? '<span>Sendes senest ' + esc(V.dato(o.frist, { day: 'numeric', month: 'short' })) + '</span>' : '') + '</p></li>';
       }).join('') + '</ol>';
   }
 

@@ -139,12 +139,12 @@
       var lapp = /^[0-9a-f]{38}$/.test(token);
       if (!erNokkel(token) && !lapp) return Promise.resolve(null);
       /* Koden på merkelappen åpner hilsenen når pakken er lukket. Før det går den til siden for dem som lager hamsteren.
-         En mobil som skannet den mens hamsteren ble laget, kommer alltid dit. Hilsenen er ikke til dem (se verksted/js/lapp.js). */
+         En mobil som skannet den mens hamsteren ble laget, kommer alltid dit, og det gjør også alle som er logget inn i Verkstedet. Hilsenen er ikke til dem (se verksted/js/lapp.js). */
       var tilLappen = function () {
         addEventListener('pageswap', function (e) { if (e.viewTransition) e.viewTransition.skipTransition(); });      // denne siden er kanskje ikke tegnet ennå, og da kan den ikke gli over i den neste
         location.replace(ROT + 'verksted/lapp.html#' + token); return new Promise(function () {});
       };
-      try { if (lapp && (localStorage.getItem('hh_laget') || '').indexOf(token.slice(0, 10)) >= 0) return tilLappen(); } catch (e) { /* privat modus */ }
+      try { if (lapp && (localStorage.getItem('hh_rolle') || (localStorage.getItem('hh_laget') || '').indexOf(token.slice(0, 10)) >= 0)) return tilLappen(); } catch (e) { /* privat modus */ }
       return api('hilsen', { nokkel: token }).then(function (h) {
         if (h.lapp) return tilLappen();
         return { mediaUrl: h.medieUrl || '', greeting: { token: token, brand: h.side, productId: h.hamster, productName: h.hamsterNavn, image: h.bilde, embroidery: h.brodering,
