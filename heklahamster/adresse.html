@@ -48,7 +48,7 @@
     if (rett) $('askRett').addEventListener('click', function () { skjema('Hvor skal pakken?', skrevet ? 'Rett det som ble feil.' : 'Skriv hele adressen på nytt.', skrevet || {}); $('aAddress').focus(); });
     body.querySelector('h1').focus({ preventScroll: true });
   }
-  function ukjent() { si('Denne lenken virker ikke', 'Åpne den rett fra SMS-en en gang til. Virker den fortsatt ikke, er pakken avbestilt.'); }
+  function ukjent() { si('Denne lenken virker ikke', 'Åpne den rett fra SMS-en en gang til. Virker den fortsatt ikke, er pakken avbestilt, eller så er det lenge siden den ble sendt.'); }
 
   function tegn(req) {
     if (!req) return ukjent();

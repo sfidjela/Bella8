@@ -266,6 +266,14 @@ async function funn() {
   const d = (await k.bestill()).j; await db`update hh.orders set created_at = now() - interval '25 hours' where no = ${d.nr}`; await db`update hh.payments set created_at = now() - interval '25 hours' where ref = ${refAv(d.betal)}`; await db`select hh.payment_tidy()`;
   lik('aldri betalt: det er det kunden får vite', (await min(d)).betaling?.status, 'aldri'); await t.kunde(refAv(d.betal), 'utlop'); await t.sjekk();
 
+  // ---------- Slettet etter at den er betalt: pengene er fortsatt i orden ----------
+  const s1 = await kjop(); await send(s1.id); await naa(t); await t.sjekk(); const sl = await eier.v('ordre_slett', { id: s1.id, hva: 'alt' }), r1 = await ordren(s1.nr);
+  lik('betalt og slettet: navnet er borte, beløpet står', [sl.s, r1.recipient_name, r1.buyer_email, r1.content_hash, r1.price_total, r1.payment, await agg(s1.ref)], [200, 'Slettet', 'slettet', null, 449, 'betalt', [44900, 44900, 0, 0]]);
+  lik('kunden ser fortsatt at den er trukket', (await min(s1)).betaling?.status, 'trukket');
+  lik('og den kan betales tilbake etterpå', [(await eier.v('betaling_tilbake', { id: s1.id })).s, await agg(s1.ref)], [200, [44900, 44900, 0, 44900]]);
+  const s2 = await kjop(); await db`update hh.orders set created_at = now() - interval '366 days' where id = ${s2.id}`; await db`select hh.tidy()`; await naa(t); await t.sjekk(); const r2 = await ordren(s2.nr);
+  lik('betalt, men aldri sendt: avbestilt og slettet etter et år, og pengene slippes', [!!r2.cancelled_at, r2.recipient_name, await agg(s2.ref)], [true, 'Slettet', [44900, 0, 44900, 0]]);
+
   // ---------- Trekket ser etter om den fortsatt er sendt ----------
   const e = await kjop(); await send(e.id); await naa(t); await db`select hh.jobs_take('test')`;      // en server som tok jobben og døde
   await steg(e.id, 'sende', { angre: true }); await eier.v('avbestill', { id: e.id }); await db`update hh.payment_jobs set taken_at = now() - interval '3 minutes' where taken_at is not null and done_at is null`;

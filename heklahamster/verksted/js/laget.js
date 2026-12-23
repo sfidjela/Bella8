@@ -94,7 +94,7 @@
     var pa = !m.publisert; knapp.disabled = true;
     return V.api('laget_lagre', { id: m.id, publisert: pa }).then(function (ny) {
       bytt(ny); var b = rot.querySelector('[data-vis="' + m.id + '"]'); if (b) b.focus();
-      V.si(pa ? 'Nummer ' + m.nr + ' vises på nettsiden innen ett minutt.' : 'Nummer ' + m.nr + ' er tatt bort fra nettsiden.', { angre: function () { V.api('laget_lagre', { id: m.id, publisert: !pa }).then(bytt, V.siFeil); } });
+      V.si(pa ? 'Nummer ' + m.nr + ' vises på nettsiden innen ett minutt. Står det en kundes ord på magen, må kunden ha sagt ja.' : 'Nummer ' + m.nr + ' er tatt bort fra nettsiden.', { angre: function () { V.api('laget_lagre', { id: m.id, publisert: !pa }).then(bytt, V.siFeil); } });
     }, function (e) { knapp.disabled = false; V.siFeil(e); });
   }
 
@@ -173,7 +173,7 @@
       '<div class="felt"><label for="heNavn">Navn (valgfritt)</label><input id="heNavn" aria-describedby="heNavnH" name="navn" maxlength="40" autocomplete="off" value="' + esc(m.navn) + '"><p class="hjelp" id="heNavnH">Står under bildet på nettsiden.</p></div>' +
       '<div class="felt"><label for="heAv">Laget av (valgfritt)</label><input id="heAv" aria-describedby="heAvH" name="lagetAv" maxlength="40" autocomplete="off" value="' + esc(m.lagetAv) + '"><p class="hjelp" id="heAvH">Vises bare her i verkstedet.</p></div>' +
       '<div class="felt"><label for="heNotat">Notat (valgfritt)</label><textarea id="heNotat" name="notat" rows="2" maxlength="500">' + esc(m.notat) + '</textarea></div>' +
-      (sjef && m.bilde ? '<div class="felt"><label class="hake"><input type="checkbox" name="publisert"' + (m.publisert ? ' checked' : '') + '> Vis på nettsiden</label></div>' : '') +
+      (sjef && m.bilde ? '<div class="felt"><label class="hake"><input type="checkbox" name="publisert"' + (m.publisert ? ' checked' : '') + '> Vis på nettsiden</label><p class="hjelp">Står det en kundes ord på magen, må kunden ha sagt ja først.</p></div>' : '') +
       '<p class="feil" role="alert" hidden></p>' +
       '<div class="boks-knapper"><button type="button" class="knapp" data-lukk>Lukk</button><button type="submit" class="knapp knapp-hoved">Lagre</button></div>' +
       '<div class="hy-mer"><label class="lenke">Bytt bilde<input class="kun-lest" type="file" accept="image/*" data-bytt></label>' +

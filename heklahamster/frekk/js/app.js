@@ -737,7 +737,7 @@
       '</dl>' +
       (cfg.allInclusive ? '<p class="pen summary-pen">Prisen jobbet alene. Ingen tillegg.</p>' : '') +
       '<p class="fineprint">Hver hamster hekles for hånd, så din blir ikke helt lik den på bildet. ' +
-        (state.embroidery ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene eller avbestille helt til de er brodert.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke for barn.</p>';
+        (HH.ownWords(state.embroidery) ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene eller avbestille helt til de er brodert.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke for barn.</p>';
   }
   function row(label, value, goto) {
     return '<div><dt>' + label + '</dt><dd>' + value + ' <button type="button" class="link" data-edit="' + goto + '">Endre</button></dd></div>';
@@ -903,7 +903,7 @@
         '<button class="link" type="button" id="shareBtn">Del siden uten å innrømme noe</button>' +
         '<p class="fineprint" id="shareStatus" role="status" hidden></p>' +
       '</div>' +
-      '<p class="fineprint">Lenken bak QR-koden er tilfeldig og kan ikke gjettes. Bare den som har koden, får åpnet hilsenen.</p>';
+      '<p class="fineprint">Lenken bak QR-koden er tilfeldig og kan ikke gjettes. Alle som har koden, kan åpne hilsenen.</p>';
     $('copyOrder').addEventListener('click', function () { HH.copy(HH.store.orderUrl(o.orderToken), $('copyOrderStatus')); });
     if (addr) $('copyAddr').addEventListener('click', function () { HH.copy(addr, $('copyStatus')); });
     drawQr($('qrCanvas'), url);

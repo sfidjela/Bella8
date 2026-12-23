@@ -56,6 +56,9 @@ alter table hh.payment_jobs enable row level security;
 alter table hh.payment_hook enable row level security;
 
 alter table hh.orders add column content_hash text;      -- avtrykk av innholdet. Bare på bestillinger som skal betales.
+-- Avtrykket forsvinner sammen med navnet og adressen (07).
+create function hh.orders_hash_gone() returns trigger language plpgsql as $$ begin new.content_hash := null; return new; end $$;
+create trigger orders_hash_gone before update of address on hh.orders for each row when (new.address = 'slettet') execute function hh.orders_hash_gone();
 
 -- ---------- Jobbene ----------
 create function hh.job_add(p_payment uuid, p_kind text, p_vent interval default '0') returns void language sql as $$
@@ -463,7 +466,7 @@ begin
   return jsonb_build_object('nr', o.no, 'side', o.brand, 'prove', o.is_test, 'bestilt', o.created_at,
     'steg', st, 'gjort', jsonb_build_object('sjekk', o.checked_at, 'hekle', o.made_at, 'brodere', o.stitched_at, 'pakke', o.packed_at, 'sende', o.shipped_at),
     'hamster', jsonb_build_object('id', h.id, 'navn', h.name, 'bilde', hh.image_url(h)), 'dittBilde', case when m.image_path is not null then '/bilder/' || m.image_path end,
-    'brodering', o.embroidery, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
+    'brodering', o.embroidery, 'egneOrd', o.own_words, 'ordSlettet', o.words_deleted_at is not null, 'hilsenSlettet', g.deleted_at is not null, 'mottaker', case when borte then '' else o.recipient_name end, 'slettet', coalesce(borte, false),
     'adresse', case when egen then o.address end, 'postnr', case when egen then o.zip end, 'sted', case when egen then o.city end, 'venterAdresse', o.address is null,
     'adresseNokkel', case when o.address is null then o.address_token end,
     'frist', o.due_date, 'sum', o.price_total, 'sporing', o.tracking,

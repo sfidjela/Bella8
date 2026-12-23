@@ -13,7 +13,7 @@ Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under �
 **Status:** Alt virker med prøvebestillinger. Betaling med Vipps er bygget og prøvd mot en etterligning, men slått av til Vipps er godkjent og koblet til. Prisen er 449 kr, alt inkludert.
 Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast. Det som ikke er bestemt ennå, har `data-mangler` i koden. Ta bort merket når teksten er ferdig.
 
-**Før koden legges ut neste gang:** Versjonen på nett er `3354327`, uten betaling. Alt etter den trenger `08_betaling.sql`, `09_betalingsjobb.sql` og den nye serverfunksjonen hos Supabase først, se `docs/betalingsplan.md`. Haster det med en liten rettelse, bygger du den på `3354327`.
+**Før koden legges ut neste gang:** Versjonen på nett er `77f69bb`, uten betaling. Alt etter den trenger `08_betaling.sql`, `09_betalingsjobb.sql` og den nye serverfunksjonen hos Supabase først, se `docs/betalingsplan.md`. Haster det med en liten rettelse, bygger du den på `77f69bb`.
 
 ## Hvor ting er
 
@@ -63,7 +63,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 - Avsenderen får vite i steg 2 at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
 - Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet på en hemmelig avsender.
 - Den som hekler, ser ikke navn, adresse eller pris.
-- Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, ordene på magen, notater og meldinger. Ordrenummer, dato, pris og steg blir stående. Hilsenen har sin egen frist. Er ingen frist valgt, slettes ingenting.
+- Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, notater og meldinger. Hilsenen og ordene på magen har sin egen frist. Begge er ett år, regnet fra sending eller avbestilling, og nettsidene viser det som er valgt. Ordrenummer, dato, pris og steg blir stående.
 - Kartverket får det kunden skriver i adressefeltet, for å foreslå adresser. Ellers går ingenting til andre.
 
 ## Før dere åpner
@@ -71,7 +71,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 1. **Firma:** org.nr og kontaktopplysninger, under «Nettsidene» i Verkstedet. Da fylles de inn overalt.
 2. **Betaling:** avtale med Vipps, og følg `docs/betalingsplan.md`. Slås på i Verkstedet når alt er på plass.
 3. **CE-merking:** eierne har bestemt at hamsterne skal CE-merkes. Regn med test per modell (`docs/kostnadsoverslag.md`, del 5). Til det er gjort, står det «Pynt for voksne, ikke en leke» på nettsidene. Når merket er på plass, endres setningen i `index.html`, `vilkar.html`, `js/app.js` og `frekk/js/app.js`.
-4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det.
+4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det. Godta også databehandleravtalene hos Supabase og Netlify.
 5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).
 6. **Supabase Pro:** gratisversjonen settes på pause når den ikke brukes, og har ingen sikkerhetskopi.
 7. **Ekte bilder** av hamsterne som faktisk er heklet.

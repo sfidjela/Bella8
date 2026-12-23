@@ -17,6 +17,7 @@ HH.applyContent = function () {
   // Hvor mange dager vi tar vare på adresser og hilsener etter at hamsteren er sendt. Tomt: ikke bestemt.
   var l = i && i.lagring;
   c.keepDays = l ? { adresse: l.adresseDager, hilsen: l.hilsenDager } : { adresse: 365, hilsen: 365 };
+  c.keepDays.usendt = c.keepDays.adresse && Math.max(365, c.keepDays.adresse, c.keepDays.hilsen || 0);      // ble den aldri sendt, regnes tiden fra den ble bestilt
   // Alle hamstere vi kjenner, også de som er tatt ut av butikken: en gammel hilsen skal fortsatt vise riktig hamster.
   var kjent = {};
   HH.hamsters.forEach(function (h) { kjent[h.id] = Object.assign({ line: '' }, h, c.hamsterTexts[h.id]); });
@@ -81,6 +82,11 @@ HH.applyKeep = function (root) {
   root.querySelectorAll('[data-lagring-mangler]').forEach(function (el) { el.hidden = !!(t.adresse && t.hilsen); });
 };
 HH.applyKeep();
+/* Har kunden skrevet ordene selv? Et av forslagene våre kan alle velge, og da gjelder angreretten. Serveren gjør det samme (hh.our_words). */
+HH.ownWords = function (ord) {
+  var rens = function (t) { return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }, o = rens(ord);
+  return !!o && !(HH.config.embroiderySuggestions || []).some(function (f) { return rens(f) === o; });
+};
 /* Til skjemaet der mottakeren kan ta kontakt: e-postadressen vår, når den er lagt inn i verkstedet. */
 HH.contactLine = function () {
   var p = document.createElement('p'); p.innerHTML = ' Du kan også skrive til <span data-firma="epost"></span>.';

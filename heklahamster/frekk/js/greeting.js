@@ -77,6 +77,7 @@
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
           '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>' + (g.revealSender && g.senderName ? 'Ta hevn. Send en tilbake.' : 'Ta hevn på den du mistenker.') + '</a>' +
           '<p class="fineprint" data-lagring-om>Vi sletter hilsenen <span data-lagring="hilsen"></span> etter at hamsteren ble sendt. Da må du ta hamsterens ord for det.</p>' +
+          (opts.utkast ? '' : '<p class="fineprint"><a href="../personvern.html?frekk">Personvern</a></p>') +
           (opts.utkast ? '' : '<details class="gr-report">' +
             '<summary>Ble du støtt eller krenket? Ta kontakt med oss</summary>' +
             (g.reported ? '<p>Du har meldt fra om denne. En av oss ser på saken.</p>'

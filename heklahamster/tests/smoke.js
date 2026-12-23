@@ -250,7 +250,7 @@ async function run(label, contextOpts) {
   const sum = (await page.locator('#summary').innerText()).replace(/\u00ad/g, '');
   check(/Skjevehamsteren/.test(sum) && /Glad i deg/.test(sum) && /Tante Bjørg/.test(sum) && /449 kr/.test(sum), 'oppsummeringen viser valgene');
   check(/Å betale\s*449 kr/.test(sum) && /Alt er med/.test(sum) && (sum.match(/\d+ kr/g) || []).length === 1, 'å betale 449 kr, uten tillegg');
-  check(/ingen angrerett/.test(sum) && /sendt senest \S+dag \d+\. [a-z]+\./.test(sum), 'med ord på magen opplyses det om at angreretten faller bort');
+  check(/Du har 14 dagers angrerett, og vi betaler returen/.test(sum) && !/ingen angrerett/.test(sum) && /sendt senest \S+dag \d+\. [a-z]+\./.test(sum), 'et av forslagene våre tar ikke angreretten');
   await shot('steg3');
 
   // Tilbake: ingenting forsvinner
@@ -318,6 +318,7 @@ async function run(label, contextOpts) {
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på hilsensiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-hilsen.png') });
   check(await g.locator('.gr-report summary').isVisible() && /støtt eller krenket\? Ta kontakt med oss/.test(await g.locator('.gr-report summary').innerText()), 'mottakeren ser at de kan ta kontakt hvis de er støtt eller krenket');
+  check(await g.locator('a[href="personvern.html"]').isVisible(), 'mottakeren finner hvordan vi tar vare på opplysninger om dem');
   await g.locator('.gr-report summary').click();
   check(/Vi vet hvem som har sendt/.test(await g.locator('#grReportForm').innerText()) && await g.locator('#grReportForm a').count() === 0, 'og at vi vet hvem avsenderen er, uten en e-postadresse som ikke finnes');
   check(JSON.stringify(await g.evaluate(() => ['', 'hei@eksempel.no', '"><img src=x>@a.no'].map(e => { HH.config.company = { epost: e }; return HH.contactLine(); }))) === JSON.stringify(['', ' Du kan også skrive til <span data-firma="epost"><a href="mailto:hei@eksempel.no">hei@eksempel.no</a></span>.', '']), 'e-postadressen vår kommer med når den er lagt inn');
@@ -344,6 +345,7 @@ async function run(label, contextOpts) {
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på bestillingssiden');
   if (shots) await g.screenshot({ path: path.join(shots, label + '-bestilling.png'), fullPage: true });
   await g.locator('[data-aapne="ordSkjema"]').click();
+  check(/Angrerett\s*14 dager fra pakken er kommet frem\. Vi betaler returen/.test(min) && /Skriver du dine egne ord, har du ikke angrerett lenger/.test(await g.locator('#ordAngre').innerText()), 'kjøperen ser at de har angrerett, og hva som tar den bort');
   await g.locator('#emb').fill('');
   await g.locator('#ordSkjema [type=submit]').click();
   check(await g.locator('#embErr').isVisible(), 'tomme ord stoppes');
@@ -354,6 +356,7 @@ async function run(label, contextOpts) {
   await g.locator('#emb').fill('Savner deg');
   await g.locator('#ordSkjema [type=submit]').click();
   check(await til(async () => /står det «Savner deg»/.test(await g.locator('#beskjed').innerText())) && (await g.locator('#minRamme [data-stitch]').textContent()) === 'Savner deg' && await g.locator('#beskjed').evaluate(b => b === document.activeElement), 'kjøperen kan endre ordene, og skjermlesere får vite det');
+  check(/Det er dine egne ord, så angreretten gjelder ikke lenger\./.test(await g.locator('#beskjed').innerText()) && /Angrerett\s*Nei, siden ordene er dine egne/.test(await g.locator('.min-lapp').innerText()) && await g.locator('#ordAngre').count() === 0, 'med egne ord er angreretten borte, og siden sier det');
   await g.locator('[data-aapne="adrSkjema"]').click();
   const lappen = (await g.locator('.min-lapp').innerText()).replace(/\s+/g, ' '), gate = await g.locator('#mAddress').inputValue();
   check(gate.length > 3 && lappen.includes(gate), 'kjøperen ser adressen de skrev, og kan rette den', gate);
@@ -378,6 +381,8 @@ async function run(label, contextOpts) {
   check(await g.locator('.min-steg li').count() === 4 && /på etterskudd/.test(t), 'uten ord er det fire steg, og går fristen ut sier vi fra');
   t = await vis(o => { o.brodering = ''; o.kanEndreOrd = true; o.hilsen = 'lyd'; });
   check(/Skriv ord på magen/.test(t) && !/Endre ordene/.test(t) && /Hilsen\s*Lyd/.test(t), 'er magen tom, kan kjøperen skrive ord på den etterpå');
+  t = await vis(o => { o.brodering = ''; o.ordSlettet = o.hilsenSlettet = true; o.steg = 'sendt'; o.kanEndreOrd = o.kanEndreAdresse = o.kanAvbestille = false; });
+  check(/På magen\s*Slettet/.test(t) && !/Angrerett/.test(t), 'når ordene er slettet, står det det');
   t = await vis(o => { o.prove = true; o.frist = '2027-01-05'; });
   check(/En ekte bestilling ville blitt sendt senest tirsdag 5\. januar/.test(t) && /ingen hamster sendes/.test(t), 'en prøvebestilling lover ikke at noe blir sendt');
   steg = null;
@@ -414,6 +419,9 @@ async function run(label, contextOpts) {
   check((await page.locator('#toName').inputValue()) === '', 'forrige mottaker er ikke lagret videre');
   check(/Ord på magen\s*Ingen/.test(await page.locator('#summary').innerText()) && /Å betale\s*449 kr/.test(await page.locator('#summary').innerText()), 'uten ord på magen koster den det samme');
   check(/14 dagers angrerett/.test(await page.locator('#summary').innerText()), 'uten brodering opplyses det om angrerett');
+  await page.locator('#flowBack').click(); await page.locator('#emb').fill('Vårt eget ord'); await page.locator('#flowNext').click();
+  check(/ingen angrerett, siden hamsteren er laget med dine egne ord/.test(await page.locator('#summary').innerText()), 'med egne ord opplyses det om at angreretten faller bort');
+  await page.locator('#flowBack').click(); await page.locator('#emb').fill(''); await page.locator('#flowNext').click(); if (await page.locator('.fstep[data-step="2"]').isVisible()) await page.locator('#flowNext').click();
   await page.locator('#toName').fill('Per Hansen');
   await page.locator('#toZip').pressSequentially('5003');
   await page.waitForFunction(() => document.getElementById('toCity').value === 'Bergen', null, { timeout: 5000 }).catch(() => {});
@@ -573,7 +581,7 @@ async function run(label, contextOpts) {
   check(await til(() => lyd.locator('#grAudio').evaluate(el => el.currentTime > 0.1 && !el.error), 8000), 'lydhilsenen spilles etter ett trykk');
   // Lenken til lydfilen virker i to timer. Er den gått ut, hentes en ny av seg selv.
   let gammel = 1;
-  await lyd.route('**/api/hilsen', async r => { const v = await r.fetch(), j = await v.json(); if (gammel-- > 0) j.medieUrl = j.medieUrl.replace(/token=[^&]*/, 'token=utgaatt'); await r.fulfill({ response: v, json: j }); });
+  await lyd.route('**/api/hilsen', async r => { const v = await r.fetch(), j = await v.json(); if (gammel-- > 0) j.medieUrl = j.medieUrl.replace(/token=[^&]*/, 'token=utgaatt'); else await new Promise(f => setTimeout(f, 1200)); await r.fulfill({ response: v, json: j }); });      // den nye kommer først etter at noen har trykket
   await lyd.reload(); await lyd.locator('#grOpen').click();
   check(await til(() => lyd.locator('#grAudio').evaluate(el => el.currentTime > 0.1), 8000) && gammel === -1, 'er lenken til lyden gått ut, hentes en ny');
   await lyd.close();
@@ -633,9 +641,9 @@ async function run(label, contextOpts) {
     await page.goto(BASE + side + '.html');
     const tekst = await page.locator('body').innerText();
     check(/Prøvefirma AS/.test(tekst) && /999 888 777/.test(tekst) && await bredde(page) <= 0 && !/—|i denne nettleseren|\[|Telefon:|Firmaopplysningene kommer/.test(tekst), side + '.html viser firmaet, og bare det som er fylt ut');
-    check(/Vi vet hvem du er|Men vi vet det/.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
+    check(/Vi vet hvem du er|Men vi har e-postadressen din/.test(tekst) && /støtt eller krenket/.test(tekst), side + '.html sier at vi vet hvem avsenderen er, og hva som skjer når noen blir krenket');
     check(side === 'vilkar' ? /449 kr/.test(tekst) && /angrerett/i.test(tekst) : /Stockholm/.test(tekst) && /Netlify/.test(tekst) && /Første gang hilsenen åpnes.*lagrer vi tidspunktet/.test(tekst) && /Vi lagrer ikke hvem/.test(tekst), side + '.html sier det som gjelder nå');
-    check(side === 'vilkar' ? /Vi betaler returen\./.test(tekst) && /Hilsenen kan åpnes i ett år etter/.test(tekst) : (tekst.match(/Slettes ett år etter at hamsteren er sendt/g) || []).length === 2 && /fem år etter at regnskapsåret/.test(tekst) && !/tar vare på adresser og hilsener, står her/.test(tekst), side + '.html sier hvem som betaler returen, og hvor lenge vi lagrer');
+    check(side === 'vilkar' ? /Vi betaler returen\./.test(tekst) && /Hilsenen kan åpnes i ett år etter/.test(tekst) && /eller et av forslagene våre, har du 14 dagers angrerett/.test(tekst) && /hvis du skriver egne ord på en hamster du alt har bestilt/.test(tekst) && /Etter ett år er det bare det vi kan finne kjøpet igjen med/.test(tekst) : (tekst.match(/Slettes ett år etter at hamsteren er sendt/g) || []).length === 2 && /fem år etter at regnskapsåret/.test(tekst) && /Blir hamsteren aldri sendt, slettes alt ett år etter at du bestilte/.test(tekst) && /protestere/.test(tekst) && /amerikanske selskaper/.test(tekst) && !/tar vare på adresser og hilsener, står her/.test(tekst), side + '.html sier hvem som betaler returen, og hvor lenge vi lagrer');
   }
   // Angreskjemaet: fylles ut på siden, og blir til en ferdig e-post eller et ark
   await page.goto(BASE + 'vilkar.html'); await page.locator('main a[href="angreskjema.html"]').click(); await page.locator('#vare').waitFor();
@@ -652,7 +660,7 @@ async function run(label, contextOpts) {
     const tekst = await page.locator('body').innerText();
     check(!/\[|\]/.test(tekst) && /Firmaopplysningene kommer her før vi åpner/.test(tekst) && !/org\.nr\./.test(tekst), side + '.html: mangler firmaet, sier siden det med vanlige ord');
     check((await page.locator('.logo').getAttribute('href')) === 'frekk/' && await bredde(page) <= 0, side + '.html: kommer man fra den frekke siden, fører logoen tilbake dit');
-    check(side === 'vilkar' ? !/Hilsenen kan åpnes i/.test(tekst) : /Hvor lenge vi tar vare på adresser og hilsener, står her før vi åpner\./.test(tekst) && !/Slettes/.test(tekst), side + '.html: er ikke tiden bestemt, lover siden ingenting');
+    check(side === 'vilkar' ? !/Hilsenen kan åpnes i|finne kjøpet igjen/.test(tekst) : !/aldri sendt|klaget på hilsenen/.test(tekst) && /Hvor lenge vi tar vare på adresser og hilsener, står her før vi åpner\./.test(tekst) && !/Slettes/.test(tekst), side + '.html: er ikke tiden bestemt, lover siden ingenting');
   }
   await page.goto(BASE + 'vilkar.html?frekk'); await page.locator('[data-angreskjema]').click(); await page.locator('#vare').waitFor();
   check(/angreskjema\.html\?frekk$/.test(page.url()) && (await page.locator('.logo').getAttribute('href')) === 'frekk/' && !(await page.locator('#sendEpost').isVisible()) && /e-posten vår kommer her før vi åpner/.test(await page.locator('main').innerText()) && await bredde(page) <= 0, 'angreskjemaet fra den frekke siden, før firmaet er fylt ut');
