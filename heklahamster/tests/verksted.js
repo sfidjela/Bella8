@@ -96,7 +96,7 @@ async function run(label, vis) {
   check((await page.locator('.stasjon h2').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')).join(', ') === '1 Gjør klar, 2 Lages, 3 Pakk, 4 Send', 'de fire stegene står alltid i samme rekkefølge');
   await ga('#idag/sjekk');
   check(await til(() => lapp(o.nr, 'sjekk').isVisible()), 'bestillingen ligger under «Gjør klar»');
-  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.ruter .kun-lest').innerText()), 'ordene vises tegn for tegn');
+  check(await lapp(o.nr, 'sjekk').locator('.ruter i').count() === 10 && /Du er savnet/.test(await lapp(o.nr, 'sjekk').locator('.ruter .kun-lest').innerText()), 'ordene vises tegn for tegn'); check(/10 tegn på magen/.test(await lapp(o.nr, 'sjekk').innerText()), 'med det samme antallet som på arket');
   await smal('Gjør klar'); await shot('2-gjor-klar');
   await lapp(o.nr, 'sjekk').getByText('Skriv ut arket').click();
   check(await til(async () => await page.locator('.ut-ark').count() === 2), 'ett ark til den som hekler, med to sider');
@@ -397,6 +397,9 @@ async function run(label, vis) {
     for (const [nr, klar] of [alle.find(a => a[1]), alle.find(a => !a[1])].filter(Boolean)) { await ga('#ordre/' + nr); if (!await til(async () => (await page.locator('.neste h2').innerText()) === (klar ? 'Denne skal du gjøre klar' : 'Denne skal du lage') && (await page.locator('.ordre').innerText()).includes(nr))) feil.push(nr); }
     check(alle.length && !feil.length, 'overskriften sier om den skal hekles, eller bare gjøres klar', JSON.stringify([alle, feil])); }
   await ga('#skann'); await til(() => page.locator('#nr').isVisible()); await page.fill('#nr', nye[1]); await page.locator('#nummer [type=submit]').click(); await svar('Glishamsteren', ''); check(await tilTittel(/^Alt stemmer$/) && /Lever hamsteren og arket til den som pakker/.test(await page.locator('.skann').innerText()), 'hekleren skanner, og den er ferdig'); await shot('14b-hekler-ferdig');
+  // Stemte den ikke da den skulle pakkes, får den som heklet, den tilbake. Da må den sjekkes på nytt, og siden kan ikke si at den er ferdig.
+  await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('lapp_svar', { id: o.id, svar: { hamster: 'en annen', ord: '' } }); }, nye[1]);
+  await ga('#idag'); await ga('#skann'); await til(() => page.locator('#nr').isVisible()); await page.fill('#nr', nye[1]); await page.locator('#nummer [type=submit]').click(); check(await tilTittel(/^Hvilken ligner den på/), 'stemte den ikke sist, får hekleren spørsmålene på nytt'); await svar('Glishamsteren', ''); check(await tilTittel(/^Alt stemmer$/), 'og riktig svar gjør den ferdig igjen');
   await page.waitForTimeout(1050); await page.getByText('Angre, den er ikke ferdig').click(); check(await beskjed(/Angret/), 'og kan angre'); await ga('#ordre/' + nye[1]); await til(() => page.locator('.klippekort').isVisible());
   await page.fill('#notatTekst', 'Garnet er litt tykkere'); await page.locator('#notat button').click(); check(await til(async () => /litt tykkere/.test(await page.locator('.notater').innerText())), 'hekleren kan skrive et notat');
   await ga('#skann/pakke'); check(await tilTittel(/^Skann merkelappen$/), 'hekleren kan skanne, men ikke pakke');

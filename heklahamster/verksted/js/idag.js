@@ -43,7 +43,7 @@
     sjekk: function (o, tilbud) {
       var r = rare(o.brodering);
       return (o.arkGammelt ? '<p class="feil slip-stopp">Noe er endret' + (o.apnes ? ' etter at den ble pakket. Ta esken ut av bunken, og åpne den. Kast det gamle arket.' : '. Ta tilbake arket som er skrevet ut, og kast det.') + '</p>' : o.apnes ? '<p class="feil slip-stopp">' + V.esken(o) + '</p>' : '') +
-        V.ordpaamagen(o) + hvilken(o, '<p class="hjelp">' + (o.laget ? 'Nr. ' + o.laget.nr + ' fra hylla. Den er ferdig heklet.' : o.erHeklet ? 'Den er alt heklet.' : o.brodering ? V.flertall(V.tegn(o.brodering).length, 'tegn', 'tegn') + ' på magen' : 'Magen skal være bar') + '</p>') +
+        V.ordpaamagen(o) + hvilken(o, '<p class="hjelp">' + (o.laget ? 'Nr. ' + o.laget.nr + ' fra hylla. Den er ferdig heklet.' : o.erHeklet ? 'Den er alt heklet.' : o.brodering ? Merkelapp.antall(o.brodering) + ' tegn på magen' : 'Magen skal være bar') + '</p>') +
         (r.length ? '<p class="hjelp"><b>' + esc(r.join(' ')) + '</b> finnes kanskje ikke på broderimaskinen.</p>' : '') +
         (tilbud ? '<div class="hylletilbud">' + (tilbud.bilde ? '<img src="' + esc(tilbud.bilde) + '" alt="" width="56" height="56" loading="lazy">' : '') +
           '<p>Nr. ' + tilbud.nr + (tilbud.navn ? ', ' + esc(tilbud.navn) + ',' : '') + ' ligger ferdig på hylla' + (tilbud.ord ? ', med de samme ordene på magen' : '') + '.' + (tilbud.notat ? '<br>«' + esc(tilbud.notat) + '»' : '') + '</p><button type="button" class="knapp knapp-liten" data-hylle="' + esc(tilbud.id) + '">Bruk nr. ' + tilbud.nr + V.hvem('til ' + o.nr) + '</button></div>' : '');

@@ -838,10 +838,10 @@ end $$;
 
 -- ---------- Det som er på gang fra før ----------
 -- Det som er pakket eller sendt, er ferdig med ark og merkelapp. Alt annet begynner på «Gjør klar», for ingen har fått et slikt ark ennå, og den gamle lappen rundt halsen kan ikke brukes.
--- Er hamsteren alt ferdig laget, går den rett til «Pakk» når arket er skrevet ut. Det som er pakket uten adresse, må innom «Pakk» igjen, så adresselappen kommer på.
+-- Er hamsteren alt laget, sier arket det, og den nye merkelappen skannes som på alle andre. Ellers ville siden sagt at alt stemte uten å ha spurt. Det som er pakket uten adresse, begynner også på nytt, så adresselappen kommer på.
 update hh.orders set packed_at = null where packed_at is not null and shipped_at is null and cancelled_at is null and address is null;
-update hh.orders o set sheet_code = case when packed_at is not null or shipped_at is not null then hh.sheet_for(o) end, checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
-  where sheet_code is null and (packed_at is not null or shipped_at is not null or made_at is not null and (embroidery = '' or stitched_at is not null));
+update hh.orders o set sheet_code = hh.sheet_for(o), checked_at = coalesce(checked_at, made_at, packed_at), tag_ok_code = hh.sheet_for(o), tag_ok_at = coalesce(stitched_at, made_at, packed_at), made_at = coalesce(made_at, packed_at)
+  where sheet_code is null and (packed_at is not null or shipped_at is not null);
 update hh.orders set checked_at = null where sheet_code is null and checked_at is not null and cancelled_at is null and shipped_at is null;
 -- Adresselappene fra før har ikke kontrolltall. De som ikke er limt på en pakke ennå, skrives ut på nytt.
 update hh.events e set kind = 'ark' from hh.orders o where o.id = e.order_id and e.kind = 'utskrift' and o.packed_at is null and o.shipped_at is null;
@@ -972,8 +972,8 @@ Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
 - Velg den peneste siden. Sett midten av øynene 10,5 cm over bordet, med 2 cm mellom.
+- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
 - Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett lite rosa sting under nesen.
 
@@ -1045,7 +1045,7 @@ Hekles som armene, men med rosa hele veien. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-Øyne, med hvitt: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
+- Øyne, med hvitt: hekle ett stort (1-3. omg) og ett lite (1-2. omg) som på ørene.
 - Sy en svart prikk på hvert øye: 4 korte sting oppå hverandre.
 - Velg den peneste siden. Sett midten av øynene 9 cm over bordet, med 1,5 cm mellom.
 - Nese: rosa sting tett i tett mellom øynene, litt lavere, 1,5 cm bred og 1 cm høy.
@@ -1115,9 +1115,9 @@ Hekles som armene, men med rosa. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
 - Velg siden der fargebyttene synes minst. Der skal ansiktet være.
 - Sett øynene midt på den øverste kremhvite stripen, med 2,5 cm mellom.
+- Øyne: 5 svarte, loddrette sting oppå hverandre for hvert øye, så lange som 1 maske.
 - Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett lite rosa sting under nesen.
 
@@ -1412,7 +1412,7 @@ Denne hamsteren skal ikke ha ører.
 - Dra i hver del og i hver tråd. Ingenting skal løsne.$opp$ where id = 'bust' and recipe = '';
 update hh.hamsters set recipe = $opp$Dette trenger du
 - Heklenål 3,5 mm, stoppenål, saks, linjal, 35 g fyllvatt og en trådbit til å merke med
-- Bomullsgarn, 80 m per 50 g: ca. 55 g rosa, 2 m rødt og 2 m svart
+- Bomullsgarn, 80 m per 50 g: ca. 55 g rosa, 3 m rødt og 2 m svart
 
 Forkortelser
 fm = fastmaske, lm = luftmaske, omg = omgang, øk = 2 fm i samme maske
@@ -1469,8 +1469,8 @@ Hekles som armene. Fyll armer og føtter litt.
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 3 cm mellom.
+- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
 - Nese: hekle den som et øre, men med rødt. Fyll den godt, så den blir rund.
 - Sy nesen mellom øynene, litt lavere. Sy ett lite, rødt sting rett under den.
 
@@ -1538,8 +1538,8 @@ Som armene, men den ene med rosa og den andre med kremhvitt. Fyll alle fire litt
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2,5 cm mellom.
+- Øyne: 6 svarte, loddrette sting oppå hverandre for hvert øye, litt under 1 cm lange.
 - Øyenbryn: ett skrått, svart sting over hvert øye, høyest inn mot midten.
 - Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett svart sting rett ned fra nesen, og ett på 1 cm til hver side.
@@ -1682,8 +1682,8 @@ Hekle 1-6. omg som på armene, men bare med rosa. Fyll føttene litt, ikke armen
 
 Ansikt
 - Sy alt fast med tette sting, to ganger rundt. Fest tråden, og stikk enden inn i fyllet.
-- Lukkede øyne: 3 svarte sting oppå hverandre for hvert øye, 1 cm lange, lavest ytterst.
 - Velg den peneste siden. Sett midten av øynene 9,5 cm over bordet, med 2 cm mellom.
+- Lukkede øyne: 3 svarte sting oppå hverandre for hvert øye, 1 cm lange, lavest ytterst.
 - Nese: rosa sting tett i tett mellom øynene, litt lavere, 1 cm bred og 1 cm høy.
 - Munn: ett rosa sting rett ned fra nesen, og ett kort og skrått til hver side.
 

@@ -84,7 +84,7 @@
       '<div class="uj-hva">' + (b ? '<img src="' + b + '" alt="">' : '<span class="uj-uten"></span>') + '<div><p class="uj-over">' + Merkelapp.hva(o)[0] + '</p>' + navnet(o) + '<p>' + Merkelapp.hva(o)[1] + '</p>' +
       '<p class="uj-over">På magen skal det stå</p>' + (o.brodering ? '<div class="uj-ord">' + Merkelapp.ruter(o.brodering) + '</div><p>' + n + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '<p class="uj-bar">Ingenting. Magen skal være bar.</p>') + '</div></div>' +
       '<ol class="uj-steg">' + Merkelapp.steg(o, true).map(function (s) { return '<li><b>' + s[0] + '</b><span>' + s[1] + '</span></li>'; }).join('') + '</ol>' +
-      '<div class="uj-bunn">' + halslapp(o) + '<div class="uj-ved"><p><b>Klipp ut denne</b>og knyt den rundt halsen på ' + esc(o.nr) + '. Den hører bare til denne hamsteren.</p><p><b>Har du ikke mobil?</b>Hopp over «Skann merkelappen», og sett kryss her. Da gjør den som tar imot det.</p><i class="uj-kryss"></i></div>' +
+      '<div class="uj-bunn">' + halslapp(o) + '<div class="uj-ved"><p><b>Klipp ut denne</b>og knyt den rundt halsen på <span class="uj-hel">' + esc(o.nr) + '</span>. Den hører bare til denne hamsteren.</p><p><b>Har du ikke mobil?</b>Hopp over «Skann merkelappen», og sett kryss her. Da gjør den som tar imot det.</p><i class="uj-kryss"></i></div>' +
       (o.laget || o.erHeklet || !o.oppskrift ? '' : '<div class="uj-notat"><p><b>Stemte ikke oppskriften?</b>Skriv det her, så retter vi den.</p><i></i><i></i><i></i><i></i></div>') + '</div></div>';
   }
   /* Oppskriften står i to spalter. Den høyre er kort, for bak der ligger merkelappen som klippes ut når man skriver ut på begge sider av arket. */
