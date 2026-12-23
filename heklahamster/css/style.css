@@ -626,7 +626,8 @@ input:not(:focus) + .suggest { display: none; }
   .done-grid { grid-template-columns: minmax(0, 1fr); } .pakkelapp { padding-left: 50px; }
 }
 /* Lave telefoner: bildet blir mindre, så feltet for ordene synes med en gang. */
-@media (max-width: 760px) and (max-height: 720px) { .fstep { --bilde: 30svh; } .preview { gap: 0 14px; } .fstep-split:not([hidden]) { gap: 16px; } .fstep-split .form { gap: 26px; } }
+@media (max-width: 760px) and (max-height: 720px) { .fstep { --bilde: 36svh; } .preview { gap: 0 14px; } .fstep-split:not([hidden]) { gap: 16px; } .fstep-split .form { gap: 26px; } }
+@media (max-width: 760px) and (max-height: 650px) { .fstep { --bilde: 30svh; } }      /* små telefoner: ordfeltet skal synes over knappene */
 /* Er tastaturet oppe, eller ligger telefonen på siden, trengs plassen til feltene. */
 @media (max-width: 960px) and (max-height: 559px) { .bar-sum { display: none; } }
 @media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { column-gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
