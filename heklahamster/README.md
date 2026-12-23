@@ -11,7 +11,9 @@ Tre deler, samme selskap og samme hamstere:
 Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
 **Status:** Alt virker med prøvebestillinger. Betaling med Vipps er bygget og prøvd mot en etterligning, men slått av til Vipps er godkjent og koblet til. Prisen er 449 kr, alt inkludert.
-Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast med markerte felt.
+Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast. Det som ikke er bestemt ennå, har `data-mangler` i koden. Ta bort merket når teksten er ferdig.
+
+**Før koden legges ut neste gang:** Versjonen på nett er `3354327`, uten betaling. Alt etter den trenger `07_betaling.sql`, `08_betalingsjobb.sql` og den nye serverfunksjonen hos Supabase først, se `docs/betalingsplan.md`. Haster det med en liten rettelse, bygger du den på `3354327`.
 
 ## Hvor ting er
 

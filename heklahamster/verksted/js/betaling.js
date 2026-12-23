@@ -58,10 +58,12 @@
     /* Det som ikke er bestemt i vilkårene, har data-mangler. Merket tas bort når teksten er skrevet ferdig. */
     function finnHull(sti, navn) {
       return fetch(sti, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (t) {
-        return [].slice.call(new DOMParser().parseFromString(t, 'text/html').querySelectorAll('[data-mangler]')).map(function (m) { return [sti, navn, m.dataset.mangler]; });
+        var side = new DOMParser().parseFromString(t, 'text/html');
+        if (!side.querySelector('main.jus')) throw { laast: true };      // siden som spør etter koden, svarer også 200
+        return [].slice.call(side.querySelectorAll('[data-mangler]')).map(function (m) { return [sti, navn, m.dataset.mangler]; });
       });
     }
-    return Promise.all([V.api('betaling'), Promise.all([finnHull('/vilkar.html', 'Vilkårene'), finnHull('/personvern.html', 'Personvern')]).catch(function (e) { laast = e.status === 401; return null; })]).then(function (r) {
+    return Promise.all([V.api('betaling'), Promise.all([finnHull('/vilkar.html', 'Vilkårene'), finnHull('/personvern.html', 'Personvern')]).catch(function (e) { laast = !!e.laast; return null; })]).then(function (r) {
       s = r[0]; hull = r[1] && r[1][0].concat(r[1][1]); tegn();
     });
   };
