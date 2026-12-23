@@ -4,8 +4,8 @@ Dette dokumentet er skrevet for å limes inn i en ny samtale med en annen
 modell. Det er selvstendig: du trenger ikke noen av filene i repoet for å
 forstå hva produktet er, hva som er bestemt, og hva som gjenstår.
 
-**Les også `VURDERING.md` fra 22. desember 2026.** Den er nyere, og den gjelder
-der de to er uenige om marked, pris eller hva som er bygget.
+**Les også `VURDERING.md` og `STATUS.md` fra desember 2026.** De er nyere, og de
+gjelder der de er uenige med dette.
 
 Alt som står under **Låste regler** er avgjort av eieren. Ikke foreslå at de
 endres uten at han tar det opp selv.
@@ -40,9 +40,9 @@ Tre ledd. Verdien ligger i det tredje.
 1. **Inn:** hun slipper inn et skjermbilde og skriver «kan du ta denne?»
 2. **Ut:** hun får en konkret avtale tilbake — dato, oppmøte, hva som må med,
    frist — og kan legge den i kalenderen sin.
-3. **Sløyfa:** den sender en SMS til den det angår (far, mormor, barnevakt,
-   trener) med fire svaralternativer, og hun får **bekreftelse** tilbake på
-   at han har fått det med seg.
+3. **Sløyfa:** hun sender et spørsmål fra sin egen telefon til den det gjelder
+   (far, mormor, barnevakt). Han svarer gjennom en lenke, uten app og innlogging.
+   Hun får vite hvem som tar det, og hun får vite det når ingen har svart.
 
 Ledd 1 og 2 kan hvilken som helst generell modell gjøre. Ledd 3 er det ingen
 gjør, og det er der abonnementet forsvares. Formuleringen som holder:
@@ -63,8 +63,8 @@ Disse er bestemt. De er ikke til diskusjon med mindre eieren tar dem opp.
    ikke i første versjon, fordi tillit kommer først. Når det slås på: bare når
    hun spør eller noe faktisk mangler, alltid merket ved affiliate, aldri i
    morgenmeldingen, aldri mer enn ett forslag.
-5. **Pris mellom 99 og 399 kr/mnd.** 1490 er uaktuelt. Landingssiden står nå
-   på 299.
+5. **149 kr/mnd med mva, for hele familien.** 14 dager gratis uten kort.
+   Rammen er 99–399, og 1490 er uaktuelt.
 6. **Ingen menneskelig onboarding.** Hun skal komme i gang alene. En
    støttetelefon kan finnes, men bare som siste utvei etter produktet selv.
 7. **Sannhetsregelen.** Ingen kundesitater, ingen brukertall, ingen «X familier
@@ -111,38 +111,13 @@ uklar lapp og tar feil én gang, får aldri se en lapp igjen.
 
 ## 6. Hva som faktisk er bygget
 
-### Appen — virker i dag
-En ekte chat. Tar imot skjermbilder, svarer mens den skriver, husker mellom øktene.
-Kjører som en publisert artefakt på **brukerens egen Claude-konto**, med minnet
-lagret lokalt på hennes telefon. Ingen server. Derfor kan den **ikke** sende
-SMS eller skrive i kalender — en artefakt har ingen nettverkstilgang ut.
+### Produktet, i `server/`
+Bygget på nytt 22. desember 2026 rundt *saken*: noe som har én som har tatt den,
+og et tidspunkt da den tas opp igjen. Appen, svarsiden, varsler, kalender,
+prøvetid og betaling er ett program. Salgssiden bruker de samme kortene som appen.
+Hva som er prøvd og ikke, står i `STATUS.md`.
 
-Dette er det som skal testes på ekte folk først.
-
-### Serveren — påbegynt, ikke klar for folk
-Node 22, null pakker. Kjører med `node server.mjs`.
-
-Virker: spørsmål ut med svaralternativer, svar inn på den nyeste åpne saken,
-kalenderfeed hun kan abonnere på, minne, og to foreldre i samme tråd.
-
-Virker ikke: «legg den i kalenderen min» for den som svarer, påminnelser,
-frister, purring, og varsel på telefonen hennes. Modellen får ikke se
-kalenderen. Tilgangen er åpen for alle som kjenner adressen. Hele lista står i
-`VURDERING.md`, punkt 2. Ikke slipp noen inn før den er tatt.
-
-Modellen er leverandøruavhengig — hvilken som helst OpenAI-kompatibel modell
-kan stå under. Det er et bevisst valg: produktet er innpakningen, ikke motoren.
-
-### Landingssiden
-Bygget for å **vise**, ikke fortelle. En telefon øverst som spiller av hele
-sløyfa automatisk — skjermbilde inn, avtale ut, SMS til Marius, bekreftelse
-tilbake — med en taktmåler under som fylles i takt. Seks situasjoner å velge
-mellom, og en sandkasse med fem ferdige spørsmål og tre skjermbilder man kan
-slippe inn. Hvert svar er merket «Eksempel». Tre fotografier i full bredde.
-
-Knappen styres av én bryter i koden, `APEN`. Så lenge den er `false` sier siden
-«sett meg på lista» i stedet for «start i dag», fordi det siste ikke er sant
-ennå. Sett den til `true` når betaling virker.
+Modellen er utbyttbar. Den foreslår bare. Den kan ikke sende eller lagre noe selv.
 
 ### Mockups
 32 skjermbilder fordelt på seks sider: kjerneflyt, flere flyter,
@@ -166,9 +141,8 @@ jobber sent torsdager, Emma er 4 og går i barnehagen, Jakob er 7 og går i
 
 ## 7. Forretning
 
-**Marginen.** Med ruting til billigere modeller og caching ligger
-modellkostnaden på 10–20 kr per bruker per måned. 299 kr er med mva, så 239 er
-igjen før kostnader. Med SMS og gebyr blir marginen anslagsvis 82–91 %.
+**Marginen.** Av 149 kr er 119 igjen etter mva. Modellen er anslått til 10–20 kr
+og gebyret til noen få kroner. Tallene er ikke målt på ekte bruk ennå.
 
 **Betalingsmodell.** Fast pris, ikke måling. Begrunnelsen: produktet selger at
 hun slipper å bære noe. En teller gir henne noe nytt å bære. Anbefalt løsning
@@ -196,24 +170,19 @@ markedsføring og ødelegger det rettslige grunnlaget.
 
 ## 8. Åpne beslutninger
 
-Eieren har ikke landet disse. Ikke lat som de er avgjort.
-
-| Spørsmål | Alternativer | Anbefaling |
-|---|---|---|
-| Navnet | Jajumi, Kartet, Oversikten | Jajumi, fordi det ikke betyr noe og derfor kan bety dette |
-| Eksakt pris | 99–399 | 299, som står på siden nå |
-| Skal den skrive i kalenderen, eller bare foreslå? | | Foreslå, og legge inn når hun har sagt ja — aldri uten å si fra |
-| Myk grense eller trinn? | | Trinn etter familiestørrelse |
+| Spørsmål | Anbefaling |
+|---|---|
+| Navnet | Jajumi. Bestem det før domenet kjøpes |
+| Hvilken modell | Den som er grønn i `server/test/prov-modell.mjs`, og som har avtale om EU og ingen trening |
+| Hvor den kjører | Vercel og en Postgres-base i EU |
+| Purring på SMS | Vent til noen har betalt og savner det |
 
 ## 9. Neste steg, i rekkefølge
 
-1. **Test appen på ekte folk.** Den virker nå. Dette er det eneste steget som
-   gir informasjon ingen kan gjette seg til.
-2. **Velg hvordan svaret kommer tilbake:** lenke eller SMS. Velges lenken, trengs
-   ingen SMS-avtale før første test.
-3. **Gjør serveren ferdig** og sett den opp. Se `VURDERING.md`, punkt 2.
-4. **Ta opp annonsefilmen.** Den er ferdig og går i loop. Bildene er på plass.
-5. **Annonser.** Ikke før 1 har gitt svar.
+1. Modellnøkkel og drift, så `/start?kode=…` virker på en ekte telefon.
+2. To uker hjemme hos eieren. Grensene står i `VURDERING.md`, punkt 6.
+3. Avtaler, selskapsinfo, Stripe og e-post. Da åpner siden for salg.
+4. Annonser. Filmen i `mockup/` viser den gamle løsningen og må lages på nytt.
 
 ## 10. Prøvd og forkastet — ikke foreslå disse på nytt
 

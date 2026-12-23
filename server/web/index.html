@@ -1,324 +1,207 @@
-<!doctype html>
-<html lang="nb">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Jajumi">
-<meta name="theme-color" content="#F4EEE5">
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="utf-8">
 <title>Jajumi</title>
+<meta name="claude:search" content="Forsiden til Jajumi, et norsk abonnement for familier. Den besøkende kan prøve en telefon som virker: legge inn en beskjed, svare som den andre forelderen og se hva som skjer når ingen svarer. Dyp grønn topp, lyse kort og fotografier fra et kjøkken. Salgsside, landingsside, produktdemo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Send et bilde av beskjeden. Jajumi finner ut hva som må gjøres, hjelper deg å spørre den som kan ta det, og følger med til det er i boks.">
+<meta property="og:title" content="Legg det fra deg"><meta property="og:description" content="Jajumi følger med på beskjeder, frister og hvem som har tatt hva, til det er i boks. 149 kr i måneden for hele familien.">
+<meta property="og:image" content="bilder/deling-1200x630.jpg"><meta name="theme-color" content="#2e4036">
+<link rel="icon" href="ikon-192.png"><link rel="stylesheet" href="stil.css">
 <style>
-  :root {
-    --sand:#F4EEE5; --card:#FFFDF9; --line:#E5DACB; --hair:#F1EAE0;
-    --ink:#2C2722; --muted:#6F665C; --faint:#8A8075;
-    --forest:#44574B; --forest-hi:#3C4E42; --on-forest:#F7F4EE;
-    --clay:#A0603F; --clay-bg:#F6E6DA; --chrome:#FAF6EF;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --sand:#201D19; --card:#2B2724; --line:#3D372F; --hair:#332E28;
-      --ink:#EFE7DA; --muted:#A79C8C; --faint:#8E8375;
-      --forest:#7E9583; --forest-hi:#8CA391; --on-forest:#17201A;
-      --clay:#D69B77; --clay-bg:#3A2C23; --chrome:#262320;
-    }
-  }
-  :root[data-theme="dark"] {
-    --sand:#201D19; --card:#2B2724; --line:#3D372F; --hair:#332E28;
-    --ink:#EFE7DA; --muted:#A79C8C; --faint:#8E8375;
-    --forest:#7E9583; --forest-hi:#8CA391; --on-forest:#17201A;
-    --clay:#D69B77; --clay-bg:#3A2C23; --chrome:#262320;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    margin: 0; background: var(--sand); color: var(--ink);
-    font-family: Karla, 'Helvetica Neue', Helvetica, sans-serif;
-    display: flex; flex-direction: column; overflow: hidden;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  header {
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 8px 12px 16px; border-bottom: 1px solid var(--line);
-    background: var(--sand); flex-shrink: 0;
-  }
-  .mark { width: 34px; height: 34px; border-radius: 17px; background: var(--forest);
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .name { flex-grow: 1; font-family: Newsreader, Georgia, serif; font-size: 19px; font-weight: 500; }
-  .iconbtn { width: 44px; height: 44px; border: none; background: none; padding: 0;
-    display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--faint); }
-  .iconbtn:focus-visible { outline: 2px solid var(--clay); outline-offset: -4px; border-radius: 12px; }
-
-  #thread { flex-grow: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-
-  .b-them, .b-me { max-width: 88%; }
-  .row { display: flex; }
-  .row.me { justify-content: flex-end; }
-  .b-them { background: var(--card); border: 1px solid var(--line); border-radius: 20px 20px 20px 6px;
-    padding: 12px 16px; font-family: Newsreader, Georgia, serif; font-size: 17.5px; line-height: 1.5;
-    white-space: pre-wrap; overflow-wrap: anywhere; }
-  .b-me { background: var(--forest); color: var(--on-forest); border-radius: 20px 20px 6px 20px;
-    padding: 11px 16px; font-size: 15.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .b-me img { display: block; max-width: 200px; border-radius: 12px; margin-bottom: 8px; }
-  .b-me img:only-child { margin-bottom: 0; }
-
-  .thinking { padding-left: 6px; font-family: Newsreader, Georgia, serif; font-style: italic;
-    font-size: 14.5px; color: var(--faint); }
-  .thinking i { font-style: normal; animation: blink 1.4s ease-in-out infinite; }
-  .thinking i:nth-child(2) { animation-delay: .2s; }
-  .thinking i:nth-child(3) { animation-delay: .4s; }
-  @keyframes blink { 0%,60%,100% { opacity:.25; } 30% { opacity:1; } }
-  @media (prefers-reduced-motion: reduce) { .thinking i { animation: none; opacity: .6; } }
-
-  .notice { background: var(--clay-bg); border-radius: 14px; padding: 12px 15px;
-    font-size: 14.5px; line-height: 1.45; color: var(--clay); }
-
-  .hint { display: flex; gap: 12px; align-items: flex-start; background: var(--card);
-    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: 14px;
-    color: var(--muted); line-height: 1.45; }
-  .hint button { border: none; background: none; color: var(--forest); font-weight: 600;
-    font-family: Karla, sans-serif; font-size: 14px; cursor: pointer; padding: 0; flex-shrink: 0; }
-
-  footer { flex-shrink: 0; border-top: 1px solid var(--line); background: var(--chrome);
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
-  .composer { display: flex; align-items: flex-end; gap: 9px; }
-  .attach { min-height: 48px; padding: 0 14px 0 12px; gap: 7px; border-radius: 24px;
-    border: 1px solid var(--line); background: var(--card); display: flex; align-items: center;
-    justify-content: center; flex-shrink: 0; cursor: pointer; color: var(--forest);
-    font-family: Karla, sans-serif; font-size: 14.5px; font-weight: 600; }
-  .attach span { line-height: 1; }
-  .attach:focus-within { outline: 2px solid var(--clay); outline-offset: 2px; }
-  .attach input { display: none; }
-  #box { flex-grow: 1; min-height: 48px; max-height: 130px; border-radius: 24px;
-    background: var(--card); border: 1px solid var(--line); color: var(--ink);
-    padding: 13px 16px; font-family: Karla, sans-serif; font-size: 16px; line-height: 1.35;
-    resize: none; overflow-y: auto; }
-  #box:focus { outline: 2px solid var(--clay); outline-offset: -1px; }
-  #box::placeholder { color: var(--faint); }
-  #send { width: 48px; height: 48px; border-radius: 24px; border: none; background: var(--forest);
-    color: var(--on-forest); display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0; cursor: pointer; transition: opacity .2s ease; }
-  #send:disabled { opacity: .35; cursor: default; }
-  #send:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
-  #stop { display: none; width: 100%; min-height: 44px; border-radius: 22px;
-    border: 1px solid var(--line); background: var(--card); color: var(--muted);
-    font-family: Karla, sans-serif; font-size: 14.5px; font-weight: 600; cursor: pointer; margin-bottom: 9px; }
-  body.busy #stop { display: block; }
-
-  .pending { display: flex; gap: 8px; align-items: center; padding: 0 2px 9px; font-size: 13.5px; color: var(--muted); }
-  .pending img { width: 38px; height: 38px; object-fit: cover; border-radius: 9px; }
-  .pending button { border: none; background: none; color: var(--clay); font-weight: 600;
-    font-family: Karla, sans-serif; font-size: 13.5px; cursor: pointer; }
+img{display:block;max-width:100%}
+.felt{padding:clamp(48px,7vw,96px) max(20px,5vw)}.midt{max-width:1120px;margin-inline:auto}
+.gronn{background:var(--gran);color:#fff}
+nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px max(20px,5vw);background:var(--gran);color:#fff}
+nav strong{font:500 1.5rem var(--serif)}nav a{color:#fff;text-decoration:none;font-weight:600;padding:12px 0}
+.apning{padding-top:clamp(20px,3vw,48px)}
+.apning .midt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:clamp(28px,6vw,88px);align-items:center}
+.apning h1{font-size:clamp(2.7rem,6.2vw,4.6rem);line-height:1.02;letter-spacing:-.02em}
+.apning .inn{font-size:clamp(1.1rem,1.6vw,1.3rem);line-height:1.5;max-width:30em;margin-top:1em;color:#e3eae3}
+.handling{margin-top:1.8em;display:grid;gap:.7em;justify-items:start}.handling p{color:#cbd6cc;font-size:16px}
+.hvit{background:#fff;color:#22301f;border-color:#fff;font-size:1.08rem}
+/* telefonen */
+.demo{display:grid;gap:12px;justify-items:center;width:100%}
+.hvem{font-weight:600;color:#dbe5dc;min-height:1.5em}
+.tlf{width:min(372px,100%);height:clamp(500px,calc(100svh - 290px),640px);background:#10170f;border-radius:44px;padding:9px;box-shadow:0 30px 60px #0006;position:relative}
+.skjerm{height:100%;border-radius:36px;overflow:hidden;background:var(--grunn);color:var(--blekk);display:grid;grid-template-rows:auto minmax(0,1fr);font-size:14.5px;position:relative}
+.skjerm .linje{background:var(--gran);color:#fff;padding:15px 18px 11px;font:500 17px var(--serif)}
+.skjerm.sms .linje{background:light-dark(#f1f1f3,#25262a);color:light-dark(#1b1c1f,#f1f1f3);font:600 15px system-ui,sans-serif;text-align:center}
+.skjerm.sms{background:light-dark(#fff,#1a1b1e)}
+.flate{overflow-y:auto;padding:14px;display:grid;gap:10px;align-content:end;scrollbar-width:none}
+.flate.topp{align-content:start}.flate::-webkit-scrollbar{display:none}
+.flate .dag{text-align:center;color:var(--dempet);font-size:.88em}
+.flate .min{justify-self:end;max-width:86%;background:var(--gran);color:#fff;border-radius:16px 16px 4px 16px;padding:7px 13px}
+.flate .ord{font:400 1.13em/1.4 var(--serif);max-width:32em}.flate .leser{color:var(--dempet);font-style:italic}
+.flate .fra{color:var(--dempet);font-weight:600}.skjerm .flate h2{font-size:1.5em;line-height:1.22}
+.flate .valg .knapp{min-height:3em;font-size:1em}.flate .valg textarea{background:var(--papir)}
+.boble{justify-self:start;max-width:88%;background:light-dark(#e9e9ec,#303136);color:light-dark(#1b1c1f,#f1f1f3);border-radius:18px 18px 18px 4px;padding:9px 13px;font:15px/1.4 system-ui,sans-serif;border:0;text-align:left;cursor:pointer}
+.boble u{color:light-dark(#0b57c9,#8ab8ff)}
+.lapp{justify-self:end;width:74%;background:#fff;color:#2a2d28;border:1px solid var(--lin);border-radius:12px;padding:11px 13px;font-size:.9em;line-height:1.45;display:grid;gap:.5em}
+.lapp b{font-size:.95em}.lapp.hand{background:#fdf6d8;font:italic 400 1.15em/1.5 var(--serif);transform:rotate(-1.2deg);border-color:#e8dfb4}
+.varsel{position:absolute;inset:10px 10px auto;background:light-dark(#fff,#33403a);color:var(--blekk);border-radius:20px;padding:11px 15px;box-shadow:0 10px 30px #0004;z-index:2;font-size:14px;line-height:1.35;animation:ned .5s cubic-bezier(.2,.8,.2,1)}
+.varsel b{display:block}@keyframes ned{from{transform:translateY(-130%)}}
+.ny{animation:opp .45s cubic-bezier(.2,.8,.2,1)}@keyframes opp{from{opacity:0;transform:translateY(10px)}}
+.hint{min-height:3em;text-align:center;max-width:23em;padding-inline:8px;color:#fff}.hint button{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;min-height:44px;font-weight:600}
+.velg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.velg button{border:1px solid #ffffff55;background:none;color:#fff;border-radius:2em;min-height:44px;padding:0 16px;cursor:pointer;font-weight:600;font-size:15px}.velg button[aria-pressed=true]{background:#fff;color:#22301f}
+/* resten */
+.bånd{height:clamp(200px,34vw,430px);width:100%;object-fit:cover}
+.rader{display:grid;gap:clamp(44px,7vw,92px)}
+.rader>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:clamp(20px,5vw,80px);align-items:center}
+.rader>div:nth-child(even)>:first-child{order:2}.rader>div:nth-child(even){grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+.felt h2{font-size:clamp(1.9rem,3.6vw,2.9rem);max-width:17em}.felt h2+p{margin-top:.8em}.felt p{max-width:34em}
+.stor{font-size:1.14rem;line-height:1.55;color:var(--dempet)}
+.start{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin-top:2.2em;padding:0;list-style:none}
+.start h3{font-size:1.45rem;margin-bottom:.35em}.start li{border-top:2px solid var(--knapp);padding-top:1em}.start p{color:var(--dempet)}
+.pris .midt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,88px);align-items:start}
+.sum{font:500 clamp(4.4rem,12vw,8rem)/.9 var(--serif);letter-spacing:-.03em}.sum small{font-size:.28em;letter-spacing:0}
+.pris ul{padding:0;margin:0;list-style:none;font-size:1.1rem}.pris li{padding:.75em 0;border-top:1px solid #ffffff33}.pris li:first-child{border:0;padding-top:0}
+.pris form{display:flex;gap:10px;flex-wrap:wrap;margin-top:1.6em;max-width:30rem}.pris label{flex:1 0 100%;font-weight:600}
+.pris input{flex:1 1 200px;min-height:54px;border-radius:.85em;border:0;padding:0 16px;font-size:17px;background:#fff;color:#1f2620}.pris [role=status]{flex:1 0 100%;min-height:1.5em}
+.spm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(20px,5vw,80px)}
+.spm details{border-top:1px solid var(--lin)}.spm summary{cursor:pointer;padding:1em 0;font:500 1.3rem/1.3 var(--serif);min-height:44px}.spm details p{padding-bottom:1.3em;color:var(--dempet);font-size:1.05rem}
+footer.slutt{padding:28px max(20px,5vw) 44px;color:var(--dempet);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 24px}
+@media(max-width:860px){.apning .midt,.pris .midt,.spm,.rader>div,.rader>div:nth-child(even){grid-template-columns:minmax(0,1fr)}.rader>div:nth-child(even)>:first-child{order:0}.start{grid-template-columns:minmax(0,1fr)}
+  .apning h1,.apning .inn{text-align:center;margin-inline:auto}.handling{justify-items:center;text-align:center}.demo{order:2}.apning .midt{gap:22px}.tlf{height:600px}}
 </style>
-</head>
-<body>
-<header>
-  <div class="mark">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#EDE6DA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5c4.2 2.6 5.8 6.4 4.7 10.1C15.6 18.3 13 20 12 20s-3.6-1.7-4.7-5.4C6.2 10.9 7.8 7.1 12 4.5Z"></path><path d="M12 9.5v8.5"></path></svg>
-  </div>
-  <div class="name">Jajumi</div>
-  <button class="iconbtn" id="btn-copy" type="button" title="Kopier samtalen" aria-label="Kopier samtalen">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"></rect><path d="M5.5 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v.5"></path></svg>
-  </button>
-  <button class="iconbtn" id="btn-reset" type="button" title="Start på nytt" aria-label="Start på nytt">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7"></path><path d="M19.5 4.5V9H15"></path></svg>
-  </button>
-</header>
+<script id="oppsett" type="application/json">{}</script></head><body>
+<nav><strong>Jajumi</strong><a href="/app#logginn" id="logginn">Logg inn</a></nav>
+<header class="felt gronn apning"><div class="midt">
+  <div><h1>Legg det fra deg</h1>
+    <p class="inn">Send et bilde av beskjeden. Jajumi finner ut hva som må gjøres, hjelper deg å spørre den som kan ta det, og følger med til det er i boks.</p>
+    <div class="handling"><a class="knapp hvit" href="#start" data-start>Skriv deg på ventelista</a><p>149 kr i måneden for hele familien. De første 14 dagene er gratis.</p></div></div>
+  <div class="demo" id="demo"><p class="hvem" id="hvem">Telefonen til Kristin</p><div class="tlf"><div class="skjerm" id="skjerm"></div></div><p class="hint" id="hint" aria-live="polite"></p><div class="velg" id="velg"></div></div>
+</div></header>
+<img class="bånd" src="bilder/gangen-syv-om-morgenen.jpg" width="1145" height="520" alt="En gang tidlig om morgenen. En barnestøvel ligger veltet på gulvet, og en lapp stikker ut av en åpen sekk.">
+<main>
+<section class="felt"><div class="midt rader">
+  <div><div><h2>Du skal slippe å spørre om han har sett det</h2><p class="stor">Du får vite hvem som tar det. Svarer ingen, får du vite det også, mens det ennå er tid. Da kan du sende på nytt, spørre noen andre eller ta det selv.</p></div><div id="k-taushet"></div></div>
+  <div><div><h2>Han trenger verken app eller konto</h2><p class="stor">Du sender meldingen fra din egen telefon, i den appen dere bruker fra før. Han trykker på lenken og velger et svar. Passer det ikke, skriver han hva som passer bedre.</p></div><div id="k-sporsmal"></div></div>
+  <div><div><h2>Du slipper å lese hele ukebrevet</h2><p class="stor">Ta et bilde, eller bruk et skjermbilde fra appen til barnehagen. Du får dato, sted, frist og hva som må være med. Er noe utydelig, sier Jajumi det i stedet for å gjette.</p></div><div id="k-sak"></div></div>
+  <div><div><h2>Glem fristen til den nærmer seg</h2><p class="stor">Skriv den når du kommer på den. Du ser når Jajumi tar den opp igjen, og da får du beskjed på telefonen.</p></div><div id="k-frist"></div></div>
+</div></section>
+<img class="bånd" src="bilder/telefonen-legges-fra-seg.jpg" width="1374" height="625" loading="lazy" alt="En hånd legger en telefon med skjermen ned på et slitt kjøkkenbord ved siden av en kaffekopp.">
+<section class="felt"><div class="midt"><h2>Slik begynner du</h2><ul class="start">
+  <li><h3>Send det første</h3><p>Du oppgir fornavn og e-post, og det er alt. Så sender du den beskjeden du ikke har rukket å gjøre noe med.</p></li>
+  <li><h3>Si ja eller nei</h3><p>Jajumi viser deg hva den har funnet. Ingenting blir lagret eller sendt før du har trykket.</p></li>
+  <li><h3>Legg den på hjemskjermen</h3><p>Da kan den si fra når noen svarer. Avtalene kan du få inn i kalenderen du bruker fra før.</p></li></ul></div></section>
+<section class="felt gronn pris" id="start"><div class="midt">
+  <div><p class="sum">149 <small>kr i måneden</small></p><p style="margin-top:1.2em;font-size:1.15rem">For hele familien, med mva. Gratis i 14 dager, og vi spør ikke om kort. Gjør du ingenting etterpå, blir du ikke trukket for noe.</p>
+    <div id="apent" hidden><a class="knapp hvit" href="/start" style="margin-top:1.6em">Prøv gratis i 14 dager</a></div>
+    <form id="vente"><label for="epost">Vi åpner for noen få om gangen. Skriv deg på, så får du beskjed når det er din tur.</label><input id="epost" name="epost" type="email" autocomplete="email" required placeholder="E-post"><button class="knapp hvit">Skriv meg på</button><p role="status" id="svar"></p></form></div>
+  <ul><li>Legg inn bilder, skjermbilder og ting du kommer på</li><li>Spør hvem du vil, og se hvem som har tatt hva</li><li>Beskjed på telefonen når noen svarer, ikke svarer, eller noe haster</li><li>Avtalene i kalenderen du bruker fra før</li><li>Dagens ting hver morgen, hvis du vil ha det</li><li>Den andre forelderen kan være med uten å betale mer</li></ul>
+</div></section>
+<section class="felt"><div class="midt spm"><h2>Det folk lurer på</h2><div>
+  <details><summary>Leser dere meldingene og e-posten min?</summary><p>Nei. Jajumi ser bare det du selv sender inn. Bildene leses én gang og blir ikke lagret hos oss.</p></details>
+  <details><summary>Hvem er det som leser det jeg sender?</summary><p>En maskin. Ingen mennesker sitter og leser. Hva som lagres, hvor lenge og hvem som driver maskinen, står i <a href="/personvern">personvernerklæringen</a>.</p></details>
+  <details><summary>Kan den ta feil?</summary><p>Ja. Derfor ser du alltid hva den har funnet før noe blir lagret. Det som ikke tåler å bli feil, som allergier og medisiner, må du sjekke selv.</p></details>
+  <details><summary>Får jeg vite om han har åpnet lenken?</summary><p>Nei. Du får vite hva han svarer, og om han ikke har svart. Jajumi skal ikke brukes til å overvåke noen.</p></details>
+  <details><summary>Hvorfor ikke bare bruke ChatGPT?</summary><p>Bruk den gjerne. Den er flink til å lese og svare. Jajumi er laget for det som kommer etterpå: å spørre den det gjelder, og følge med til det er gjort.</p></details>
+  <details><summary>Passer det for oss som ikke bor sammen?</summary><p>Ja. Den andre kan svare gjennom lenkene du sender, uten å se noe annet. Vil dere dele alt, inviterer du den andre inn.</p></details>
+  <details><summary>Hvordan slutter jeg?</summary><p>Du sier opp selv i innstillingene, og bruker Jajumi ut måneden du har betalt for. Du kan også slette alt med en gang.</p></details>
+</div></div></section></main>
+<img class="bånd" src="bilder/kjokkenbenken-kvelden.jpg" width="1292" height="587" loading="lazy" alt="En kjøkkenbenk sent på kvelden, med en tømt matboks og en barnetegning på skapdøra.">
+<footer class="slutt"><span id="firma">Jajumi</span><a href="/personvern">Personvern</a><a href="/vilkar">Vilkår</a></footer>
 
-<div id="thread"></div>
+<script type="module">
+import { el, tegn, tegnTrad } from "./kort.js";
+import { dagPluss, deler, dato, naer, naarTekst, stor } from "./tid.js";
+const $ = (id) => document.getElementById(id), o = JSON.parse($("oppsett").textContent || "{}"), rolig = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-<footer>
-  <button id="stop" type="button">Stopp</button>
-  <div class="pending" id="pending" hidden></div>
-  <div class="composer">
-    <label class="attach" title="Legg ved bilde eller skjermbilde">
-      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="8.5" cy="10" r="1.6"></circle><path d="m4 17 4.5-4.2a2 2 0 0 1 2.7 0L16 17"></path><path d="m14 14.5 1.8-1.6a2 2 0 0 1 2.7 0L20 14.3"></path></svg>
-      <span>Bilde</span>
-      <input type="file" id="file" accept="image/*" multiple>
-    </label>
-    <textarea id="box" rows="1" placeholder="Melding" enterkeyhint="send"></textarea>
-    <button id="send" type="button" disabled aria-label="Send">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5.5 11.5 6.5-6.5 6.5 6.5"></path></svg>
-    </button>
-  </div>
-</footer>
-<script>
-(function () {
-  "use strict";
-  var TOKEN_KEY = "jajumi.token";
-  var thread = document.getElementById("thread");
-  var box = document.getElementById("box");
-  var send = document.getElementById("send");
-  var stop = document.getElementById("stop");
-  var file = document.getElementById("file");
-  var pending = document.getElementById("pending");
+// --- er det åpent, eller er det venteliste? Det bestemmer serveren ---
+if (o.salg === "apent") { $("apent").hidden = false; $("vente").hidden = true; const k = document.querySelector("[data-start]"); k.textContent = "Prøv gratis i 14 dager"; k.href = "/start"; }
+if (!o.salg) document.querySelectorAll('a[href^="/"]').forEach((a) => a.removeAttribute("href"));      // forhåndsvisning uten server
+if (o.selskap) $("firma").textContent = `Jajumi drives av ${o.selskap}, org.nr. ${o.orgnr}`;
+$("vente").addEventListener("submit", async (e) => {
+  e.preventDefault(); const s = $("svar");
+  if (!o.salg) { s.textContent = "Dette er en forhåndsvisning. Skjemaet virker når siden ligger på nett."; return; }
+  try { const r = await fetch("/api/venteliste", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ epost: $("epost").value }) }), j = await r.json(); if (!r.ok) throw new Error(j.feil); s.textContent = "Du står på lista. Vi skriver til deg når det er din tur."; e.target.reset(); }
+  catch (x) { s.textContent = x.message || "Det gikk ikke. Prøv igjen om litt."; }
+});
 
-  var token = null, files = [], ctl = null, meg = null;
+// --- datoene regnes ut fra i dag, så eksemplene aldri blir gamle ---
+const naa = new Date(), ukedag = (n, minst) => { let i = minst; while (deler(dagPluss(naa, i, 12)).ukedag !== n) i++; return i; };
+const D = { tur: ukedag(4, 8), fre: ukedag(5, 2), dug: ukedag(6, 9), frist: ukedag(4, 98) }, iso = (d, t, m = 0) => dagPluss(naa, d, t, m).toISOString();
+const kveld = iso(deler(naa).time < 15 ? 0 : 1, 19), datoen = (d) => dato(dagPluss(naa, d, 12), naa);
+const grunn = () => ({ naa: naa.toISOString(), meg: { navn: "Kristin" }, folk: [{ navn: "Kristin" }], saker: [], sporsmal: [], rutiner: [] });
+const sak = (x) => ({ id: "s" + Math.random(), status: "forslag", fakta: [], eier: null, sjekk: null, ...x });
+const spm = (s, til, tekst, x) => ({ id: "q" + Math.random(), sak: s.id, til, tekst, status: "utkast", sjekk: kveld, ...x });
+const TUR = () => sak({ tittel: "Tur til Sognsvann", gjelder: "Emma", start: iso(D.tur, 8, 30), slutt: iso(D.tur, 14), sted: "Oppmøte i barnehagen", fakta: [["Ta med", "Matpakke, drikkeflaske og skift"]], sjekk: iso(D.tur - 1, 19) });
+const LEVER = `Kan du levere Emma ${datoen(D.tur)}? Hun må være der senest 08.15.`;
 
-  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function bunn() { thread.scrollTop = thread.scrollHeight; }
-  function fraDem(t) { var r = el("div", "row"), b = el("div", "b-them", t); r.appendChild(b); thread.appendChild(r); bunn(); return b; }
-  function fraMeg(t, urls, hvem) {
-    var r = el("div", "row me"), b = el("div", "b-me");
-    if (hvem && hvem !== meg) { var n = el("div", null, hvem); n.style.cssText = "font-size:12px;opacity:.72;margin-bottom:4px;font-weight:600"; b.appendChild(n); }
-    (urls || []).forEach(function (u) { var i = new Image(); i.src = u; i.alt = "Vedlegg"; b.appendChild(i); });
-    if (t) b.appendChild(document.createTextNode(t));
-    r.appendChild(b); thread.appendChild(r); bunn();
-  }
-  function merknad(t) { thread.appendChild(el("div", "notice", t)); bunn(); }
+// --- kortene nedover siden: ekte kort, uten at knappene gjør noe ---
+{ const d = grunn(), s = TUR(), f = sak({ tittel: "Melde på sommer-SFO", gjelder: "Jakob", status: "aapen", frist: iso(D.frist, 23, 59) }); s.status = "aapen"; const q = spm(s, "Marius", LEVER, { status: "sendt", sjekk: null }), q2 = spm(s, "Marius", LEVER), t = TUR();
+  const inn = (id, k, dd) => { const n = tegn(k, dd, () => {}); n.inert = true; $(id).append(n); };
+  inn("k-taushet", { t: "taushet", id: q.id }, { ...d, saker: [s], sporsmal: [q] }); inn("k-sporsmal", { t: "sporsmal", id: q2.id }, { ...d, saker: [s], sporsmal: [q2] });
+  inn("k-sak", { t: "sak", id: t.id }, { ...d, saker: [t] }); inn("k-frist", { t: "paaminnelse", id: f.id }, { ...d, naa: iso(D.frist - 10, 9), saker: [f] }); }
 
-  function travel(p) {
-    document.body.classList.toggle("busy", p);
-    send.disabled = p || (!box.value.trim() && !files.length);
-    box.disabled = p;
-  }
-
-  function visValgte() {
-    pending.innerHTML = "";
-    if (!files.length) { pending.hidden = true; return; }
-    pending.hidden = false;
-    files.forEach(function (f) { var i = new Image(); i.src = URL.createObjectURL(f); i.alt = ""; pending.appendChild(i); });
-    pending.appendChild(el("span", null, files.length === 1 ? "1 bilde" : files.length + " bilder"));
-    var b = el("button", null, "Fjern"); b.type = "button";
-    b.onclick = function () { files = []; file.value = ""; visValgte(); send.disabled = !box.value.trim(); };
-    pending.appendChild(b);
-  }
-
-  function lesFil(f) {
-    return new Promise(function (ok, nei) {
-      var r = new FileReader();
-      r.onload = function () { ok(r.result); };
-      r.onerror = nei;
-      r.readAsDataURL(f);
-    });
-  }
-
-  async function hentTilstand() {
-    var r = await fetch("/api/tilstand?t=" + encodeURIComponent(token));
-    if (!r.ok) throw new Error(r.status === 401 ? "ukjent" : "feil");
-    return r.json();
-  }
-
-  function tegn(t) {
-    thread.innerHTML = "";
-    meg = t.meg;
-    document.querySelector(".name").textContent = t.familie || "Jajumi";
-    if (!t.trad.length) {
-      fraDem("Hei" + (t.meg ? " " + t.meg : "") + ". Du trenger ikke fylle ut noe.\n\n" +
-        "Send meg det som kommer inn — skjermbilder fra barnehagen, en mail du ikke rakk å lese, " +
-        "en invitasjon på SMS. Jeg spør om det jeg trenger underveis.\n\n" +
-        "Den første uka gjetter jeg litt, og sier ifra hver gang jeg gjør det.");
-    } else {
-      t.trad.forEach(function (m) {
-        if (m.rolle === "user") fraMeg(m.innhold, null, m.skrevet_av);
-        else fraDem(m.innhold);
-      });
-    }
-    if (t.kalender) {
-      var k = el("div", "hint");
-      k.appendChild(el("span", null, "Trykk her én gang, så havner alt jeg legger inn i kalenderen din automatisk."));
-      var a = document.createElement("a");
-      a.href = t.kalender.replace(/^https?:/, "webcal:");
-      a.textContent = "Koble til"; a.style.cssText = "color:var(--forest);font-weight:600;flex-shrink:0";
-      k.appendChild(a);
-      thread.appendChild(k);
-    }
-    bunn();
-  }
-
-  async function submit() {
-    var tekst = box.value.trim(), valgte = files.slice();
-    if (!tekst && !valgte.length) return;
-
-    var urls = valgte.map(function (f) { return URL.createObjectURL(f); });
-    fraMeg(tekst, urls, meg);
-    box.value = ""; box.style.height = "auto";
-    files = []; file.value = ""; visValgte();
-
-    var tenker = el("div", "thinking");
-    tenker.appendChild(document.createTextNode("Ser på det"));
-    [".", ".", "."].forEach(function (d) { tenker.appendChild(el("i", null, d)); });
-    thread.appendChild(tenker); bunn();
-
-    travel(true);
-    ctl = new AbortController();
-    try {
-      var bilder = await Promise.all(valgte.map(lesFil));
-      var r = await fetch("/api/melding", {
-        method: "POST", signal: ctl.signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token, tekst: tekst, bilder: bilder }),
-      });
-      tenker.remove();
-      if (!r.ok) {
-        var f = await r.json().catch(function () { return {}; });
-        merknad(r.status === 401 ? "Lenken virker ikke lenger. Be om en ny." :
-          "Noe gikk galt underveis. Prøv en gang til." + (f.feil ? " (" + f.feil + ")" : ""));
-        return;
-      }
-      var d = await r.json();
-      fraDem(d.tekst);
-      var g = d.gjort || {};
-      if (g.hendelser && g.hendelser.length) merknad("Lagt i kalenderen: " + g.hendelser.map(function (h) { return h.tittel; }).join(", "));
-      if (g.sporsmal && g.sporsmal.length) {
-        g.sporsmal.forEach(function (s) {
-          if (s.status === "sendt") merknad("Sendt til " + (s.navn || "mottakeren") + ". Jeg sier ifra når det kommer svar.");
-          if (s.status === "sperret") merknad((s.navn || "Mottakeren") + " har reservert seg mot meldinger fra oss.");
-          if (s.status === "feilet") merknad("Meldingen til " + (s.navn || "mottakeren") + " gikk ikke gjennom.");
-        });
-      }
-      if (g.rutiner && g.rutiner.length) {
-        g.rutiner.forEach(function (rr) {
-          merknad(rr.aktiv ? "Avtalt: " + rr.type + " kl. " + rr.klokke + "." : "Skrudd av: " + rr.type + ".");
-        });
-      }
-    } catch (e) {
-      tenker.remove();
-      if (e.name !== "AbortError") merknad("Fikk ikke kontakt. Sjekk nettet og prøv igjen.");
-    } finally {
-      ctl = null; travel(false); bunn();
-    }
-  }
-
-  box.addEventListener("input", function () {
-    box.style.height = "auto";
-    box.style.height = Math.min(box.scrollHeight, 130) + "px";
-    send.disabled = document.body.classList.contains("busy") || (!box.value.trim() && !files.length);
-  });
-  box.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); }
-  });
-  send.addEventListener("click", submit);
-  stop.addEventListener("click", function () { if (ctl) ctl.abort(); });
-  file.addEventListener("change", function () {
-    files = Array.prototype.slice.call(file.files || []).slice(0, 4);
-    visValgte();
-    send.disabled = document.body.classList.contains("busy") || (!box.value.trim() && !files.length);
-  });
-  document.getElementById("btn-reset").addEventListener("click", function () { location.reload(); });
-  document.getElementById("btn-copy").addEventListener("click", function () {
-    var t = Array.prototype.map.call(thread.querySelectorAll(".b-them,.b-me"), function (b) { return b.textContent; }).join("\n\n");
-    if (navigator.clipboard && t) navigator.clipboard.writeText(t).then(function () { merknad("Samtalen er kopiert."); }, function () {});
-  });
-
-  (async function start() {
-    var fra = new URL(location.href).searchParams.get("t");
-    if (fra) {
-      try { localStorage.setItem(TOKEN_KEY, fra); } catch (e) {}
-      history.replaceState(null, "", location.pathname);   // ta lenken ut av adressefeltet
-    }
-    try { token = fra || localStorage.getItem(TOKEN_KEY); } catch (e) { token = fra; }
-    if (!token) { fraDem("Denne lenken mangler noe. Be om en ny."); travel(true); return; }
-    try { tegn(await hentTilstand()); }
-    catch (e) {
-      fraDem(e.message === "ukjent" ? "Lenken virker ikke lenger. Be om en ny."
-        : "Får ikke kontakt akkurat nå. Prøv å laste siden på nytt.");
-      travel(true);
-    }
-  })();
-})();
-</script>
-
-</body>
-</html>
+// --- demoen: samme regler som i appen, bare uten server ---
+const skjerm = $("skjerm"), hint = $("hint"); let d, turer, runde = 0;
+const vent = (ms) => new Promise((r) => { const n = runde; setTimeout(() => n === runde && r(), rolig ? Math.min(ms, 300) : ms); });      // en ny runde stopper den gamle
+const si = (tekst, kort = []) => { turer.push({ tekst, kort }); hennes(); }, visHint = (...x) => hint.replaceChildren(...x), igjen = (t, f) => el("button", { type: "button", onclick: f }, t);
+function hennes(ny = true) {
+  $("hvem").textContent = "Telefonen til Kristin"; skjerm.className = "skjerm";
+  const f = el("div", { klasse: "flate" }), kort = tegnTrad(turer, d, gjor); turer.forEach((t, i) => { const n = [t.node?.(), t.dag && el("p", { klasse: "dag" }, t.dag), t.min && el("p", { klasse: "min" }, t.min), t.leser && el("p", { klasse: "ord leser" }, t.leser), t.tekst && el("p", { klasse: "ord" }, t.tekst), ...kort[i]].filter(Boolean); if (ny && i === turer.length - 1) n.forEach((x) => x.classList.add("ny")); f.append(...n); });
+  skjerm.replaceChildren(el("p", { klasse: "linje" }, "Jajumi"), f); f.scrollTop = f.scrollHeight;
+}
+function varsel(t, u) { const v = el("div", { klasse: "varsel" }, el("b", {}, t), u); skjerm.append(v); setTimeout(() => v.remove(), 3600); }
+async function gjor(h) {
+  const s = d.saker.find((x) => x.id === h.id), q = d.sporsmal.find((x) => x.id === h.id);
+  if (h.hva === "del") return hosDenAndre(h.sporsmal);
+  if (h.hva === "melding") { turer.push({ min: h.tekst }); si("Hvem andre pleier å kunne ta morgenen? Trykk «Spør noen andre», så lager jeg meldingen."); return; }
+  if (h.handling === "tekst") { q.tekst = h.tekst; return; }
+  if (h.handling === "behold") s.status = "aapen"; else if (h.handling === "iboks") { s.status = "iboks"; s.sjekk = null; } else if (h.handling === "dropp") s.status = "droppet"; else if (h.handling === "aapne") s.status = "aapen";
+  else if (h.handling === "jegtar") { s.eier = "Kristin"; s.status = "aapen"; d.sporsmal.forEach((x) => { if (x.sak === s.id && x.status !== "besvart") x.status = "trukket"; }); }
+  else if (h.handling === "utsett") s.sjekk = dagPluss(new Date(d.naa), h.dager, 9).toISOString(); else if (h.handling === "vent") q.sjekk = dagPluss(new Date(d.naa), 1, 19).toISOString(); else if (h.handling === "trekk") q.status = "trukket";
+  else if (h.handling === "spor") { const f = d.sporsmal.filter((x) => x.sak === s.id).at(-1), n = spm(s, h.til, f?.tekst ?? `Kan du ta denne? ${s.gjelder}: ${s.tittel}`); n.id = "r" + n.id; d.sporsmal.push(n); return si(`Klart til å sendes til ${h.til}.`, [{ t: "sporsmal", id: n.id }]); }
+  hennes(false); etter?.(h, s);
+}
+let etter = null;
+async function hosDenAndre(q) {
+  runde++; const s = d.saker.find((x) => x.id === q.sak); q.status = "sendt"; q.sjekk = kveld; if (s.status === "forslag") s.status = "aapen";
+  $("hvem").textContent = `Telefonen til ${q.til}`; skjerm.className = "skjerm sms";
+  const aapne = () => { runde++; svarside(q, s); };
+  skjerm.replaceChildren(el("p", { klasse: "linje" }, "Kristin"), el("div", { klasse: "flate" }, el("button", { type: "button", klasse: "boble ny", onclick: aapne }, q.tekst, el("br"), el("br"), "Svar her: ", el("u", {}, "jajumi.no/s/4kT9"))));
+  visHint(`Slik ser det ut hos ${q.til}.`); await vent(2300); aapne();
+}
+async function svarside(q, s) {
+  skjerm.className = "skjerm"; const n = d.naa && new Date(d.naa), svar = (v, t) => { runde++; besvart(q, s, v, t); };
+  const felt = (v, merke, sporsmal, eks) => { const t = el("textarea", { rows: 2, maxlength: 200, id: "d-" + v }); t.value = eks; return el("details", {}, el("summary", { klasse: "knapp lys" }, merke), el("form", { onsubmit: (e) => { e.preventDefault(); svar(v, t.value.trim()); } }, el("label", { for: t.id }, sporsmal), t, el("button", { klasse: "knapp" }, "Send til Kristin"))); };
+  skjerm.replaceChildren(el("p", { klasse: "linje" }, "Svar til Kristin"), el("div", { klasse: "flate topp ny" }, el("p", { klasse: "fra" }, "Kristin spør deg"), el("h2", {}, q.tekst),
+    el("div", { klasse: "valg" }, el("button", { klasse: "knapp", type: "button", onclick: () => svar("ja") }, "Forstått, jeg tar den"), s.start && el("button", { klasse: "knapp lys", type: "button", onclick: () => svar("ja") }, "Forstått, og legg den i kalenderen min"), felt("nei", "Passer ikke", "Hva passer bedre?", "Jeg kan dagen etter"), felt("annet", "Noe annet", "Hva vil du si til Kristin?", "Hvem henter?")),
+    el("article", { klasse: "kort" }, el("div", {}, el("h3", {}, s.tittel), el("p", { klasse: "under" }, s.gjelder)), s.start && el("dl", {}, el("div", {}, el("dt", {}, "Når"), el("dd", {}, naarTekst(s, n))), s.fakta.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))))));
+  visHint(`Nå er du ${q.til}. Hva svarer du? `, igjen("Ikke svar", () => { runde++; taushet(q, s); }));
+  skjerm.addEventListener("focusin", () => runde++, { once: true });                 // hun skriver, så ikke avbryt
+  await vent(14000); taushet(q, s);
+}
+async function besvart(q, s, v, tekst) {
+  q.status = "besvart"; q.svar = v; const ja = v === "ja"; if (ja) s.eier = q.til;
+  skjerm.replaceChildren(el("p", { klasse: "linje" }, "Svar til Kristin"), el("div", { klasse: "flate topp ny" }, el("h2", {}, "Takk. Kristin får beskjed nå."))); visHint(); await vent(1500);
+  si(ja ? `${q.til} tar den. Du trenger ikke gjøre noe mer.` : v === "nei" ? `${q.til} kan ikke.${tekst ? ` «${tekst}»` : ""}` : `${q.til} skrev: «${tekst || "Hvem henter?"}»`, [{ t: ja ? "svart" : "ikke", id: q.id }]);
+  varsel(ja ? `${q.til} tar den` : v === "nei" ? `${q.til} kan ikke` : `${q.til} har svart`, `${s.gjelder}: ${s.tittel}`);
+  visHint(ja ? "Kristin får vite det med en gang. " : "Nå er det Kristin som velger. ", igjen(ja ? "Se hva som skjer hvis han ikke svarer" : "Begynn på nytt", () => ja ? (q.status = "sendt", s.eier = null, turer.pop(), runde++, taushet(q, s)) : start(valgt)));
+}
+async function taushet(q, s) {
+  q.status = "sendt"; q.sjekk = null; d.naa = kveld; hennes(false); visHint("Det blir kveld."); await vent(900);
+  turer.push({ dag: `${stor(naer(kveld, naa))} kl. 19.00` }); si(`${q.til} har ikke svart ennå. Hva vil du gjøre?`, [{ t: "taushet", id: q.id }]); varsel(`${q.til} har ikke svart`, q.tekst);
+  visHint(`${q.til} svarte ikke, og Kristin får vite det mens det ennå er tid. Prøv knappene.`);
+}
+const SCENER = {
+  "Turen": async () => { turer.push({ dag: "I dag" }, { node: () => el("div", { klasse: "lapp" }, el("b", {}, "Bekkeblomen barnehage"), el("span", {}, `Hei alle sammen! ${stor(datoen(D.tur))} går vi på tur til Sognsvann. Vi går 08.30, så vær her senest 08.15.`), el("span", {}, "Husk matpakke, drikkeflaske og ekstra skift. Vi er tilbake 14.00.")) }); hennes(); await vent(1100);
+    turer.push({ min: "kan du ta denne?" }); hennes(); await vent(900); turer.push({ leser: "Leser …" }); hennes(); await vent(1300); turer.pop();
+    const s = TUR(), q = spm(s, "Marius", LEVER); d.saker.push(s); d.sporsmal.push(q); si(`Emma skal på tur ${datoen(D.tur)}. Skal vi spørre om Marius kan levere?`, [{ t: "sak", id: s.id }, { t: "sporsmal", id: q.id }]);
+    visHint("Trykk på «Send til Marius»."); await vent(6500); hosDenAndre(q); },
+  "Mormor henter": async () => { turer.push({ dag: "I dag" }, { min: "kan mormor hente emma på fredag" }); hennes(); await vent(900); turer.push({ leser: "Ser på det …" }); hennes(); await vent(1100); turer.pop();
+    const s = sak({ tittel: "Hente i barnehagen", gjelder: "Emma", start: iso(D.fre, 16), sted: "Bekkeblomen barnehage", fakta: [["Husk", "Barnehagen stenger 16.30"]], sjekk: iso(D.fre, 9) }), q = spm(s, "Mormor", `Kan du hente Emma i barnehagen ${datoen(D.fre)} kl. 16.00?`); d.saker.push(s); d.sporsmal.push(q);
+    si("Her er meldingen til mormor. Hun får bare vite om fredagen.", [{ t: "sporsmal", id: q.id }]); visHint("Trykk på «Send til Mormor»."); await vent(6500); hosDenAndre(q); },
+  "Lappen i sekken": async () => { turer.push({ dag: "I dag" }, { node: () => el("div", { klasse: "lapp hand" }, "Gymtøy på torsdag! Dugnad lørdag " + deler(dagPluss(naa, D.dug, 12)).dag + "., to f…r fra hver familie") }); hennes(); await vent(1400); turer.push({ leser: "Leser …" }); hennes(); await vent(1300); turer.pop();
+    const g = sak({ tittel: "Gymtøy i sekken", gjelder: "Jakob", start: iso(D.tur - 7 > 0 ? D.tur - 7 : D.tur, 0), heldag: 1, sjekk: iso((D.tur - 7 > 0 ? D.tur - 7 : D.tur) - 1, 19) }), u = sak({ tittel: "Dugnad på skolen", gjelder: "Jakob", start: iso(D.dug, 0), heldag: 1, fakta: [["Usikkert", "To foreldre, eller to timer"]], sjekk: iso(D.dug - 1, 19) }); d.saker.push(g, u);
+    si("Jeg leser to ting. Om dugnaden kan det stå «to foreldre» eller «to timer», så den bør du sjekke.", [{ t: "sak", id: g.id }, { t: "sak", id: u.id }]); visHint("Ingenting er lagret før hun har trykket. Prøv knappene."); },
+  "Fristen langt fram": async () => { turer.push({ dag: "I dag" }, { min: `jakob må meldes på sommer-sfo før ${datoen(D.frist)}` }); hennes(); await vent(900); turer.push({ leser: "Ser på det …" }); hennes(); await vent(1100); turer.pop();
+    const s = sak({ tittel: "Melde på sommer-SFO", gjelder: "Jakob", status: "aapen", frist: iso(D.frist, 23, 59), sjekk: iso(D.frist - 10, 9) }); d.saker.push(s); si(`Den ligger her. Jeg tar den opp igjen ${datoen(D.frist - 10)}, så du har ti dager på deg.`, [{ t: "sak", id: s.id }]);
+    visHint("Nå kan hun glemme den. ", igjen("Spol fram", () => { runde++; fram(); })); const fram = () => { d.naa = iso(D.frist - 10, 9); s.sjekk = null; turer = [{ dag: `${stor(datoen(D.frist - 10))} kl. 09.00` }]; si(`Fristen er ${datoen(D.frist)}.`, [{ t: "paaminnelse", id: s.id }]); varsel("Jakob: Melde på sommer-SFO", `Fristen er ${datoen(D.frist)}.`); visHint("Den kommer tilbake når det er noe å gjøre med den."); }; await vent(6000); fram(); },
+};
+let valgt = "Turen";
+function start(n) { valgt = n; runde++; d = grunn(); turer = []; visHint(); [...$("velg").children].forEach((b) => b.setAttribute("aria-pressed", b.textContent === n)); SCENER[n](); }
+$("velg").append(...Object.keys(SCENER).map((n) => el("button", { type: "button", onclick: () => start(n) }, n))); start(valgt);
+</script></body></html>

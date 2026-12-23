@@ -2,8 +2,8 @@
 
 Produktet er sett på nytt etter tre måneder: hva som er bygget, hva markedet
 har gjort, og hva jeg ville gjort annerledes. Der dette dokumentet er uenig med
-et eldre notat, gjelder dette. Retningen i punkt 4 er et forslag. Steffen har
-ikke bestemt den.
+et eldre notat, gjelder dette. Steffen har bestemt retningen i punkt 4 og prisen i punkt 5,
+og den er bygget i `server/`. Feilene i punkt 2 gjelder den gamle koden.
 
 ## 1. Det markedet har gjort
 

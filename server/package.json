@@ -1,1 +1,10 @@
-{"name":"jajumi-server","type":"module","private":true,"scripts":{"start":"node server.mjs"}}
+{
+  "name": "jajumi",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node start.mjs", "test": "node --test test/*.test.mjs" },
+  "dependencies": { "postgres": "3.4.7" },
+  "devDependencies": { "@electric-sql/pglite": "0.3.14" }
+}

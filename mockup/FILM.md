@@ -1,5 +1,7 @@
 # Film og annonser
 
+> **Utgått.** Begge filmene viser svar på SMS og 299 kr. De må lages på nytt før de brukes.
+
 To filmer. De gjør ulike jobber, og de skal ikke brukes om hverandre.
 
 | Fil | Lengde | Format | Jobb |

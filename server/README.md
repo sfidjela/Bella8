@@ -1,174 +1,51 @@
-# Jajumi-serveren
+# Jajumi
 
-Sløyfa og kalenderen, ferdig kodet. **Null pakker å installere** — alt er innebygd i Node 22.
-
-```bash
-cd server
-cp .env.example .env     # fyll inn
-node server.mjs
-```
-
-Den starter uten at noe er utfylt. Da logger SMS til konsollen i stedet for å gå ut,
-og modellkall feiler til du har satt `MODELL_URL` og `MODELL_NOKKEL`.
-
----
-
-## Det du må skaffe selv
-
-Fire ting. Jeg kan ikke gjøre noen av dem for deg.
-
-### 1. Organisasjonsnummer
-SMS-gatewayene selger ikke til privatpersoner. Enkeltpersonforetak holder, og registreres
-på Brønnøysund på en ettermiddag.
-
-### 2. SMS-gateway med toveis nummer
-Sveve, Link Mobility, Vianett eller Puzzel i Norge. Twilio hvis du vil ha det raskt i gang.
-
-**Be om et langt nummer med toveis, ikke en alfanumerisk avsender.** Det står «Jajumi» pent
-i innboksen hans, men da kan han ikke svare — og hele sløyfa er at han svarer.
-
-Sett webhooken deres til `https://ditt-domene/sms/inn`.
-
-### 3. Modelltilgang
-Én URL, ett modellnavn, én nøkkel. Grok, Gemini og de fleste andre snakker samme format,
-så `MODELL_URL` avgjør hvem du bruker. Ferdige linjer for begge ligger i `.env.example`.
-
-**Og det viktige:** nøkkelen er din, og kallet skjer her på serveren.
-**Brukerne trenger ingen konto hos noen.** Verken Claude, Google eller xAI.
-De åpner en lenke, og det er alt.
-
-### 4. Et sted å kjøre det
-En maskin som er på hele tiden og et domene med HTTPS. Gatewayen må nå webhooken din,
-og telefonen hennes må nå kalenderfeeden. En liten VPS holder lenge.
-
-Raskeste vei, omtrent en time:
+Familien legger fra seg beskjeder, lapper og frister. Jajumi finner ut hva som må gjøres,
+hjelper henne å spørre den som kan ta det, og følger med til det er i boks. 149 kr i måneden.
 
 ```bash
-# på serveren
-git clone <repoet> && cd Bella8/server
-cp .env.example .env && nano .env      # MODELL_URL, MODELL_NAVN, MODELL_NOKKEL
-node server.mjs                        # sjekk at den svarer
-
-# hold den i live
-sudo tee /etc/systemd/system/jajumi.service > /dev/null <<'UNIT'
-[Unit]
-Description=Jajumi
-After=network.target
-[Service]
-WorkingDirectory=/root/Bella8/server
-EnvironmentFile=/root/Bella8/server/.env
-ExecStart=/usr/bin/node server.mjs
-Restart=always
-[Install]
-WantedBy=multi-user.target
-UNIT
-sudo systemctl enable --now jajumi
+npm install
+cp .env.example .env      # fyll inn modellen og PILOTKODE
+node start.mjs            # http://localhost:8080
+npm test                  # alt, mot både SQLite og Postgres
+node --env-file=.env test/prov-modell.mjs   # prøver den ekte modellen på ti situasjoner
 ```
 
-HTTPS via Caddy er to linjer:
+Første familie: åpne `/start?kode=<PILOTKODE>`. Den som starter slik, betaler ikke.
 
-```
-jajumi.example.no {
-  reverse_proxy localhost:8080
-}
-```
+## Slik henger det sammen
 
-Caddy henter sertifikatet selv. **HTTPS er ikke valgfritt** — kalenderabonnement over
-`webcal://` krever gyldig sertifikat, og gatewayen nekter som regel å poste til http.
-
-Databasen er én fil ved siden av koden. Ta backup av den.
-
----
-
-## Hvordan det henger sammen
-
-```
-Hun (app)  ──POST /api/melding──►  modellen
-                                      │
-                             handlingsblokk
-                                      │
-                    ┌─────────────────┼─────────────────┐
-                    ▼                 ▼                 ▼
-              hendelser            minne            spørsmål
-                    │                                   │
-            GET /kal/<token>.ics                   SMS ut (langt nummer)
-                    │                                   │
-            hennes kalender                        han svarer "2"
-                                                        │
-                                              POST /sms/inn ──► tilbake i tråden
-```
-
-Modellen svarer med tekst pluss en skjult blokk merket `jajumi` som sier hva som skal skje.
-Serveren skiller de to: teksten går til henne, blokken blir til kalenderoppføringer,
-minne og utgående SMS. **Hun ser aldri blokken.**
-
-Det er gjort slik i stedet for leverandørens verktøykall fordi det virker likt hos alle,
-er lett å lese i loggen, og er lett å bytte ut senere.
-
----
-
-## Sette opp en familie
-
-```bash
-# 1. Familien
-curl -X POST $BASE/api/familie -H 'Content-Type: application/json' \
-  -d '{"navn":"Familien Nyhus"}'
-
-# 2. Ett medlem per person. Hver får sin egen lenke.
-curl -X POST $BASE/api/medlem -H 'Content-Type: application/json' \
-  -d '{"familie":"<id fra steg 1>","navn":"Kristin"}'
-```
-
-Send henne `lenke` fra steg 2. Hun åpner den, tokenet legger seg i nettleseren,
-og lenken forsvinner ut av adressefeltet. Deretter: del-knappen → **Legg til på Hjem-skjerm**.
-
-**Hun trenger ingen konto.** Ingen innlogging, ingen e-post, ingen passord.
-Lenken *er* tilgangen — behandle den som et passord.
-
-## Rutene
-
-| Rute | Hva den gjør |
+| Fil | Hva den gjør |
 |---|---|
-| `POST /api/familie` | Oppretter familie, returnerer kalenderlenken |
-| `POST /api/melding` | Hennes melding inn, svar ut. Bilder som data-URL-er i `bilder`. |
-| `GET /api/tilstand` | Alt om én familie — bruk den til å se hva som bommet |
-| `POST /sms/inn` | Webhook fra gatewayen |
-| `GET /kal/<token>.ics` | Kalenderfeeden hun abonnerer på |
+| `app.mjs` | Alle ruter. `start.mjs` kjører den på egen maskin, `api/index.mjs` på Vercel |
+| `saker.mjs` | Reglene: når noe tas opp igjen, hva som skjer når noen svarer eller lar være |
+| `modell.mjs`, `systemprompt.txt` | Leser det hun sender og foreslår. Kan ikke sende eller lagre noe selv |
+| `sider.mjs` | Svarsiden (`/s/…`), personvern og vilkår |
+| `push.mjs`, `ics.mjs`, `epost.mjs`, `betaling.mjs` | Varsler, kalender, innloggingskode, Stripe |
+| `public/kort.js` | Kortene. Samme kode i appen og på forsiden |
 
-### Rutinene går ikke av seg selv
+Fire regler koden holder, uansett hva modellen finner på:
 
-De er **av** til hun har sagt ja. Botten foreslår dem i vanlig tekst, tidligst når hun har
-sendt inn noen ting, aldri i første samtale, og bare én gang. Sier hun nei, spør den ikke igjen.
+1. Ingenting lagres før hun har trykket, bortsett fra det hun selv har bedt om ordrett.
+2. Ingenting sendes av oss. Hun deler meldingen fra sin egen telefon.
+3. Sier Jajumi at noe er tatt vare på uten at det finnes en sak, blir svaret stoppet.
+4. Feil ukedag eller umulig dato blir oppdaget før hun ser den.
 
-Først når hun svarer ja, skriver modellen rutine-handlingen med klokkeslettet hun ga.
-Vil hun endre noe senere — «ikke i helgene», «heller halv åtte», «slutt med det» —
-er det bare å si det.
+## Legge den ut
 
-Planleggeren ser hvert femte minutt etter rutiner som **er slått på**, treffer klokkeslettet
-hennes innenfor ti minutter, gjelder i dag, og ikke er kjørt allerede.
-Er ingen slått på, skjer ingenting. Det er hele meningen.
+**Vercel** (det `vercel.json` er satt opp for): rotmappe `server`, `DATABASE_URL` til en
+Postgres-base i EU, og resten fra `.env.example`. Klokka krever Pro, for den går hvert minutt.
 
----
+**Egen maskin**: `docker build -t jajumi . && docker run -p 8080:8080 -v jajumi:/data --env-file .env jajumi`
+bak noe som gir HTTPS. Ta kopi av `/data`.
 
-## Kalenderen
+`/helse` viser hva som mangler før siden går fra venteliste til salg.
 
-Send henne `kalender`-lenken fra `POST /api/familie`. Hun trykker den én gang på telefonen,
-og alt du legger inn senere kommer av seg selv.
+## Før noen betaler
 
-Den er **enveis** — du skriver, du leser ikke. Derfor kan den ikke varsle om kollisjoner ennå.
-Til gjengjeld: ingen OAuth, ingen godkjenning fra Google, og den virker på iPhone,
-Android og Outlook fra første forsøk.
-
-Tokenet i lenken er hele adgangen. Lekker den, lekker kalenderen.
-
----
-
-## Før første ekte kunde
-
-- [ ] Personvernerklæring på et domene du eier
-- [ ] Databehandleravtale med SMS-gatewayen og modelleverandøren
-- [ ] Sjekk at STOPP virker — send det til ditt eget nummer og se at det blir sperret
-- [ ] Bytt `DB_FIL` til et sted som blir sikkerhetskopiert
-
-Første SMS sier allerede hvem den er fra og hvordan man reserverer seg. Det er GDPR art. 14,
-ikke høflighet — mottakeren er ikke kunde og har aldri sagt ja til noe.
+- [ ] `test/prov-modell.mjs` er grønn med modellen du velger
+- [ ] Prøvd på en ekte iPhone og en Android: hjemskjerm, varsel, deling, kalenderknappen i Messenger
+- [ ] Databehandleravtaler med modelleverandøren, databasen, Resend og Stripe
+- [ ] En jurist har lest `/personvern` og `/vilkar`. De er utkast
+- [ ] Stripe: webhook til `/api/stripe` med `checkout.session.completed`, `invoice.paid` og
+      `customer.subscription.deleted`, og kundeportalen slått på med oppsigelse

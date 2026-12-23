@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "regions": ["arn1"],
+  "functions": { "api/index.mjs": { "maxDuration": 60, "includeFiles": "{web/**,public/**,systemprompt.txt}" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index?__sti=/$1" }],
+  "crons": [{ "path": "/api/klokke", "schedule": "* * * * *" }]
+}
