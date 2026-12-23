@@ -38,7 +38,7 @@
       rad('firma', 'Firmaet', f.navn ? esc(f.navn) : 'Ikke fylt ut') +
       rad('lagring', 'Hvor lenge vi lagrer', 'Adresser: ' + tid(l.adresseDager) + '. Hilsener: ' + tid(l.hilsenDager) + '.') + '</ul></section>' + sjekkliste(hamstere));
   }
-  /* Ærlig liste. Et kryss er sydd når det er i orden. Det vi ikke kan se herfra, står som «Må avklares». */
+  /* Ærlig liste. En hake er sydd når det er i orden. Det vi ikke kan se herfra, står som «Må avklares». */
   function sjekkliste(hamstere) {
     var f = inn.firma, mangler = [['adresse', 'adressen'], ['postnr', 'postnummeret'], ['sted', 'stedet'], ['epost', 'e-posten']].filter(function (x) { return !f[x[0]]; }).map(function (x) { return x[1]; });
     var synlige = hamstere.filter(function (h) { return h.aktiv; }), tegnet = synlige.filter(function (h) { return !h.bildePath; }).length;
@@ -55,7 +55,7 @@
       [null, 'Koden på nettsiden', 'Siden er låst med en kode, så bare de som har den, kommer inn. Koden tas bort helt til slutt, når resten er i orden.']
     ];
     return '<section class="lapp"><h2>Før butikken kan åpne for alvor</h2><p>' + punkt.filter(function (x) { return x[0]; }).length + ' av ' + punkt.length + ' er i orden.</p><ul class="nt-sjekk">' + punkt.map(function (x) {
-      return '<li><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M2 2h26v26H2z"/>' + (x[0] ? '<path class="nt-sting" d="M7 7l16 16M23 7 7 23"/>' : '') + '</svg><div><h3>' + x[1] + ' <span' + (x[0] === false ? ' class="nt-mangler"' : '') + '>' + (x[0] ? 'I orden' : x[0] === null ? 'Må avklares' : 'Mangler') + '</span></h3><p>' + x[2] + '</p></div></li>';
+      return '<li><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M2 2h26v26H2z"/>' + (x[0] ? '<path class="nt-sting" d="M7 16l6 6L24 8"/>' : '') + '</svg><div><h3>' + x[1] + ' <span' + (x[0] === false ? ' class="nt-mangler"' : '') + '>' + (x[0] ? 'I orden' : x[0] === null ? 'Må avklares' : 'Mangler') + '</span></h3><p>' + x[2] + '</p></div></li>';
     }).join('') + '</ul></section>';
   }
 
@@ -125,7 +125,7 @@
       };
     },
     ord: function () {
-      var rad = function (n, t) { return '<li><input type="text" name="' + n + '[]" maxlength="20" autocomplete="off" aria-label="Forslag" value="' + esc(t) + '"><button type="button" class="nt-bort" data-bort aria-label="Ta bort"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14" stroke="currentColor" stroke-width="2.4"/></svg></button></li>'; };
+      var rad = function (n, t) { return '<li><input type="text" name="' + n + '[]" maxlength="20" autocomplete="off" aria-label="Forslag" value="' + esc(t) + '"><button type="button" class="nt-bort" data-bort aria-label="' + (t ? 'Ta bort «' + esc(t) + '»' : 'Ta bort det tomme forslaget') + '"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14" stroke="currentColor" stroke-width="2.4"/></svg></button></li>'; };
       var liste = function (n, tittel) { return '<fieldset class="felt" data-liste="' + n + '"><legend>' + tittel + '</legend><ul class="nt-ord">' + inn[n].map(function (t) { return rad(n, t); }).join('') + '</ul><button type="button" class="lenke" data-til>Legg til et forslag</button></fieldset>'; };
       var rens = function (l) { return (l || []).filter(Boolean); };
       return {

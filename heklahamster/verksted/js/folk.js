@@ -27,13 +27,13 @@
       '<button type="button" class="knapp' + (navigator.share ? '' : ' knapp-hoved') + '" data-kopier>Kopier lenken</button><button type="button" class="knapp" data-ferdig>Jeg har sendt den</button></div><p class="hjelp">Vi kan ikke vise lenken igjen. Blir den borte, lager du en ny.</p></section>';
   }
   function person(p) {
-    var deg = p.id === V.meg.id;
+    var deg = p.id === V.meg.id, hvem = V.hvem(p.navn);
     return '<li class="rad"><p><b>' + esc(p.navn) + '</b>' + (deg ? ' (deg)' : '') + '<br>' + esc(p.epost) + '<br><span class="hjelp">' + sist(p.sistInne) + '</span></p>' + (p.aktiv
-      ? '<button type="button" class="knapp knapp-liten" data-endre="' + esc(p.id) + '">Endre</button><button type="button" class="knapp knapp-liten" data-passord="' + esc(p.id) + '">Nytt passord</button>' + (deg ? '' : '<button type="button" class="knapp knapp-liten knapp-farlig" data-steng="' + esc(p.id) + '">Steng tilgangen</button>')
-      : '<button type="button" class="knapp knapp-liten" data-apne="' + esc(p.id) + '">Slipp inn igjen</button>') + '</li>';
+      ? '<button type="button" class="knapp knapp-liten" data-endre="' + esc(p.id) + '">Endre' + hvem + '</button><button type="button" class="knapp knapp-liten" data-passord="' + esc(p.id) + '">Nytt passord' + V.hvem('til ' + p.navn) + '</button>' + (deg ? '' : '<button type="button" class="knapp knapp-liten knapp-farlig" data-steng="' + esc(p.id) + '">Steng tilgangen' + V.hvem('for ' + p.navn) + '</button>')
+      : '<button type="button" class="knapp knapp-liten" data-apne="' + esc(p.id) + '">Slipp inn igjen' + hvem + '</button>') + '</li>';
   }
   function venter(i) {
-    return '<li class="rad"><p><b>' + esc(i.navn || 'Uten navn') + '</b><br>' + (i.nyttPassord ? 'Har fått lenke til nytt passord' : 'Har fått lenke, men ikke brukt den ennå') + '<br><span class="hjelp">Virker til ' + V.dato(i.utloper, { weekday: 'long', day: 'numeric', month: 'long' }) + '</span></p><button type="button" class="knapp knapp-liten" data-trekk="' + esc(i.id) + '">Trekk tilbake</button></li>';
+    return '<li class="rad"><p><b>' + esc(i.navn || 'Uten navn') + '</b><br>' + (i.nyttPassord ? 'Har fått lenke til nytt passord' : 'Har fått lenke, men ikke brukt den ennå') + '<br><span class="hjelp">Virker til ' + V.dato(i.utloper, { weekday: 'long', day: 'numeric', month: 'long' }) + '</span></p><button type="button" class="knapp knapp-liten" data-trekk="' + esc(i.id) + '">Trekk tilbake' + V.hvem('lenken til ' + (i.navn || 'den uten navn')) + '</button></li>';
   }
 
   function tegn(rot) {
@@ -58,7 +58,7 @@
         }).catch(V.siFeil);
       };
       rot.onclick = function (e) {
-        var b = e.target.closest('button'); if (!b) return;
+        var b = e.target.closest('button'); if (!b || b.disabled) return;
         var d = b.dataset, p;
         if ('kopier' in d) V.kopier(ny.lenke, b);
         else if ('del' in d) navigator.share({ title: 'Verkstedet hos Heklahamster', text: 'Hei ' + ny.navn + '! Her er lenken din til verkstedet. Den virker én gang.', url: ny.lenke }).catch(function () {});
@@ -80,5 +80,5 @@
     });
   }
 
-  V.side('folk', { tittel: 'Folk', meny: 'Folk', roller: ['eier'], tegn: tegn, forlat: function () { ny = null; document.getElementById('innhold').onclick = null; } });
+  V.side('folk', { tittel: 'Folk', meny: 'Folk', roller: ['eier'], tegn: tegn, forlat: function () { ny = null; } });
 })();

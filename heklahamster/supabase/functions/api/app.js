@@ -132,7 +132,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       const r = okt && await kall(sql`select hh.me(${okt}) as r`);
       if (!r) throw new Feil(401, 'logg_inn', 'Logg inn for å fortsette.');
       await huskSted(ip);
-      return svar(r, 200, { 'x-hh-okt': okt });      // kaken varer i 30 dager fra sist den ble brukt, akkurat som økta
+      return svar({ ...r, epostGaarSelv: !!epost }, 200, { 'x-hh-okt': okt });      // kaken varer i 30 dager fra sist den ble brukt, akkurat som økta
     },
     'POST invitasjon': async ({ ip, inn }) => {
       await brems(ip, 'inv', 20, 900);
@@ -163,7 +163,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
   async function start(bruker, ip) {
     await huskSted(ip);
     const okt = await kall(sql`select hh.session_start(${bruker}::uuid) as r`);
-    return svar(await kall(sql`select hh.me(${okt}) as r`), 200, { 'x-hh-okt': okt });
+    return svar({ ...await kall(sql`select hh.me(${okt}) as r`), epostGaarSelv: !!epost }, 200, { 'x-hh-okt': okt });
   }
 
   async function verksted(handling, { okt, inn }) {

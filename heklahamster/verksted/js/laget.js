@@ -70,7 +70,7 @@
       return Promise.all([V.api('laget'), V.butikkhamstere()]).then(function (s) {
         if (min !== gang) return;      // man rakk å gå videre før svaret kom
         rot = r; laget = s[0].laget; typer = s[1];
-        rot.innerHTML = '<div class="side-hode"><div><h1>Laget</h1><p>Ta bilde av hver hamster som blir ferdig. Den får sitt eget nummer og står på hylla til noen bestiller.</p></div>' +
+        rot.innerHTML = '<div class="side-hode"><div><h1>Laget</h1><p>Ta bilde av hamstere som ingen har bestilt ennå. De får hvert sitt nummer og står på hylla til noen bestiller.</p></div>' +
           '<label class="knapp">Hent bilder du har tatt<input class="kun-lest" type="file" accept="image/*" multiple data-nye></label></div>' +
           '<div class="faner" role="group" aria-label="Vis">' + VISNINGER.map(function (v) { return '<button type="button" data-visning="' + v[0] + '">' + v[1] + ' <b></b></button>'; }).join('') + '</div><ol class="hylle"></ol>';
         tegnHylle();
@@ -120,16 +120,16 @@
   }
   function visKo() {
     if (!boks) {
-      boks = document.createElement('dialog'); boks.className = 'boks hy-boks'; document.body.appendChild(boks);
+      boks = document.createElement('dialog'); boks.className = 'boks hy-boks'; boks.setAttribute('aria-labelledby', 'hyT'); document.body.appendChild(boks);
       boks.addEventListener('close', function () { boks.remove(); boks = null; ko.forEach(function (b) { URL.revokeObjectURL(b.url); }); ko = V.meg ? [] : ko; });
       boks.addEventListener('change', function (e) { if (e.target.matches('[data-nye]')) { var f = [].slice.call(e.target.files); e.target.value = ''; taImot(f); } });
       boks.showModal();
     }
     var b = ko[0], nr = antall - ko.length + 1, navn = laget.map(function (m) { return m.lagetAv; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     if (V.meg.rolle === 'hekler' && !lagetAv) lagetAv = V.meg.navn.slice(0, 40);
-    boks.innerHTML = '<div class="hy-velg"><img class="hy-foto" src="' + b.url + '" alt="Bildet du tok"><div>' + (antall > 1 ? '<p>Bilde ' + nr + ' av ' + antall + '</p>' : '') + '<h2 tabindex="-1">Hvem ligner den mest på?</h2><p class="hjelp">Trykk på én, så står den på hylla.</p></div></div>' +
+    boks.innerHTML = '<div class="hy-velg"><img class="hy-foto" src="' + b.url + '" alt="Bildet du tok"><div>' + (antall > 1 ? '<p>Bilde ' + nr + ' av ' + antall + '</p>' : '') + '<h2 id="hyT" tabindex="-1">Hvem ligner den mest på?</h2><p class="hjelp">Trykk på én, så står den på hylla.</p></div></div>' +
       '<div class="hy-typer">' + typer.map(function (h) { return '<button type="button" data-type="' + esc(h.id) + '"><img src="' + esc(h.bilde) + '" alt=""><span>' + esc(h.navn.replace(/hamsteren$/, '')) + '</span></button>'; }).join('') + '<button type="button" data-type="" class="hy-egen"><span>Den ligner ingen av dem</span></button></div>' +
-      '<div class="felt"><label for="hyAv">Laget av (valgfritt)</label><input id="hyAv" list="hyNavn" maxlength="40" autocomplete="off" value="' + esc(lagetAv) + '"><datalist id="hyNavn">' + navn.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hjelp">Vises bare her i verkstedet.</p></div>' +
+      '<div class="felt"><label for="hyAv">Laget av (valgfritt)</label><input id="hyAv" aria-describedby="hyAvH" list="hyNavn" maxlength="40" autocomplete="off" value="' + esc(lagetAv) + '"><datalist id="hyNavn">' + navn.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hjelp" id="hyAvH">Vises bare her i verkstedet.</p></div>' +
       '<div class="boks-knapper"><button type="button" class="knapp" data-hopp>' + (ko.length > 1 ? 'Hopp over dette' : 'Avbryt') + '</button></div>';
     boks.scrollTop = 0; boks.querySelector('h2').focus();
     boks.onclick = function (e) {
@@ -137,7 +137,8 @@
       lagetAv = boks.querySelector('#hyAv').value.trim(); b.av = lagetAv;
       if (t.hasAttribute('data-hopp')) { ko.shift(); if (!ko.length && !nye.length && !igang) return boks.close(); return ko.length ? visKo() : ferdig(); }
       ko.shift(); b.jobb = lagre(b, t.dataset.type);
-      b.jobb.catch(function (e) { ko.unshift(b); if (e.status === 401) { if (boks) boks.close(); } else { if (!boks || boks.querySelector('.hy-ferdig')) visKo(); V.siFeil(e); } });
+      // Kom det ikke frem, ligger bildet først i bunken igjen. Var man logget ut, venter det til man er inne.
+      b.jobb.catch(function (e) { ko.unshift(b); if (!boks || boks.querySelector('.hy-ferdig')) V.naarInne(visKo); V.siFeil(e); });
       if (ko.length) visKo(); else ferdig(b.jobb);
     };
   }
@@ -148,7 +149,7 @@
   }
   function ferdig(jobb) {
     var n = antall;
-    boks.innerHTML = '<div class="hy-ferdig"><p class="hy-kant hy-stor"><b>…</b></p><h2 tabindex="-1" role="status">Setter ' + (n > 1 ? 'dem' : 'den') + ' på hylla …</h2><p class="hy-si"></p>' +
+    boks.innerHTML = '<div class="hy-ferdig"><p class="hy-kant hy-stor"><b>…</b></p><h2 id="hyT" tabindex="-1" role="status">Setter ' + (n > 1 ? 'dem' : 'den') + ' på hylla …</h2><p class="hy-si"></p>' +
       '<div class="boks-knapper">' + kamera('Ta bilde av neste', 'knapp knapp-hoved') + '<button type="button" class="knapp" data-lukk>Ferdig</button></div></div>';
     boks.querySelector('h2').focus();
     boks.onclick = function (e) { if (e.target.closest('[data-lukk]')) boks.close(); };
@@ -164,13 +165,13 @@
 
   // ---------- Én hamster ----------
   function apne(m) {
-    var d = document.createElement('dialog'), sjef = kanPublisere(); d.className = 'boks hy-en';
-    d.innerHTML = '<form method="dialog" novalidate>' + (m.bilde ? '<img src="' + esc(m.bilde) + '" alt="Bilde av nummer ' + m.nr + '">' : '') + '<div class="hy-en-felt"><h2>Nummer ' + m.nr + '</h2>' +
-      '<p>' + (m.ordre ? 'Brukt til bestilling <a href="#ordre/' + esc(m.ordre.id) + '" data-lukk>' + esc(m.ordre.nr) + '</a>.' : 'Står på hylla. Når noen bestiller en som ligner' + (m.ord ? ', med akkurat de samme ordene' : '') + ', får dere tilbud om å bruke den.') + '</p>' +
+    var d = document.createElement('dialog'), sjef = kanPublisere(); d.className = 'boks hy-en'; d.setAttribute('aria-labelledby', 'heT'); d.setAttribute('aria-describedby', 'heOm');
+    d.innerHTML = '<form method="dialog" novalidate>' + (m.bilde ? '<img src="' + esc(m.bilde) + '" alt="Bilde av nummer ' + m.nr + '">' : '') + '<div class="hy-en-felt"><h2 id="heT">Nummer ' + m.nr + '</h2>' +
+      '<p id="heOm">' + (m.ordre ? 'Brukt til bestilling <a href="#ordre/' + esc(m.ordre.id) + '" data-lukk>' + esc(m.ordre.nr) + '</a>.' : 'Står på hylla. Når noen bestiller en som ligner' + (m.ord ? ', med akkurat de samme ordene' : '') + ', får dere tilbud om å bruke den.') + '</p>' +
       '<div class="felt"><label for="heType">Ligner mest på</label><select id="heType" name="hamster"><option value="">Ingen av dem</option>' + typer.map(function (h) { return '<option value="' + esc(h.id) + '"' + (h.id === m.hamster ? ' selected' : '') + '>' + esc(h.navn) + '</option>'; }).join('') + '</select></div>' +
-      (m.ordre ? '' : '<div class="felt"><label for="heOrd">Står det noe på magen?</label><input id="heOrd" name="ord" maxlength="40" autocomplete="off" spellcheck="false" value="' + esc(m.ord) + '"><p class="hjelp">Skriv ordene akkurat slik de er brodert. La det stå tomt hvis magen er bar.</p></div>') +
-      '<div class="felt"><label for="heNavn">Navn (valgfritt)</label><input id="heNavn" name="navn" maxlength="40" autocomplete="off" value="' + esc(m.navn) + '"><p class="hjelp">Står under bildet på nettsiden.</p></div>' +
-      '<div class="felt"><label for="heAv">Laget av (valgfritt)</label><input id="heAv" name="lagetAv" maxlength="40" autocomplete="off" value="' + esc(m.lagetAv) + '"><p class="hjelp">Vises bare her i verkstedet.</p></div>' +
+      (m.ordre ? '' : '<div class="felt"><label for="heOrd">Står det noe på magen?</label><input id="heOrd" aria-describedby="heOrdH" name="ord" maxlength="40" autocomplete="off" spellcheck="false" value="' + esc(m.ord) + '"><p class="hjelp" id="heOrdH">Skriv ordene akkurat slik de er brodert. La det stå tomt hvis magen er bar.</p></div>') +
+      '<div class="felt"><label for="heNavn">Navn (valgfritt)</label><input id="heNavn" aria-describedby="heNavnH" name="navn" maxlength="40" autocomplete="off" value="' + esc(m.navn) + '"><p class="hjelp" id="heNavnH">Står under bildet på nettsiden.</p></div>' +
+      '<div class="felt"><label for="heAv">Laget av (valgfritt)</label><input id="heAv" aria-describedby="heAvH" name="lagetAv" maxlength="40" autocomplete="off" value="' + esc(m.lagetAv) + '"><p class="hjelp" id="heAvH">Vises bare her i verkstedet.</p></div>' +
       '<div class="felt"><label for="heNotat">Notat (valgfritt)</label><textarea id="heNotat" name="notat" rows="2" maxlength="500">' + esc(m.notat) + '</textarea></div>' +
       (sjef && m.bilde ? '<div class="felt"><label class="hake"><input type="checkbox" name="publisert"' + (m.publisert ? ' checked' : '') + '> Vis på nettsiden</label></div>' : '') +
       '<p class="feil" role="alert" hidden></p>' +
@@ -178,12 +179,12 @@
       '<div class="hy-mer"><label class="lenke">Bytt bilde<input class="kun-lest" type="file" accept="image/*" data-bytt></label>' +
       (sjef && m.bilde ? '<a class="lenke" href="#hamstere/_ny/' + m.nr + '" data-lukk>Bruk som eksempel i butikken</a>' : '') +
       (m.ordre && ['sendt', 'avbestilt'].indexOf(m.ordre.steg) < 0 ? '<button type="button" class="lenke" data-tilbake>Sett tilbake på hylla</button>' : '') +
-      (sjef && !m.ordre ? '<button type="button" class="lenke" data-slett>Slett</button>' : '') + '</div></div></form>';
+      (!m.ordre && (sjef || (m.lagtInnAv === V.meg.id && Date.now() - new Date(m.laget) < 864e5)) ? '<button type="button" class="lenke" data-slett>Slett</button>' : '') + '</div></div></form>';
     document.body.appendChild(d);
     var f = d.querySelector('form'), feil = f.querySelector('.feil');
     var send = function (data, sagt) {
       feil.hidden = true;
-      return V.api('laget_lagre', Object.assign({ id: m.id }, data)).then(function (ny) { bytt(ny); d.close(); if (sagt) V.si(sagt); return ny; }, function (e) { if (e.status === 401) return d.close(); feil.textContent = e.message; feil.hidden = false; });
+      return V.api('laget_lagre', Object.assign({ id: m.id }, data)).then(function (ny) { bytt(ny); d.close(); if (sagt) V.si(sagt); return ny; }, function (e) { if (e.status === 401) return; feil.textContent = e.message; feil.hidden = false; });
     };
     f.addEventListener('submit', function (e) {
       e.preventDefault(); var v = {}; [].forEach.call(f.elements, function (el) { if (el.name) v[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
@@ -196,11 +197,11 @@
       else V.api('laget_slett', { id: m.id }).then(function (r) {
         laget = r.laget; tegnHylle(); d.close();
         V.si('Nummer ' + m.nr + ' er slettet.', { angre: function () { V.api('laget_lagre', { hamster: m.hamster, navn: m.navn, ord: m.ord, lagetAv: m.lagetAv, notat: m.notat, bildePath: m.bildePath }).then(function (ny) { laget.unshift(ny); tegnHylle(); V.si('Den er tilbake, nå som nummer ' + ny.nr + '.'); }, V.siFeil); } });
-      }, function (e) { if (e.status === 401) return d.close(); feil.textContent = e.message; feil.hidden = false; });
+      }, function (e) { if (e.status === 401) return; feil.textContent = e.message; feil.hidden = false; });
     });
     f.querySelector('[data-bytt]').addEventListener('change', function (e) {
       var fil = e.target.files[0]; if (!fil) return; e.target.parentNode.firstChild.data = 'Sender bildet …';
-      V.lagreBilde(fil).then(function (r) { return send({ bildePath: r.path }, 'Nummer ' + m.nr + ' har fått nytt bilde.'); }).catch(function (er) { e.target.parentNode.firstChild.data = 'Bytt bilde'; if (er.status === 401) return d.close(); feil.textContent = er.message; feil.hidden = false; });
+      V.lagreBilde(fil).then(function (r) { return send({ bildePath: r.path }, 'Nummer ' + m.nr + ' har fått nytt bilde.'); }).catch(function (er) { e.target.parentNode.firstChild.data = 'Bytt bilde'; if (er.status === 401) return; feil.textContent = er.message; feil.hidden = false; });
     });
     d.addEventListener('close', function () { d.remove(); });
     d.showModal(); d.querySelector('h2').tabIndex = -1; d.querySelector('h2').focus();

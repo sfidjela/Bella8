@@ -22,10 +22,11 @@
   /* [spørsmål, svar, hvem det gjelder (tomt = alle)] */
   var GALT = [
     ['Jeg trykket feil', 'Trykk «Angre» nederst på skjermen. Er den borte, åpner du bestillingen og angrer der.'],
-    ['Vi vet ikke hvor pakken skal', 'Mottakeren kan skrive adressen selv. Under «I dag» ser dere hvem som mangler. Trykk «Spør om adressen», og send meldingen som da ligger klar under «Meldinger». Fristen begynner først når vi har adressen.', 'pakker'],
+    ['Vi vet ikke hvor pakken skal', 'Mottakeren kan skrive adressen selv. Under «I dag» ser dere hvem som mangler. Trykk «Spør om adressen», så «Se meldingen», og send den. Fristen begynner først når vi har adressen.', 'pakker'],
     ['Kjøperen vil endre noe', 'Kjøperen kan rette ordene og adressen selv, med lenken i den første e-posten. Er det for sent, åpner du bestillingen og retter det der.', 'pakker'],
-    ['Kjøperen vil avbestille', 'Åpne bestillingen og trykk «Avbestill». Er hamsteren alt heklet, tar du bilde av den under «Laget». Da står den på hylla til noen bestiller en som ligner.', 'pakker'],
+    ['Kjøperen vil avbestille', 'Åpne bestillingen og trykk «Avbestill». Er hamsteren alt heklet, legger den seg på hylla med et nummer. Er den pakket, tar du av lappene. Ta gjerne et bilde av den under «Laget», så er den lett å kjenne igjen.', 'pakker'],
     ['En lapp ble borte eller ødelagt', 'Åpne bestillingen og trykk «Skriv ut lappene» en gang til. QR-koden er den samme som før.', 'pakker'],
+    ['Det står at lappene må skrives ut på nytt', 'Da har noen rettet navnet, adressen eller ordene etter at lappene kom ut av skriveren. Kast de gamle, og skriv ut nye før du pakker.', 'pakker'],
     ['Pakken kom i retur', 'Åpne bestillingen, angre at den er sendt, og rett adressen. Skriv ut en ny adresselapp, og send den en gang til.', 'pakker'],
     ['Vi rekker ikke fristen', 'Åpne bestillingen og endre fristen. Kjøperen ser den nye datoen på sin side, men får ingen melding, så skriv gjerne noen ord selv. Kommer det inn mer enn dere klarer, kan en eier stenge butikken en stund under «Nettsidene».', 'pakker'],
     ['Noen har meldt fra om en hilsen', 'Da står det på bestillingen. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting.', 'pakker'],
@@ -41,7 +42,7 @@
 
   V.side('hjelp', { tittel: 'Hjelp', tegn: function (rot) {
     var rolle = V.meg.rolle, hekler = rolle === 'hekler';
-    var rader = hekler ? HEKLER : RADER, galt = GALT.filter(function (g) { return !g[2] || (g[2] === 'pakker' && !hekler) || g[2] === rolle; });
+    var rader = hekler ? HEKLER : RADER.map(function (r) { return V.meg.epostGaarSelv ? [r[0], r[1].replace('Da ligger det en melding til kjøperen klar, som du sender fra telefonen eller e-posten din.', 'Da får kjøperen en e-post av seg selv.'), r[2]] : r; }), galt = GALT.filter(function (g) { return !g[2] || (g[2] === 'pakker' && !hekler) || g[2] === rolle; });
     rot.innerHTML = '<div class="side-hode"><div><h1>Slik gjør vi det</h1><p>' + (hekler ? 'Fra nøste til ferdig hamster.' : 'Fra ny bestilling til pakke i posten.') + ' Står du fast, finner du som regel svaret her.</p></div></div>' +
       '<div class="hj-to"><section class="lapp"><h2>Oppskriften</h2><ol class="hj-rader">' + rader.map(function (r) {
         return '<li><h3>' + r[0] + '</h3><p>' + r[1] + '</p>' + (r[2] ? '<p>' + r[2] + '</p>' : '') + '</li>';

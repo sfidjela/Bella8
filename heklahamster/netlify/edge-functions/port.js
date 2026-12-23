@@ -18,7 +18,11 @@ const DORER = {
   varm: { rot: '/', farge: '#e2e8da', alt: 'En trøtt, heklet hamster med «Hvem der?» brodert på magen', b: 800, h: 1000, tittel: 'Hvem er det som banker på?',
     tekst: 'Heklahamster.no åpner snart. Har du fått en kode, er du hjertelig velkommen inn.', knapp: 'Kom inn', feil: 'Den koden stemte ikke. Prøv en gang til.',
     stil: `.dor{background:var(--lav)}.dor-bilde{background:#d5ccc0}.dor-bilde img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
-@media(max-width:799px){.dor-bilde{height:46svh;min-height:270px}.dor-bilde img{object-position:50% 50%}}@media(max-width:799px) and (max-height:720px){.dor-bilde img{object-position:50% 36%}}` },
+@media(max-width:799px){.dor-bilde{height:46svh;min-height:270px}.dor-bilde img{object-position:50% 50%}}@media(max-width:799px) and (max-height:720px){.dor-bilde img{object-position:50% 36%}}
+.dor{position:relative}
+.dor::before{content:"";position:absolute;z-index:2;background:var(--traad);left:0;right:0;top:calc(max(46svh,270px) - 12px);height:23px;-webkit-mask:var(--som) repeat-x;mask:var(--som) repeat-x}
+@media(min-width:560px) and (max-width:799px){.dor-bilde{height:54svh}.dor-bilde img{object-position:50% 56%}.dor::before{top:calc(max(54svh,270px) - 12px)}}
+@media(min-width:800px){.dor-bilde{height:100svh;position:sticky;top:0}.dor form{max-width:52rem}.dor .field{max-width:26rem}.dor h1{font-size:clamp(2.5rem,4.4vw,4.6rem)}.dor::before{left:calc(50% - 12px);right:auto;top:0;bottom:0;width:23px;height:auto;-webkit-mask:var(--som-ned) repeat-y;mask:var(--som-ned) repeat-y}}` },
   frekk: { rot: '/frekk/', farge: '#ff8db7', alt: 'En heklet hamster i oppstilling, med «Kode?» brodert på magen', b: 636, h: 900, tittel: 'Kodeord, takk.',
     tekst: 'Heklahamster.no har ikke åpnet ennå. Har du fått en kode, slipper den deg inn.', knapp: 'Slipp meg inn', feil: 'Feil kode. Prøv igjen, den ser på.',
     stil: `.dor{background:var(--gul)}.dor-bilde{--rad:74px;display:grid;grid-template-rows:100%;place-items:end center;background:repeating-linear-gradient(to top,transparent 0 calc(var(--rad) - 4px),var(--blekk) calc(var(--rad) - 4px) var(--rad)) var(--rosa);border-bottom:var(--strek)}

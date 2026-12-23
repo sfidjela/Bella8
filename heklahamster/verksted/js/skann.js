@@ -1,6 +1,6 @@
 /* «Skann»: pek kameraet på en QR-kode, eller skriv nummeret, og få opp bestillingen.
      #skann                  finn en bestilling
-     #skann/pakke            pakk: skann hilsenlappen på hamsteren, se at hamster, ord og navn stemmer, og bekreft
+     #skann/pakke            pakk: skann hamsterlappen på hamsteren, se at hamster, ord og navn stemmer, og bekreft
      #skann/pakke/TEST-101   pakk akkurat den: hører lappen til en annen bestilling, sier siden stopp
    Kameraet leses med BarcodeDetector der den finnes, ellers med jsQR (iPhone). Bildet forlater aldri telefonen. */
 'use strict';
@@ -105,7 +105,7 @@
     return null;
   }
   function pakkeskanner(rot, ventet) {
-    skanner(rot, ventet ? { tittel: 'Skann hilsenlappen', tekst: 'Den som skal henge på ' + esc(ventet.hamster.navn) + ' til ' + esc(ventet.mottaker) + ' (' + esc(ventet.nr) + ').',
+    skanner(rot, ventet ? { tittel: 'Skann hamsterlappen', tekst: 'Den som skal henge på ' + esc(ventet.hamster.navn) + ' til ' + esc(ventet.mottaker) + ' (' + esc(ventet.nr) + ').',
       under: '<p class="hjelp">Får du ikke skannet? <button type="button" class="lenke" id="uten">Se etter selv</button></p>', tegnet: function () { rot.querySelector('#uten').onclick = function () { stopp(); kontroll(rot, ventet, false); }; },
       funnet: function (f, kode) {
         if (f.id !== ventet.id) return feilLapp(rot, ventet, f.nr);
@@ -131,9 +131,10 @@
           '<h2>' + esc(o.hamster.navn) + (o.laget ? ', nr. ' + o.laget.nr : '') + '</h2>' + (o.brodering ? '<p class="lin">' + esc(o.brodering) + '</p>' : '<p class="uten-ord">Uten ord på magen</p>') +
           '<p class="hjelp">Dette skal stå på pakken:</p><address class="adresse"><b>' + esc(o.mottaker) + '</b>' + (o.harAdresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : '<br>Vi mangler adressen. Pakk den gjerne, men vent med å sende.') + '</address>' +
           (o.meldt ? '<p class="feil">Hilsenen er meldt av den som fikk den. Se på den før pakken sendes.</p>' : '') +
-          (o.harAdresse && !o.skrevetUt && V.kan('utskrift') ? '<p class="feil">Det er ikke skrevet ut lapp til denne adressen. <a href="#utskrift/' + esc(o.id) + '">Skriv den ut</a></p>' : '') +
-          (hilsenSett ? '<p class="stemmer">Hilsenlappen hører til ' + esc(o.nr) + '</p>' : '<p class="feil">Hilsenlappen er ikke skannet. Se at det står ' + esc(o.nr) + ' på papirene, eller skann QR-koden på hamsteren.</p>') +
-          '<div class="knapper"><button type="button" class="knapp knapp-hoved" id="riktig">Riktig hamster, riktig ord, riktig navn</button>' + (hilsenSett ? '' : '<button type="button" class="knapp" id="skannHilsen">Skann hilsenlappen</button>') + '<a class="knapp" href="#ordre/' + encodeURIComponent(o.nr) + '">Noe er feil</a></div></div></div></div>';
+          V.notat(o) +
+          (o.harAdresse && !o.skrevetUt && V.kan('utskrift') ? '<p class="feil">' + (o.lappGammel ? 'Noe er endret etter at lappene ble skrevet ut. De gamle gjelder ikke.' : 'Det er ikke skrevet ut lapp til denne adressen.') + ' <a href="#utskrift/' + esc(o.id) + '">Skriv ut nå</a></p>' : '') +
+          (hilsenSett ? '<p class="stemmer">Hamsterlappen hører til ' + esc(o.nr) + '</p>' : '<p class="feil">Hamsterlappen er ikke skannet. Se at det står ' + esc(o.nr) + ' på papirene, eller skann QR-koden på hamsteren.</p>') +
+          '<div class="knapper"><button type="button" class="knapp knapp-hoved" id="riktig">Riktig hamster, riktig ord, riktig adresse</button>' + (hilsenSett ? '' : '<button type="button" class="knapp" id="skannHilsen">Skann hamsterlappen</button>') + '<a class="knapp" href="#ordre/' + encodeURIComponent(o.nr) + '">Noe er feil</a></div></div></div></div>';
       window.scrollTo(0, 0);
       var h = rot.querySelector('h1'); h.tabIndex = -1; h.focus({ preventScroll: true });
       if (nei) { rot.querySelector('#igjen').onclick = function () { pakkeskanner(rot); }; return; }
