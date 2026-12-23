@@ -1,8 +1,7 @@
 // Prøver betalingen med Vipps, på serveren og i nettleseren, mot etterligningen i tools/vipps-etterligning.mjs. Ingenting går ut av maskinen.
 //   node tests/betaling.mjs [port] [skjermbildemappe]        (starter og stopper tools/lokal.mjs selv, på port og port + 1. Postgres må kjøre.)
-//   HH_BARE=server eller nett kjører bare den ene delen.
+//   HH_BARE=server, nett eller verksted kjører bare den ene delen.
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from '../tools/node_modules/postgres/src/index.js';
@@ -230,6 +229,6 @@ async function server() {
   await dr.stopp();
 }
 
-if (BARE !== 'nett') await server();
-if (BARE !== 'server') await (await import('./betaling-nett.mjs').catch(() => ({ default: () => {} }))).default?.({ start, folk, er, lik, til, sov, PORT, MAPPE, refAv, EIER });
+if (!BARE || BARE === 'server') await server();
+if (BARE !== 'server') await (await import('./betaling-nett.mjs')).default({ start, folk, er, lik, til, PORT, MAPPE, BARE, refAv, EIER });
 console.log(`${ok} ok, ${feil} feil`); process.exit(feil ? 1 : 0);

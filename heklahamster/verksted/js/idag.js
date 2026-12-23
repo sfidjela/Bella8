@@ -73,11 +73,12 @@
   // ---------- Delene av siden ----------
   function forst() {
     var ut = [], haster = D.ordrer.filter(function (o) { return iKo(o) && o.dagerIgjen !== null && o.dagerIgjen <= 1; });
+    var stopp = V.meg.rolle === 'hekler' ? [] : D.betalingStopp || []; if (stopp.length) ut.push(V.betalingStopp(stopp));
     (D.meldt || []).forEach(function (o) { ut.push('<li class="rad"><p><b>Hilsenen i ' + esc(o.nr) + ' er meldt</b> av den som fikk den.</p><a class="knapp knapp-liten" href="#ordre/' + encodeURIComponent(o.nr) + '">Se på den</a></li>'); });
     if (haster.length) ut.push('<li class="hast"><p class="haster">Dette haster</p>' + haster.slice(0, 5).map(function (o) { return '<a href="#ordre/' + encodeURIComponent(o.nr) + '"><b>' + esc(o.nr) + '</b><span>' + V.frist(o).tekst + '</span><span>' + V.steg[o.steg].skal + '</span></a>'; }).join('') + (haster.length > 5 ? '<p>Og ' + (haster.length - 5) + ' til. De ligger først i bunkene under.</p>' : '') + '</li>');
     if ((D.meldinger || []).length) ut.push('<li class="rad"><p><b>' + V.flertall(D.meldinger.length, 'melding', 'meldinger') + '</b> ' + (D.meldinger.length === 1 ? 'er klar' : 'er klare') + ' til å sendes.</p><a class="knapp knapp-liten" href="#meldinger">Se på ' + (D.meldinger.length === 1 ? 'den' : 'dem') + '</a></li>');
     if (D.butikk && !D.butikk.apen) ut.push('<li class="rad"><p><b>Nettbutikken tar ikke imot bestillinger nå.</b> Kundene leser: «' + esc(D.butikk.melding) + '»</p></li>');
-    return ut.length ? '<ul class="lapp forst' + (haster.length || (D.meldt || []).length ? ' har-hast' : '') + '" aria-label="Se på dette først">' + ut.join('') + '</ul>' : '';
+    return ut.length ? '<ul class="lapp forst' + (haster.length || stopp.length || (D.meldt || []).length ? ' har-hast' : '') + '" aria-label="Se på dette først">' + ut.join('') + '</ul>' : '';
   }
   /* Målebåndet: hvor mange bestillinger som ligger på hvert steg. */
   function maalebaand() {

@@ -397,6 +397,12 @@ input:not(:focus) + .suggest { display: none; }
 .summary-alt { margin-top: -10px; } .se-forst { align-self: flex-start; }
 .fstep-done { max-width: 920px; }
 .done-title { font-size: clamp(2.4rem, 5.4vw, 4.2rem); outline: none; }
+/* Tilbake fra Vipps, mens vi venter på svar: en søm som sys om og om igjen. */
+.betaler { min-height: 48svh; display: flex; flex-direction: column; justify-content: center; }
+.betaler-traad { height: 23px; width: min(340px, 100%); background: var(--traad); -webkit-mask: var(--som) 0 0 / auto 23px repeat-x; mask: var(--som) 0 0 / auto 23px repeat-x; }
+.betaler-valg { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+@media (prefers-reduced-motion: no-preference) { .betaler-traad { animation: betaler 3s linear infinite; } }
+@keyframes betaler { 0% { clip-path: inset(0 100% 0 0); } 70%, 85% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
 .done-lead { font-size: 1.15rem; max-width: 34em; margin: 14px 0 34px; overflow-wrap: anywhere; }
 .done-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 60px); align-items: center; }
 /* Hamsteren og lappen er ett bilde: snora går rundt halsen og ned til koden. */

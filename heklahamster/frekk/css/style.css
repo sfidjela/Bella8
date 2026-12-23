@@ -417,6 +417,12 @@ body:has(#resume:not([hidden])) .hero { --stripe: 48px; }
 
 .fstep-done { max-width: 900px; }
 .case-no { font-weight: 700; margin-bottom: 8px; }
+/* Tilbake fra Vipps, mens vi venter på svar. */
+.betaler { min-height: 48svh; display: flex; flex-direction: column; justify-content: center; }
+.betaler-traad { height: 11px; width: min(340px, 100%); border-radius: 0 6px 6px 0; background: repeating-linear-gradient(115deg, var(--penn) 0 6px, #8f1408 6px 9px); }
+.betaler-valg { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+@media (prefers-reduced-motion: no-preference) { .betaler-traad { animation: betaler 3s linear infinite; } }
+@keyframes betaler { 0% { clip-path: inset(0 100% 0 0); } 70%, 85% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
 .done-title { font-size: clamp(2.8rem, 8vw, 5.6rem); outline: none; }
 .done-lead, .ask-note p { overflow-wrap: anywhere; min-width: 0; }
 .done-lead { font-size: 1.2rem; font-weight: 600; max-width: 34em; margin: 16px 0 28px; }

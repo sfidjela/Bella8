@@ -8,7 +8,7 @@ HH.config = {
   view3dFirst: false,
 
   // FUNKSJONSFLAGG
-  paymentEnabled: false,      // Ikke sett til true før Vipps/Stripe er konfigurert og godkjent.
+  paymentEnabled: false,      // Slås på i verkstedet når Vipps er koblet til. Skal stå av her.
   demo: true,                 // Prøvebestillinger: lagres, men ingen penger trekkes og ingen hamster sendes.
 
   // PRIS (besluttet 23.12.2026): 449 kr alt inkludert. Endres i verkstedet. Tallene her brukes bare hvis serveren ikke svarer.

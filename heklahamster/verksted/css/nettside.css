@@ -168,8 +168,8 @@ label.lenke:focus-within { outline: 3px solid var(--blekk); outline-offset: 3px;
 .nt-liste a:hover b { text-decoration: underline; }
 .nt-liste strong { color: var(--nype); }
 .nt-sjekk { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 24px 48px; margin-top: 20px; }
-.nt-sjekk li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; align-items: start; }
-.nt-sjekk svg { background: repeating-linear-gradient(90deg, transparent 0 4px, rgba(76, 90, 81, .13) 4px 5px), repeating-linear-gradient(transparent 0 4px, rgba(76, 90, 81, .13) 4px 5px); }
+.nt-sjekk > li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; align-items: start; }
+.nt-sjekk > li > svg { background: repeating-linear-gradient(90deg, transparent 0 4px, rgba(76, 90, 81, .13) 4px 5px), repeating-linear-gradient(transparent 0 4px, rgba(76, 90, 81, .13) 4px 5px); }
 .nt-sjekk path { fill: none; stroke: #7d8b81; stroke-width: 1.5; }
 .nt-sjekk .nt-sting { stroke: var(--nype); stroke-width: 5; stroke-linecap: round; }
 .nt-sjekk h3 { margin: 3px 0 4px; }
@@ -179,6 +179,9 @@ label.lenke:focus-within { outline: 3px solid var(--blekk); outline-offset: 3px;
 .nt-videre a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 
 /* ---------- Nettsidene: én side per ting ---------- */
+.nt-sjekk.bet-steg { grid-template-columns: minmax(0, 44em); } .bet-steg p + p, .bet-steg ul + p { margin-top: 8px; } .bet-steg .knapper { margin-top: 12px; } .nt-sjekk .nt-mangler { color: var(--nype); }
+.bet-nokler { margin: 10px 0; } .bet-nokler li { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 6px 0; border-top: 1px solid var(--papir-kant); } .bet-nokler b { margin-left: auto; } .bet-nokler code { overflow-wrap: anywhere; }
+.bet-galt { margin-bottom: 24px; }
 .nt-om { max-width: 40em; margin: -12px 0 24px; color: var(--matte-svak); }
 .nt-to { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px 48px; align-items: start; }
 .nt-to.er-smal { grid-template-columns: minmax(0, 640px); }

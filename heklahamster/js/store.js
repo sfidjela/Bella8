@@ -4,7 +4,7 @@
 (function () {
   var BRAND = HH.config.brand || 'varm';
   var NAVN = BRAND === 'varm' ? '' : '-' + BRAND;      // hver nettside har sin egen kladd
-  var DRAFT_KEY = 'hh_kladd' + NAVN, REF_KEY = 'hh_ref' + NAVN, MEDIA_KEY = 'fil' + NAVN;
+  var DRAFT_KEY = 'hh_kladd' + NAVN, REF_KEY = 'hh_ref' + NAVN, MEDIA_KEY = 'fil' + NAVN, OPP_KEY = 'hh_opp' + NAVN, RETUR_KEY = 'hh_retur' + NAVN;
   var ROT = BRAND === 'varm' ? '' : '../';
   var mem = {}, dbPromise = null;                        // mem: reserve når nettleseren blokkerer lagring
 
@@ -69,6 +69,8 @@
   var sendt = { file: null, id: null };
   function lastOpp(type, file, onProgress) {
     if (sendt.file === file && sendt.id) return Promise.resolve(sendt.id);
+    var for_ = lsGet(OPP_KEY);      // sendt før kunden dro til Vipps og kom tilbake
+    if (for_ && file && for_.type === type && for_.size === file.size) return Promise.resolve(for_.id);
     return api('opplasting', { type: type, mime: HH.mimeOf(file), storrelse: file.size }).then(function (o) {
       return new Promise(function (resolve, reject) {
         var x = new XMLHttpRequest();
@@ -82,17 +84,28 @@
     });
   }
 
+  /* Kvitteringen, slik sidene vil ha den. */
+  function kvittering(r, epost) {
+    return {
+      order: { id: r.nr, brand: r.side, createdAt: r.opprettet, test: r.prove, productId: r.hamster, embroidery: r.brodering, priceNok: r.pris.sum,
+        priceLines: { base: r.pris.hamster, embroidery: r.pris.brodering, shipping: r.pris.frakt, total: r.pris.sum },
+        greetingToken: r.hilsenNokkel, greetingType: r.hilsen.type, addressToken: r.adresseNokkel || '', orderToken: r.bestillingNokkel,
+        recipient: { name: r.mottaker.navn, phone: r.mottaker.mobil || '' }, buyerEmail: epost, dueDate: r.frist },
+      greeting: { token: r.hilsenNokkel, brand: r.side, productId: r.hamster, embroidery: r.brodering, type: r.hilsen.type, text: r.hilsen.tekst, revealSender: r.hilsen.visAvsender, senderName: r.hilsen.avsender }
+    };
+  }
+
   HH.store = {
     // ----- Kladd (det kunden holder på å fylle ut) -----
     loadDraft: function () { return lsGet(DRAFT_KEY); },
     saveDraft: function (draft) { lsSet(DRAFT_KEY, draft); },
-    clearDraft: function () { lsDel(DRAFT_KEY); lsDel(REF_KEY); return HH.store.saveDraftMedia(null); },
-    saveDraftMedia: function (file) { mem[MEDIA_KEY] = file; return kv('readwrite', function (s) { return file ? s.put(file, MEDIA_KEY) : s.delete(MEDIA_KEY); }); },
+    clearDraft: function () { lsDel(DRAFT_KEY); lsDel(REF_KEY); lsDel(OPP_KEY); return HH.store.saveDraftMedia(null); },
+    saveDraftMedia: function (file) { lsDel(OPP_KEY); mem[MEDIA_KEY] = file; return kv('readwrite', function (s) { return file ? s.put(file, MEDIA_KEY) : s.delete(MEDIA_KEY); }); },
     loadDraftMedia: function () { return kv('readonly', function (s) { return s.get(MEDIA_KEY); }).then(function (v) { return v === undefined ? (mem[MEDIA_KEY] || null) : v; }); },
 
     /* ----- Bestill -----
        opts.onProgress(0–1) mens lyd eller video sendes. Avvises med en feil som har .kode, .felt og en lesbar melding.
-       Samme innhold sendt to ganger (dobbelttrykk, dårlig nett) gir samme bestilling. */
+       Samme innhold sendt to ganger (dobbelttrykk, dårlig nett) gir samme bestilling. Skal den betales, er svaret bare { betal: adressen til Vipps }. */
     createOrder: function (draft, mediaFile, opts) {
       opts = opts || {};
       var spor = draft.addrMode === 'spor', type = draft.greetType;
@@ -103,25 +116,58 @@
           mottaker: spor ? { modus: 'spor', navn: draft.toName, mobil: draft.toPhone } : { modus: 'har', navn: draft.toName, adresse: draft.toAddress, postnr: draft.toZip, sted: draft.toCity }
         };
         var innhold = JSON.stringify(inn), ref = lsGet(REF_KEY);
-        if (!ref || ref.innhold !== innhold) {
+        if (ref && ref.innhold !== innhold && (ref.nokkel || HH.config.paymentEnabled)) {      // ikke betalt ennå: den endrede bestillingen tar plassen til den gamle
+          ref.innhold = innhold; lsSet(REF_KEY, ref);
+        } else if (!ref || ref.innhold !== innhold) {
           ref = { innhold: innhold, id: crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); }) };
           lsSet(REF_KEY, ref);
         }
         inn.klientRef = ref.id;
         return api('bestilling', inn);
       }).then(function (r) {
+        if (r.betal) {      // ikke betalt ennå: kladden blir liggende til pengene er på plass
+          lsSet(REF_KEY, Object.assign(lsGet(REF_KEY) || {}, { nokkel: r.bestillingNokkel }));
+          if (mediaFile && type !== 'tekst') lsSet(OPP_KEY, { type: type, size: mediaFile.size, id: sendt.id || (lsGet(OPP_KEY) || {}).id });
+          return { betal: r.betal };
+        }
         lsDel(REF_KEY); sendt = { file: null, id: null };
-        return {
-          order: { id: r.nr, brand: r.side, createdAt: r.opprettet, test: r.prove, productId: r.hamster, embroidery: r.brodering, priceNok: r.pris.sum,
-            priceLines: { base: r.pris.hamster, embroidery: r.pris.brodering, shipping: r.pris.frakt, total: r.pris.sum },
-            greetingToken: r.hilsenNokkel, greetingType: r.hilsen.type, addressToken: r.adresseNokkel || '', orderToken: r.bestillingNokkel,
-            recipient: { name: r.mottaker.navn, phone: r.mottaker.mobil || '' }, buyerEmail: draft.email, dueDate: r.frist },
-          greeting: { token: r.hilsenNokkel, brand: r.side, productId: r.hamster, embroidery: r.brodering, type: r.hilsen.type, text: r.hilsen.tekst, revealSender: r.hilsen.visAvsender, senderName: r.hilsen.avsender }
-        };
-      }).catch(function (e) { if (e.kode === 'opplasting') sendt = { file: null, id: null }; throw e; });
+        return kvittering(r, draft.email);
+      }).catch(function (e) { if (e.kode === 'opplasting' || e.kode === 'alt_betalt') { sendt = { file: null, id: null }; lsDel(OPP_KEY); }
+        if (e.kode === 'alt_betalt') lsDel(REF_KEY);
+        throw e;
+      });
     },
     /* Prisen er endret mens kunden handlet: hent den nye, og tegn oppsummeringen på nytt. */
     refreshContent: function () { return api('innhold?side=' + BRAND).then(function (i) { HH.innhold = i; HH.applyContent(); return i; }); },
+
+    // ----- Betalingen -----
+    /* Koden i adressen når kunden kommer tilbake fra Vipps. Den tas bort med en gang, og huskes i fanen til vi vet hvordan det gikk. */
+    returnCode: function () {
+      var u = new URL(location.href), k = u.searchParams.get('retur');
+      if (k != null) {
+        u.searchParams.delete('retur');
+        try { history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* sandkasse */ }
+        if (erNokkel(k)) try { sessionStorage.setItem(RETUR_KEY, k); } catch (e) { /* privat modus */ }
+        return erNokkel(k) ? k : '';
+      }
+      try { return sessionStorage.getItem(RETUR_KEY) || ''; } catch (e) { return ''; }
+    },
+    forgetReturn: function () { try { sessionStorage.removeItem(RETUR_KEY); } catch (e) { /* privat modus */ } },
+    /* Spør hvert tredje sekund i ett minutt. paa(status, svar): 'betalt' (kvitteringen), 'avbrutt', 'venter' og 'lenge' (nøkkelen til bestillingen, eller tom), 'borte'. */
+    followPayment: function (kode, paa) {
+      var start = Date.now(), nokkel = '';
+      function spor() {
+        api('betaling/retur', { kode: kode }).then(function (r) {
+          nokkel = r.nokkel || '';
+          if (r.status === 'betalt') paa('betalt', kvittering(r.kvittering, r.kvittering.epost)); else if (r.status === 'avbrutt') paa('avbrutt', nokkel); else vent();
+        }, function (e) { if (e.status === 404) paa('borte'); else vent(); });
+      }
+      function vent() { var lenge = Date.now() - start > 57000; paa(lenge ? 'lenge' : 'venter', nokkel); if (!lenge) setTimeout(spor, 3000); }
+      spor();
+    },
+    payAgain: function (token) { return api('betaling/ny', { nokkel: token }); },
+    /* Nøkkelen til bestillingen kladden hører til, når den er sendt til Vipps men ikke betalt så vidt vi vet. */
+    pendingOrder: function () { return (lsGet(REF_KEY) || {}).nokkel || ''; },
 
     // ----- Mottakeren -----
     /* null når lenken ikke finnes. Avvises når vi ikke får kontakt, så siden kan si det som det er. */

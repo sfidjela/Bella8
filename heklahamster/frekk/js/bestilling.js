@@ -15,7 +15,7 @@
   function story() {
     var ord = !!o.brodering;
     return ({
-      venter_betaling: ['Vi venter på betalingen.', 'Når den er på plass, begynner vi.'],
+      venter_betaling: ['Den er ikke betalt.', 'Vi har ikke fått noen betaling, og ingen penger er trukket. Saken ligger her i et døgn, og vi begynner så snart den er betalt.'],
       sjekk: ['Saken er åpnet.', ord ? 'Vi leser ordene dine før vi hekler. ' + first() + ' vet ingenting.' : 'Vi leser gjennom bestillingen før vi hekler. ' + first() + ' vet ingenting.'],
       hekle: ['Den hekles nå.', 'Den har ikke fått øyne ennå, så den har ikke sett noe.'],
       brodere: ['Nå får den ordene på magen.', 'Angrer du på noe, er dette siste sjanse.'],
@@ -26,7 +26,8 @@
     })[o.steg] || ['Saken er i gang.', ''];
   }
   function when() {
-    if (o.steg === 'avbestilt') return '';
+    if (o.steg === 'venter_betaling') return '';
+    if (o.steg === 'avbestilt') return cfg.paymentEnabled && !o.prove ? 'Var den betalt, får du pengene tilbake.' : '';
     if (o.steg === 'sendt') return 'Sendt ' + HH.dateText(o.gjort.sende) + '.';
     if (!o.frist) return 'Vi sender den innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.';
     var late = new Date(o.frist + 'T23:59:59') < new Date();
@@ -81,16 +82,23 @@
     return '<button class="link" type="button" data-apne="avbestill">Avbestill</button>';
   }
 
+  function unpaid() {
+    if (o.steg !== 'venter_betaling') return '';
+    return '<div class="sak-knapper"><button class="btn btn-big" type="button" id="bBetal">Betal ' + esc(o.sum) + ' kr</button>' + (HH.store.pendingOrder() === token ? '<a class="link" href="index.html#fortsett">Endre bestillingen</a>' : '') + '</div>' +
+      '<p class="err" id="bBetalErr" role="alert" hidden></p>' + (o.prove ? '' : '<p class="fineprint">Du betaler med Vipps. Pengene reserveres nå, og trekkes først når hamsteren er sendt.</p>');
+  }
+
   function draw(message) {
-    var s = story();
+    var s = story(), wait = o.steg === 'venter_betaling';
+    if (wait) o.kanEndreOrd = o.kanEndreAdresse = false;      // endringer gjøres i bestillingen til den er betalt
     document.title = s[0].replace(/\.$/, '') + ' (' + o.nr + ')';
     root.innerHTML = '<div class="gr sak">' + wall() + '<div class="gr-side">' +
       '<div class="sak-topp"><p class="case-no">Sak <b>' + esc(o.nr) + '</b></p><h1 class="gr-title" tabindex="-1" id="sakTittel">' + esc(s[0]) + '</h1><p class="gr-lead">' + esc(s[1]) + ' ' + esc(when()) + '</p>' +
         (o.sporing ? '<p><a class="btn" href="https://sporing.posten.no/sporing/' + esc(encodeURIComponent(o.sporing)) + '" target="_blank" rel="noopener">Følg pakken hos Posten</a></p>' : '') +
-        '<p class="sak-si" id="sakSi" role="status" tabindex="-1">' + esc(message || '') + '</p>' + missing() + '</div>' +
+        '<p class="sak-si" id="sakSi" role="status" tabindex="-1">' + esc(message || '') + '</p>' + (wait ? unpaid() : missing()) + '</div>' +
       '<div class="summary sak-mappe"><h2 class="summary-title">Saksmappe</h2><dl>' + wordsRow() + addressRow() +
-        '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div></dl>' + cancelRow() + '</div>' +
-      (o.prove ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
+        '<div class="sak-rad"><dt>Pris</dt><dd>' + esc(o.sum) + ' kr' + (cfg.allInclusive ? ', alt er med' : '') + '</dd></div></dl>' + (wait ? '' : cancelRow()) + '</div>' +
+      (o.prove ? '<p class="note prove">Dette er en prøvebestilling' + (wait ? ' i testmiljøet til Vipps. Ingen ekte penger trekkes' : '. Ingen penger er trukket') + ', og ingen hamster blir sendt.</p>' : '') +
       (o.steg === 'avbestilt' || o.steg === 'sendt' ? '<a class="btn" href="index.html">' + (o.steg === 'sendt' ? 'Finn neste offer' : 'Send en annen') + '</a>' : '') +
       '</div></div>';
     if (message) $('sakSi').focus();
@@ -149,6 +157,10 @@
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.apne) { open = b.dataset.apne; draw(); }
     if (b.hasAttribute('data-lukk')) shut();
+    if (b.id === 'bBetal') {
+      var label = b.textContent, err = $('bBetalErr'); b.disabled = true; b.textContent = 'Åpner Vipps …'; err.hidden = true;
+      HH.store.payAgain(token).then(function (r) { if (r.betal) location.assign(r.betal); else load(); }, function (x) { b.disabled = false; b.textContent = label; err.textContent = x.message.replace('Det du har skrevet er trygt. ', ''); err.hidden = false; });
+    }
     if (b.id === 'bKopier') HH.copy(HH.store.addressUrl(o.adresseNokkel), $('bKopiert'));
   });
 
@@ -167,5 +179,6 @@
     });
   }
   window.addEventListener('hashchange', load);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) load(); });     // tilbake fra Vipps
   load();
 })();

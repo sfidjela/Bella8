@@ -12,7 +12,8 @@
   V.side('nettsiden', {
     tittel: 'Nettsidene', meny: 'Nettsidene', roller: ['eier'],
     tegn: function (r, param) {
-      rot = r; var vei = param.split('/'), min = ++gang, ord = vei[0] === 'ord', forside = !SIDER[vei[0]] && vei[0] !== 'tekst';
+      rot = r; if (param === 'betaling') { gang++; return V.betalingside(r, TILBAKE).then(function () { r.querySelector('h1').focus({ preventScroll: true }); }); }
+      var vei = param.split('/'), min = ++gang, ord = vei[0] === 'ord', forside = !SIDER[vei[0]] && vei[0] !== 'tekst';
       return Promise.all([V.api('innstillinger'), vei[0] === 'tekst' || forside ? V.api('tekster') : null, forside ? V.api('hamstere') : null, ord ? V.nettfiler() : null]).then(function (s) {
         if (min !== gang) return;      // man rakk å gå videre før svaret kom
         inn = s[0]; HHs = s[3] && s[3].HH;
@@ -36,6 +37,7 @@
       rad('ord', 'Forslag til ord', inn.forslag_varm.slice(0, 3).map(esc).join(', ') + (inn.forslag_varm.length > 3 ? ' …' : '')) +
       rad('butikk', 'Åpent eller stengt', inn.butikk.apen ? 'Åpent. Kunden kan bestille.' : '<strong>Stengt. Ingen kan bestille.</strong>') +
       rad('firma', 'Firmaet', f.navn ? esc(f.navn) : 'Ikke fylt ut') +
+      rad('betaling', 'Betaling', !inn.betaling.aktiv ? 'Av. Alle bestillinger er prøvebestillinger.' : inn.betaling.prove ? 'På i testmiljøet til Vipps. Ingen ekte penger.' : 'På. Kunden betaler med Vipps.') +
       rad('lagring', 'Hvor lenge vi lagrer', 'Adresser: ' + tid(l.adresseDager) + '. Hilsener: ' + tid(l.hilsenDager) + '.') + '</ul></section>' + sjekkliste(hamstere));
   }
   /* Ærlig liste. Et kryss er sydd når det er i orden. Det vi ikke kan se herfra, står som «Må avklares». */
@@ -46,7 +48,7 @@
     var punkt = [
       [!!f.orgnr, 'Organisasjonsnummer', f.orgnr ? 'Står i vilkårene og nederst på sidene.' : 'Firmaet må være registrert før dere kan ta betalt.' + til('#nettsiden/firma', 'Fyll inn nummeret')],
       [!mangler.length, 'Adresse og e-post', mangler.length ? 'Dere mangler ' + mangler.join(', ').replace(/, ([^,]*)$/, ' og $1') + '. Kunden har krav på å vite hvem de handler med.' + til('#nettsiden/firma', 'Fyll ut') : 'Prøv at e-posten virker, og at noen leser den.'],
-      [inn.betaling.aktiv, 'Betaling', inn.betaling.aktiv ? 'Kunden betaler når de bestiller.' : 'Nå er alle bestillinger prøvebestillinger. For å ta betalt trenger dere organisasjonsnummer og en avtale om Vipps eller kort. Godkjenningen kan ta noen dager. Etterpå kjøper dere én hamster selv og betaler den tilbake, for å se at alt virker. Betalingen kan ikke slås på herfra.'],
+      [inn.betaling.aktiv && !inn.betaling.prove, 'Betaling', (inn.betaling.aktiv && !inn.betaling.prove ? 'Kunden betaler med Vipps når de bestiller.' : 'Nå er alle bestillinger prøvebestillinger. For å ta betalt trenger dere organisasjonsnummer og en avtale med Vipps. Godkjenningen kan ta noen dager.') + til('#nettsiden/betaling', 'Se hva som må gjøres')],
       [inn.epostGaarSelv, 'E-post som går av seg selv', inn.epostGaarSelv ? 'Kvitteringen går til kunden med en gang. SMS-er sender dere fortsatt selv, under «Meldinger».' : 'Nå skrives meldingene ferdig, og dere sender dem fra egen telefon og e-post. Det går fint i starten. Når kunden betaler, bør kvitteringen gå med en gang. Da trenger dere en avsender for e-post. Den kan ikke slås på herfra.'],
       [null, 'CE-merking', 'Dere har bestemt at hamsterne skal CE-merkes. Spør DSB skriftlig hvilke krav som gjelder, og be et testlaboratorium om én pris for alle modellene. De har samme garn og fyll, så kanskje kan noen av prøvene deles. Regn med 7 000 til 20 000 kr per modell til dere har fått tilbudet.'],
       [null, 'Vilkår og personvern', 'Begge er utkast. Firmaet fylles inn av seg selv, men det som er merket med gult, må skrives ferdig. La noen som kan det, lese gjennom.</p><p class="nt-videre">' + ny('/vilkar.html', 'Les vilkårene') + ny('/personvern.html', 'Les om personvern')],
@@ -158,7 +160,7 @@
         felt: felt('navn', 'Navnet på firmaet', f.navn, { maks: 80, auto: 'organization' }) + felt('orgnr', 'Organisasjonsnummer', f.orgnr, { maks: 11, siffer: true, hjelp: 'Ni sifre. Det står i brevet fra Brønnøysund.' }) +
           '<div class="felt"><label class="hake"><input type="checkbox" name="mva"' + (f.mva ? ' checked' : '') + '> Firmaet er registrert for merverdiavgift</label></div>' +
           felt('adresse', 'Adresse', f.adresse, { auto: 'street-address' }) + '<div class="felt-par">' + felt('postnr', 'Postnummer', f.postnr, { maks: 4, siffer: true, auto: 'postal-code' }) + felt('sted', 'Sted', f.sted, { maks: 60, auto: 'address-level2' }) + '</div>' +
-          felt('epost', 'E-post kundene kan skrive til', f.epost, { type: 'email', auto: 'email' }) + felt('telefon', 'Telefon (valgfritt)', f.telefon, { type: 'tel', maks: 30, auto: 'tel' }),
+          felt('epost', 'E-post kundene kan skrive til', f.epost, { type: 'email', auto: 'email' }) + felt('telefon', 'Telefon', f.telefon, { type: 'tel', maks: 30, auto: 'tel', hjelp: 'Kan stå tomt nå, men Vipps krever det før dere kan ta betalt.' }),
         vis: function (v) {
           var nr = v.orgnr.replace(/\s/g, '').replace(/(\d{3})(?=\d)/g, '$1 '), tomt = function (t) { return '<mark>[' + t + ']</mark>'; };
           return '<div class="nt-prislapp"><p>' + (esc(v.navn) || tomt('Firmanavn')) + ', org.nr. ' + (esc(nr) || tomt('000 000 000')) + '<br>' + (esc(v.adresse) || tomt('Adresse')) + ', ' + (esc(v.postnr) || tomt('0000')) + ' ' + (esc(v.sted) || tomt('Sted')) + '<br>' + (esc(v.epost) || tomt('e-post')) + (v.telefon ? '<br>' + esc(v.telefon) : '') + '</p>' +

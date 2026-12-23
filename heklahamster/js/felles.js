@@ -10,7 +10,7 @@ HH.applyContent = function () {
     c.priceNok = i.priser.hamster; c.embroideryPriceNok = i.priser.brodering; c.shippingNok = i.priser.frakt;
     c.shipWithinDays = i.levering.virkedager; c.shipLatest = i.levering.senest; c.sizeCm = i.storrelseCm;
     c.embroiderySuggestions = i.forslag; c.shop = i.butikk; c.company = i.firma; c.made = i.laget;
-    c.paymentEnabled = i.betaling.aktiv; c.demo = !i.betaling.aktiv;
+    c.paymentEnabled = i.betaling.aktiv; c.paymentTest = !!i.betaling.prove; c.demo = !i.betaling.aktiv || c.paymentTest;     // i testmiljøet til Vipps er alt fortsatt på prøve
     if (i.firma && i.firma.epost) c.contactEmail = i.firma.epost;
   }
   c.allInclusive = !c.embroideryPriceNok && !c.shippingNok;

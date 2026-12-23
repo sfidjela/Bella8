@@ -107,7 +107,7 @@
       var p = o.priser, linje = function (t, n) { return '<div class="rad"><span>' + t + '</span><span>' + V.kr(n) + '</span></div>'; };
       return '<section class="lapp" id="prisen"><h2>Kjøper og pris</h2><p><a href="mailto:' + encodeURIComponent(o.epost).replace('%40', '@') + '?subject=' + encodeURIComponent('Bestilling ' + o.nr) + '">' + esc(o.epost) + '</a></p>' +
         (p.brodering || p.frakt ? '<div class="prislinjer">' + linje('Hamster', p.hamster) + (o.brodering ? linje('Ordene på magen', p.brodering) : '') + linje('Frakt', p.frakt) + linje('<b>Til sammen</b>', p.sum) + '</div>' : '<p>' + V.kr(p.sum) + ', alt inkludert</p>') +
-        '<p class="hjelp">' + ({ test: 'Prøvebestilling. Ingen penger er trukket.', venter: 'Ikke betalt ennå.', betalt: 'Betalt.', refundert: 'Pengene er betalt tilbake.' }[o.betaling] || '') + '</p><div class="knapper">' + knapp('kopierKjoper', 'Kopier lenken til kjøperens side') + '</div></section>';
+        (o.betaling === 'betalt' || o.betaling === 'refundert' ? '<div class="bet-ordre" id="betalingen"></div>' : '<p class="hjelp">' + ({ test: 'Prøvebestilling. Ingen penger er trukket.', venter: 'Ikke betalt ennå.' }[o.betaling] || '') + '</p>') + '<div class="knapper">' + knapp('kopierKjoper', 'Kopier lenken til kjøperens side') + '</div></section>';
     }
     function meldinger() {
       return '<section class="lapp" id="meldingene"><h2>Meldinger</h2><ul>' + o.meldinger.map(function (m) {
@@ -124,6 +124,8 @@
       (o.prove ? '<p><span class="prove">Prøve</span> Ingen hamster skal sendes i posten.</p>' : '') + '</div>' + (kan && V.kan('utskrift') ? '<a class="knapp" href="#utskrift/' + encodeURIComponent(o.id) + '">Skriv ut lappene</a>' : '') + '</div>' +
       kort + '<div class="ordre-ark"><div>' + hamster + (hekler ? '' : meldinger() + pris()) + '</div><div>' + (hekler ? '' : '<section class="lapp" id="mottakeren"><h2>Mottaker</h2>' + mottaker() + '</section>' + hilsen()) + logg + '</div></div>' +
       (kan ? '<div class="knapper ordre-bunn">' + (o.vent ? '' : '<button type="button" class="knapp" data-gjor="vent">Sett på vent</button>') + (o.frist ? '<button type="button" class="knapp" data-gjor="frist">Endre fristen</button>' : '') + '<button type="button" class="knapp knapp-farlig" data-gjor="avbestill">Avbestill</button></div>' : '') + '</div>';
+
+    var bet = rot.querySelector('#betalingen'); if (bet) V.betalingOrdre(bet, o.id);
 
     // ---------- Det man kan gjøre ----------
     var vis = function (ny) { bygg(rot, ny, alle); return ny; };
@@ -192,7 +194,7 @@
           utfor: function (f) { if (!f.vent.trim()) { var e = new Error('Skriv noen ord, så de andre forstår hvorfor.'); e.felt = 'vent'; return Promise.reject(e); } return f; } }).then(function (f) { if (f) return endre({ vent: f.vent }, 'Satt på vent', { vent: '' }); });
       },
       avbestill: function () {
-        return V.sporr({ tittel: 'Avbestille ' + o.nr + '?', tekst: 'Da skal den verken lages eller sendes. En melding til kjøperen legges klar.' + (o.laget ? ' Hamsteren legges tilbake på hylla.' : ''), felt: [{ navn: 'grunn', ledetekst: 'Hvorfor? Kan stå tomt', maks: 200 }], ja: 'Avbestill', nei: 'Behold den', farlig: true,
+        return V.sporr({ tittel: 'Avbestille ' + o.nr + '?', tekst: 'Da skal den verken lages eller sendes. En melding til kjøperen legges klar.' + (o.betaling === 'betalt' ? ' Pengene gis tilbake av seg selv etter noen minutter, og da kan den ikke tas opp igjen.' : '') + (o.laget ? ' Hamsteren legges tilbake på hylla.' : ''), felt: [{ navn: 'grunn', ledetekst: 'Hvorfor? Kan stå tomt', maks: 200 }], ja: 'Avbestill', nei: 'Behold den', farlig: true,
           utfor: function (f) { return V.api('avbestill', { id: o.id, grunn: f.grunn }); } }).then(function (ny) {
           if (!ny) return; vis(ny); window.scrollTo(0, 0);
           V.si(o.nr + ' er avbestilt', { angre: function () { V.api('avbestill', { id: o.id, angre: true }).then(function (r) { if (her()) vis(r); V.si('Bestillingen er tatt opp igjen'); }).catch(V.siFeil); } });

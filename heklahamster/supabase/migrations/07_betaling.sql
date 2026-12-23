@@ -428,15 +428,18 @@ create or replace function hh.order_match(o hh.orders, f text, q text) returns b
 $$;
 
 -- ---------- Betaling i verkstedet ----------
+create function hh.company_missing() returns text[] language sql stable as $$
+  select coalesce(array_agg(x.navn order by x.nr), '{}') from (values (1, 'navn', 'firmanavnet'), (2, 'orgnr', 'organisasjonsnummeret'), (3, 'adresse', 'adressen'), (4, 'postnr', 'postnummeret'), (5, 'sted', 'stedet'),
+    (6, 'telefon', 'telefonnummeret'), (7, 'epost', 'e-postadressen')) x(nr, felt, navn) where coalesce(hh.setting('firma') ->> x.felt, '') = ''
+$$;
 create function hh.payment_missing(p_miljo text, p_server jsonb) returns jsonb language plpgsql stable as $$
-declare f jsonb := hh.setting('firma'); k hh.payment_hook; m text[] := '{}'; r record;
+declare k hh.payment_hook; m text[] := '{}';
 begin
   if not coalesce((p_server ->> 'klar')::boolean, false) then m := m || 'nøklene fra Vipps'::text; end if;
   select * into k from hh.payment_hook;
   if k.miljo is distinct from p_miljo or k.msn_hash is distinct from hh.sha(p_server ->> 'msn') then m := m || 'å koble til Vipps'::text; end if;
   if p_miljo = 'drift' then
-    for r in select * from (values ('navn', 'firmanavnet'), ('orgnr', 'organisasjonsnummeret'), ('adresse', 'adressen'), ('postnr', 'postnummeret'), ('sted', 'stedet'), ('telefon', 'telefonnummeret'), ('epost', 'e-postadressen')) x(felt, navn) loop
-      if coalesce(f ->> r.felt, '') = '' then m := m || r.navn; end if; end loop;
+    m := m || hh.company_missing();
     if not coalesce((p_server ->> 'epost')::boolean, false) then m := m || 'e-post som går av seg selv'::text; end if;
   end if;
   return to_jsonb(m);
@@ -451,7 +454,7 @@ begin
     'koblet', case when k.miljo = m and k.msn_hash = hh.sha(p_server ->> 'msn') then k.created_at end,
     'provekjop', (select jsonb_build_object('nr', o.no, 'betalt', o.paid_at, 'trukket', b.captured_at, 'tilbake', b.returned_at) from hh.payments b join hh.orders o on o.payment_ref = b.ref
       where b.is_test = (m = 'test') order by o.paid_at desc limit 1),
-    'mangler', mangler, 'stopp', hh.payment_stop());
+    'mangler', mangler, 'firmaMangler', to_jsonb(hh.company_missing()), 'stopp', hh.payment_stop());
 end $$;
 
 create function hh.payment_order(p_id text) returns jsonb language plpgsql stable as $$
