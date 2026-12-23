@@ -299,7 +299,14 @@ async function run(label, vis) {
   await page.fill('#notatTekst', 'Garnet er litt tykkere'); await page.locator('#notat button').click(); check(await til(async () => /litt tykkere/.test(await page.locator('.notater').innerText())), 'hekleren kan skrive et notat');
   await ga('#skann/pakke'); check(await til(async () => /Skann en lapp/.test(await page.locator('#innhold h1').innerText())), 'hekleren kan skanne, men ikke pakke');
   await ga('#ordrer'); check(await til(() => page.locator('.idag').isVisible()), 'sider hekleren ikke har, går til «I dag»');
-  await page.click('#loggUt'); check(/Vil du logge ut/.test(await boks().innerText()), 'spør før den logger ut'); await boks().locator('[type=submit]').click(); check(await til(() => page.locator('#dEpost').isVisible()), 'logget ut'); await page.context().close(); page = eier;
+  await page.click('#loggUt'); check(/Vil du logge ut/.test(await boks().innerText()), 'spør før den logger ut'); await boks().locator('[type=submit]').click(); check(await til(() => page.locator('#dEpost').isVisible()), 'logget ut');
+  // Den som er ny, har bare koden til nettsidene, og prøver den. Da skal siden si hvor de må gå.
+  { let sendt = 0; page.on('request', r => { if (/\/api\/inn$/.test(r.url())) sendt++; });
+    await page.fill('#dEpost', 'heklahamster'); await page.fill('#dPass', KODE); await page.locator('#dorInnhold [type=submit]').click();
+    check(await til(async () => /må du bruke lenken du har fått/.test(await page.locator('#dorInnhold .feil').innerText())) && sendt === 0 && await page.evaluate(() => document.activeElement.id) === 'dEpost', 'den som er ny og prøver koden til nettsidene, får vite at de må bruke lenken');
+    check(/Koden til nettsidene virker ikke her/.test(await page.locator('#dorInnhold').innerText()), 'det står også under innloggingen'); await smal('innloggingen'); await shot('15-innlogging', true);
+    await page.fill('#dEpost', EPOST); await page.fill('#dPass', ''); await page.locator('#dorInnhold [type=submit]').click(); check(await til(async () => /Skriv passordet ditt/.test(await page.locator('#dorInnhold .feil').innerText())) && sendt === 0, 'glemmer man passordet, sier siden det'); }
+  await page.context().close(); page = eier;
 
   check(errors.length === 0, 'ingen feil i nettleseren', [...new Set(errors)].join(' | '));
   await medKamera.close(); await browser.close();

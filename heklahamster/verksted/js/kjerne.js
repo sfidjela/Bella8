@@ -282,7 +282,11 @@
       send(f.elements).then(ferdig || inne, function (err) { b.disabled = false; p.textContent = err.message; p.hidden = false; var i = err.felt && f.elements[err.felt]; if (i) i.focus(); });
     });
   }
-  var LOGGINN = function (el) { return V.kall('inn', { epost: el.epost.value, passord: el.passord.value }); }, etterpaa = [];
+  /* Den som er ny, har bare fått koden til nettsidene, og prøver ofte den her. Da må vi si hvor de skal i stedet. */
+  var LOGGINN = function (el) {
+    var mangler = !/\S@\S/.test(el.epost.value) ? { felt: 'epost', message: 'Skriv e-postadressen din.' + (V.meg ? '' : ' Har du ikke logget inn her før, må du bruke lenken du har fått.') } : !el.passord.value ? { felt: 'passord', message: 'Skriv passordet ditt.' } : null;
+    return mangler ? Promise.reject(mangler) : V.kall('inn', { epost: el.epost.value, passord: el.passord.value });
+  }, etterpaa = [];
   /* Gjør noe med en gang, eller når den som ble logget ut, er inne igjen. */
   V.naarInne = function (gjor) { if (document.querySelector('.boks-inn')) etterpaa.push(gjor); else gjor(); };
   /* Går økta ut midt i arbeidet, legger innloggingen seg oppå siden. Det man har skrevet, står der fortsatt etterpå. */
@@ -308,7 +312,7 @@
   V.loggInn = function () {
     if (V.meg) return innIgjen();
     dor('<h1>Verkstedet</h1><form novalidate><label for="dEpost">E-post</label><input id="dEpost" name="epost" type="email" autocomplete="username" inputmode="email"><label for="dPass">Passord</label><input id="dPass" name="passord" type="password" autocomplete="current-password">' +
-      '<p class="feil" role="alert" hidden></p><button class="knapp knapp-hoved" type="submit">Logg inn</button></form><p class="hjelp">Glemt passordet? En av eierne kan lage en ny lenke til deg under «Folk».</p>');
+      '<p class="feil" role="alert" hidden></p><button class="knapp knapp-hoved" type="submit">Logg inn</button></form><p class="hjelp">Første gang? Åpne lenken du har fått. Der lager du passordet ditt. Koden til nettsidene virker ikke her.</p><p class="hjelp">Glemt passordet? En av eierne kan lage en ny lenke til deg under «Folk».</p>');
     skjema(LOGGINN);
   };
   V.bliMed = function (kode) {
