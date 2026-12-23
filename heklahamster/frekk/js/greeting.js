@@ -77,11 +77,11 @@
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
           '<a class="btn" href="' + esc(opts.homeHref || 'index.html') + '" data-gr-home>' + (g.revealSender && g.senderName ? 'Ta hevn. Send en tilbake.' : 'Ta hevn på den du mistenker.') + '</a>' +
           (opts.utkast ? '' : '<details class="gr-report">' +
-            '<summary>Meld fra om denne hilsenen</summary>' +
+            '<summary>Ble du støtt eller krenket? Ta kontakt med oss</summary>' +
             (g.reported ? '<p>Du har meldt fra om denne. En av oss ser på saken.</p>'
-              : '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så åpner en av oss den og ser på saken.</p>' +
-                '<label for="grReason">Hva er galt? (valgfritt)</label><textarea id="grReason" rows="2" maxlength="500"></textarea>' +
-                '<button class="btn btn-small" type="submit" id="grReport">Meld fra</button></form>') +
+              : '<form id="grReportForm"><p>Vi vet hvem som sendte den. Skriv til oss her, så åpner en av oss hilsenen og ser på saken. Vi kan også slette den.' + HH.contactLine() + '</p>' +
+                '<label for="grReason">Hva vil du si til oss? (valgfritt)</label><textarea id="grReason" rows="3" maxlength="500" aria-describedby="grReply"></textarea><p class="field-meta" id="grReply">Vil du ha svar, skriver du også hvordan vi når deg.</p>' +
+                '<button class="btn btn-small" type="submit" id="grReport">Send til oss</button></form>') +
             '<p id="grReportStatus" role="status"></p>' +
           '</details>') +
         '</section>' +

@@ -287,7 +287,10 @@ async function run(label, contextOpts) {
   check(veksler, '«Se rundt» ligger over knappelinja på stor skjerm');
 
   // Avsender
+  const viVet = async () => await page.locator('#viVet').isVisible() && /Vi vet hvem du er.*støtt eller krenket, kan de ta kontakt med oss/.test(await page.locator('#viVet').innerText());
+  check(await page.locator('#revealNo').isChecked() && await viVet() && !/lagrer ikke navnet/.test(await page.locator('.fstep[data-step="2"]').innerText()), 'den hemmelige får vite at vi vet hvem de er, og at mottakeren kan ta kontakt');
   await page.locator('#revealYes').check({ force: true });
+  check(await viVet(), 'og det står der også når navnet skal vises');
   await page.locator('#flowNext').click();
   check(await page.locator('#senderErr').isVisible(), 'avsløring uten navn stoppes');
   await page.locator('#senderName').fill('Tante Bjørg');
@@ -436,7 +439,9 @@ async function run(label, contextOpts) {
   await g.waitForTimeout(700);
   check(await bredde(g) <= 0, 'ingen sidelengs rulling på hilsensiden etter avsløringen');
   check(await fokus(g) === 'grWho', 'fokus følger med til avsenderen');
-  await g.locator('#grReport').evaluate(b => b.closest('details').open = true);
+  check(await g.locator('.gr-report summary').isVisible() && /støtt eller krenket\? Ta kontakt med oss/.test(await g.locator('.gr-report summary').innerText()), 'mottakeren ser at de kan ta kontakt hvis de er støtt eller krenket');
+  await g.locator('.gr-report summary').click();
+  check(/Vi vet hvem som sendte den/.test(await tekst('#grReportForm', g)) && await g.locator('#grReportForm a').count() === 0 && await bredde(g) <= 0, 'og at vi vet hvem avsenderen er, uten en e-postadresse som ikke finnes');
   await g.locator('#grReason').fill('Prøve fra testen');
   await g.locator('#grReport').click();
   check(await til(async () => /Takk/.test(await tekst('#grReportStatus', g))), '«Meld fra» gir tilbakemelding');

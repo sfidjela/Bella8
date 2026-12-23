@@ -56,7 +56,8 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 ## Personvern
 
 - Nøklene i lenkene er på 128 bit og kan ikke gjettes. De står etter `#`, så de havner ikke i logger.
-- Hilsenen er privat. I Verkstedet ser dere bare at den finnes. En eier kan åpne den hvis mottakeren har meldt fra, og det blir loggført.
+- Hilsenen er privat. I Verkstedet ser dere bare at den finnes. En eier kan åpne den hvis mottakeren har tatt kontakt, og det blir loggført.
+- Avsenderen får vite i steg 2 at dere vet hvem de er. Mottakeren kan skrive til dere fra hilsensiden hvis de blir støtt eller krenket. Dere gir ikke navnet videre.
 - Adresse og hilsen ligger hver for seg. Hilsensiden får aldri adresse, e-post eller navnet på en hemmelig avsender.
 - Den som hekler, ser ikke navn, adresse eller pris.
 - Personopplysninger slettes av seg selv etter fristen under «Nettsidene» i Verkstedet: navn, adresse, mobil, e-post, ordene på magen, notater og meldinger. Ordrenummer, dato, pris og steg blir stående. Hilsenen har sin egen frist. Er ingen frist valgt, slettes ingenting.

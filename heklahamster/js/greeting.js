@@ -283,10 +283,10 @@
           '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
           (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. En av oss ser på saken.</p>' :
           '<details class="gr-report">' +
-            '<summary>Meld fra om denne hilsenen</summary>' +
-            '<form id="grReportForm"><p>Er hilsenen ubehagelig, eller vil du ha den slettet? Meld fra, så åpner en av oss den og ser på saken.</p>' +
-            '<div class="field"><label for="grGrunn">Vil du si hvorfor?</label><textarea id="grGrunn" rows="2" maxlength="500" placeholder="Du kan også la det stå tomt"></textarea></div>' +
-            '<button class="btn" type="submit" id="grReport">Meld fra</button></form>' +
+            '<summary>Ble du støtt eller krenket? Ta kontakt med oss</summary>' +
+            '<form id="grReportForm"><p>Vi vet hvem som har sendt hilsenen. Skriv til oss her, så åpner en av oss den og ser på saken. Vi kan også slette den.' + HH.contactLine() + '</p>' +
+            '<div class="field"><label for="grGrunn">Hva vil du si til oss?</label><textarea id="grGrunn" rows="3" maxlength="500" placeholder="Du kan også la det stå tomt" aria-describedby="grSvar"></textarea><p class="field-meta" id="grSvar">Vil du ha svar, skriver du også hvordan vi når deg.</p></div>' +
+            '<button class="btn" type="submit" id="grReport">Send til oss</button></form>' +
             '<p id="grReportStatus" role="status"></p>' +
           '</details>') + '</div></div>' +
         '</section>' +

@@ -66,6 +66,12 @@ HH.applyCompany = function (root) {
   (root || document).querySelectorAll('[data-firma]').forEach(function (el) { if (v[el.dataset.firma]) el.innerHTML = v[el.dataset.firma]; });
 };
 HH.applyCompany();
+/* Til skjemaet der mottakeren kan ta kontakt: e-postadressen vår, når den er lagt inn i verkstedet. */
+HH.contactLine = function () {
+  var p = document.createElement('p'); p.innerHTML = ' Du kan også skrive til <span data-firma="epost"></span>.';
+  HH.applyCompany(p);
+  return p.querySelector('a') ? p.innerHTML : '';
+};
 
 /* Prisen for en bestilling. Serveren regner ut den samme, og det er den som gjelder. */
 HH.priceOf = function (draft) {
