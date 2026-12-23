@@ -213,7 +213,7 @@ export function lagApp({ sql, lager, auth, epost = null, vipps = null, nokler = 
       return svar(r);
     },
     'POST min/endre': async ({ ip, inn }) => {
-      await brems(ip, 'skriv', 30, 600);
+      await brems(ip, 'skriv', 30, 600);      // basen løfter dette til 300 (hh.hit), for et helt verksted svarer gjerne fra det samme nettet
       const { nokkel, ...endring } = inn;
       sjekkOrd(endring);
       const r = await igjen(() => kall(sql`select hh.buyer_change(${String(nokkel || '')}, ${sql.json(endring)}) as r`));

@@ -203,7 +203,7 @@ a.rad:hover b, a.rad:hover .rad-navn { text-decoration: underline; }
 .bunke-ute .rad p { min-width: 0; overflow-wrap: anywhere; }
 .bunke-ute .rad p a { display: inline-block; padding: 3px 0; }
 .bunke-ute .hjelp.haster { color: var(--nype); }
-@media (min-width: 1000px) { .bunke-ute { column-count: 2; column-gap: 48px; } .bunke-ute .rad { break-inside: avoid; } }
+@media (min-width: 1000px) { .bunke-ute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; } .bunke-ute .rad:nth-child(2) { border-top: 0; } }
 .slip-stopp { margin: 0 0 12px; }
 .stasjon-knapper { display: flex; flex-wrap: wrap; gap: 8px; }
 .bunke { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
@@ -367,6 +367,10 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
 .skann-spor, .skann-ok, .skann-pakk { max-width: 680px; }
 .skann-ok .knapper .knapp, .skann-spor .knapper .knapp { min-height: 54px; }
 .skann-pakk form { margin-top: 8px; }
+/* Kommer man tilbake fra skriveren, må man se hvilken av hamsterne på bordet det gjelder. */
+.skann-denne { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--papir-kant); }
+.skann-denne img { width: 64px; height: 80px; object-fit: cover; background: var(--lin); }
+.skann-denne p { min-width: 0; overflow-wrap: anywhere; }
 .skann-pakk .felt { max-width: 300px; margin-left: 46px; }
 .skann-pakk .felt input { font-size: 1.5rem; }
 .skann-pakk form .knapp-hoved { min-height: 58px; min-width: 240px; font-size: 1.12rem; }

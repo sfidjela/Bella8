@@ -20,7 +20,7 @@
   function bunke(steg) { return steg === 'sende' ? D.ordrer.filter(function (o) { return ferdig[o.id] || (iKo(o) && o.steg === 'sende'); }) : paa(steg); }
   /* En pakke der hilsenen er meldt, må ses på for seg selv og kan ikke sendes sammen med andre. */
   function velgbare() { return paa('sende').filter(function (o) { return !o.meldt; }); }
-  function sitat(o) { return o.brodering ? '«' + esc(o.brodering) + '»' : 'Uten ord'; }
+  function sitat(o, midt) { return o.brodering ? '«' + esc(o.brodering) + '»' : midt ? 'uten ord' : 'Uten ord'; }
   function spor(o) { return sporing[o.id] != null ? sporing[o.id] : o.sporing || ''; }
   /* Det siste noen skrev til de andre om bestillingen. */
   V.notat = function (o) { return o.notat ? '<p class="slip-notat"><b>' + esc(String(o.notat.hvem || 'Notat').split(' ')[0]) + ':</b> ' + esc(o.notat.tekst) + '</p>' : ''; };
@@ -76,7 +76,7 @@
   /* Det som er ute hos dem som hekler, er en liste. Der er det ingenting å gjøre før hamsteren kommer inn. */
   function ute(o) {
     var f = V.frist(o);
-    return '<li class="rad">' + (o.hamster.bilde ? '<img src="' + esc(o.hamster.bilde) + '" alt="" width="48" height="60" loading="lazy">' : '<span class="uten-bilde"></span>') + '<p><b>' + lenke(o) + '</b>' + (D.blandet && o.prove ? ' <span class="prove">Prøve</span>' : '') + '<br>' + esc(o.hamster.navn) + ', ' + sitat(o) + '<br><span class="hjelp' + (f.haster ? ' haster' : '') + '">' + f.tekst + '</span></p></li>';
+    return '<li class="rad">' + (o.hamster.bilde ? '<img src="' + esc(o.hamster.bilde) + '" alt="" width="48" height="60" loading="lazy">' : '<span class="uten-bilde"></span>') + '<p><b>' + lenke(o) + '</b>' + (D.blandet && o.prove ? ' <span class="prove">Prøve</span>' : '') + '<br>' + esc(o.hamster.navn) + ', ' + sitat(o, true) + '<br><span class="hjelp' + (f.haster ? ' haster' : '') + '">' + f.tekst + '</span></p></li>';
   }
 
   // ---------- Delene av siden ----------
@@ -108,7 +108,7 @@
     if (steg === 'pakke' && n > 1) knapper = '<a class="knapp knapp-hoved" href="#skann/pakke">Skann for å pakke</a>' + (uten.length > 1 ? '<a class="knapp" href="' + skriv('adresse', uten) + '">Skriv ut ' + uten.length + ' adresselapper</a>' : '');
     if (steg === 'sende' && !velger && velgbare().length > 1) knapper = '<button type="button" class="knapp" data-velger>Velg flere</button>';
     if (velg) vis = velgbare();
-    return '<section class="stasjon" aria-labelledby="h-' + steg + '"><div class="stasjon-hode"><div><h2 id="h-' + steg + '">' + (hekler() ? 'Dette skal hekles' : '<b class="steg-nr">' + (V.stegrekke.indexOf(steg) + 1) + '</b> ' + V.steg[steg].kort) + '</h2>' + (n ? '<p>' + (hekler() ? 'Den øverste haster mest. Når hamsteren er ferdig, skanner du merkelappen.' : V.steg[steg].hva) + '</p>' : '') + '</div><div class="stasjon-knapper">' + knapper + '</div></div>' +
+    return '<section class="stasjon" aria-labelledby="h-' + steg + '"><div class="stasjon-hode"><div><h2 id="h-' + steg + '">' + (hekler() ? 'Dette skal lages' : '<b class="steg-nr">' + (V.stegrekke.indexOf(steg) + 1) + '</b> ' + V.steg[steg].kort) + '</h2>' + (n ? '<p>' + (hekler() ? 'Den øverste haster mest. Når hamsteren er ferdig, skanner du merkelappen.' : V.steg[steg].hva) + '</p>' : '') + '</div><div class="stasjon-knapper">' + knapper + '</div></div>' +
       (!b.length ? '<p class="steg-tom">Ingenting her nå.</p>' : steg === 'hekle' && !hekler() ? '<ul class="lapp bunke-ute">' + vis.map(ute).join('') + '</ul>' : '<ul class="bunke">' + vis.map(function (o) {
         var t = null;
         if (steg === 'sjekk' && !o.laget && !o.erHeklet) { t = fraHylla(hylla, o); hylla = hylla.filter(function (h) { return h !== t; }); }

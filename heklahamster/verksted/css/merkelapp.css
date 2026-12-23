@@ -1,10 +1,10 @@
 /* Merkelappen: de to spørsmålene, «Stopp» og oppskriften. Brukes av lapp.html og av Verkstedet. Grunnen er verksted.css. */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }      /* hilsen.html sender videre hit, og da må begge sidene si det samme */
-.ml-spor h1, .ml-stopp h1, .ml-ok h1 { font-size: clamp(1.9rem, 7vw, 2.7rem); }
+.ml-spor h1, .ml-stopp h1, .ml-ok h1 { font-size: clamp(min(1.9rem, 10vw), 7vw, 2.7rem); }      /* den som har stor skrift på mobilen, skal også få hele ordet på linjen */
 .ml-spor > p, .ml-stopp > p { margin-top: 8px; max-width: 36em; }
 .ml-nr { font-weight: 600; color: var(--dempet); }
 .ml-spor .ml-nr + h1 { margin-top: 2px; }
-.ml-bilder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.ml-bilder { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px; margin-top: 20px; }
 .ml-bilde { display: block; width: 100%; padding: 0; border: 3px solid var(--mose); border-radius: var(--r); background: var(--lin); overflow: hidden; touch-action: manipulation; }
 .ml-bilde img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
 /* Ikke gult her: et svar som tilfeldigvis ligger under pekeren, skal ikke se ut som et forslag. */
@@ -13,6 +13,9 @@
 /* Teksten er skrevet slik den blir sydd, så den er lett å sammenligne med magen. */
 .ml-ordet { width: 100%; min-height: 72px; padding: 12px 18px; border: 3px solid var(--mose); border-radius: var(--r); background: var(--lin); color: var(--nype); font: 400 clamp(1.5rem, 7vw, 2rem)/1.2 var(--tittel); overflow-wrap: anywhere; touch-action: manipulation; }
 .ml-spor .knapper .knapp { flex: 1 1 auto; min-height: 54px; }
+/* Et nytt skjermbilde hviler et sekund før det tar imot trykk (se M.hvil). */
+.ml-hviler .ml-bilder, .ml-hviler .ml-ord, .ml-hviler .knapper { opacity: .4; }
+.ml-hviler a { pointer-events: none; }
 
 .ml-stopp { border-top: 14px solid var(--nype); margin: -22px -24px 0; padding: 18px 24px 0; }
 .ml-stopp h2 { margin-top: 26px; }
@@ -20,7 +23,7 @@
 .ml-par figcaption { margin-bottom: 6px; font-weight: 600; }
 .ml-par img, .ml-ukjent { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--lin); }
 .ml-ukjent { display: grid; place-items: center; padding: 12px; border: 2px dashed #b9a27e; text-align: center; }
-.ml-par figure > b { display: block; margin-top: 6px; font-weight: 500; overflow-wrap: anywhere; }
+.ml-par figure > b { display: block; margin-top: 6px; font-weight: 500; font-size: min(1em, 7vw); overflow-wrap: anywhere; }
 .ml-par figure:first-child img, .ml-par figure:first-child .ml-ukjent { opacity: .62; }
 .ml-feilord { display: grid; gap: 14px; margin-top: 18px; }
 .ml-feilord > div { container-type: inline-size; }
@@ -43,8 +46,10 @@
 @media (max-width: 420px) { .ml-bilder { gap: 8px; } }
 
 /* ---------- Siden som åpnes når merkelappen skannes (lapp.html) ---------- */
-.lp-topp { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; background: var(--matte-kant); }
-.lp-topp p:first-child { font: 400 1.2rem/1.3 var(--tittel); }
+.lp-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; padding: 12px 20px; background: var(--matte-kant); }
+.lp-topp p { min-width: 0; overflow-wrap: anywhere; }
+.lp-topp p:first-child { font: 400 min(1.2rem, 9vw)/1.3 var(--tittel); }
+.lp h1 { font-size: clamp(min(2rem, 10vw), 4vw, 2.9rem); }
 .lp { max-width: 640px; padding-bottom: 96px; }
 .lp .lapp > p { margin-top: 10px; }
 .lp .lapp .knapp-hoved { width: 100%; min-height: 60px; font-size: 1.12rem; }

@@ -115,6 +115,7 @@
   /* [overskrift, hva man gjør, side, knapp] når lappen ikke kan brukes til noe nå. */
   function hvorforIkke(o, f) {
     var s = o.steg, hekler = V.meg.rolle === 'hekler', ark = !hekler && 'utskrift/' + encodeURIComponent('ark/' + o.id);
+    if (f.gammel && (s === 'sende' || s === 'sendt')) return ['Dette er en gammel merkelapp', 'Den ble byttet ut med en ny før ' + o.nr + ' ble pakket. Ta den av hamsteren, og kast den.'];
     if (s === 'avbestilt') return ['Denne er avbestilt', hekler ? 'Ikke lag mer på den. Lever hamsteren til den som ga deg arket.' : 'Den skal ikke sendes. Ta av merkelappen, og legg hamsteren på hylla.'];
     if (s === 'sendt') return ['Denne er alt sendt', 'Sitter merkelappen på feil hamster? Se etter om to er byttet om.'];
     if (s === 'sende') return ['Denne er alt pakket', hekler ? 'Du trenger ikke gjøre noe.' : 'Den venter bare på å bli sendt.', hekler ? '' : 'idag/sende', 'Gå til «Send»'];
@@ -203,26 +204,42 @@
   }
   /* Hamsteren stemmer. Nå er det adresselappen: nummeret på den skrives av, så den ikke kommer på feil eske. */
   function adresselapp(rot, o) {
-    var ut = 'utskrift/' + encodeURIComponent('adresse/' + o.id), posten = false;
+    var ut = 'utskrift/' + encodeURIComponent('adresse/' + o.id), posten = false, flere = false, bilde = (o.laget && o.laget.bilde) || o.hamster.bilde;
     var min = side(rot, '<div class="side-hode"><div><h1>Nå adresselappen</h1><p class="stemmer">Hamsteren og merkelappen hører sammen</p></div></div><div class="lapp skann-pakk">' +
+      '<div class="skann-denne">' + (bilde ? '<img src="' + esc(bilde) + '" alt="" width="64" height="80">' : '') + '<p><b>' + esc(o.nr) + '</b><br>' + esc(o.hamster.navn) + '<br>' + (o.brodering ? '«' + esc(o.brodering) + '»' : 'Uten ord på magen') + '</p></div>' +
       (o.meldt ? '<p class="feil">Hilsenen er meldt av den som fikk den. Se på den før pakken sendes.</p>' : '') + V.notat(o) + '<ol class="lp-steg"></ol><form novalidate></form></div>', []);
     var liste = rot.querySelector('.lp-steg'), form = rot.querySelector('.skann-pakk form');
     function tegn() {
       var klar = o.skrevetUt || posten;
-      liste.innerHTML = '<li><b>Legg hamsteren i esken</b><br>Merkelappen skal henge på.</li>' + (klar ? '<li><b>' + (posten ? 'Lim på lappen fra Posten' : 'Finn adresselappen, og lim den på') + '</b><br>Den skal være til ' + esc(o.mottaker) + ', ' + esc(o.sted) + '.</li><li><b>Skriv av ' + (posten ? 'postnummeret' : 'nummeret') + ' på lappen</b><br>' + (posten ? 'De fire sifrene i adressen.' : 'Det står nederst til høyre. Skriv det du ser på lappen på esken.') + '</li>'
-        : '<li><b>Skriv ut adresselappen</b><br>' + (o.adresselappGammel ? '<span class="haster">Navnet eller adressen er endret. Kast den gamle lappen.</span>' : 'Den til ' + esc(o.nr) + ' er ikke skrevet ut ennå.') + '</li>');
+      liste.innerHTML = '<li><b>Legg hamsteren i esken</b><br>Merkelappen skal henge på.</li>' + (posten && flere ? '<li><b>Se på lappen som sitter på esken</b><br>Flere pakker skal til det samme postnummeret.</li><li><b>Skriv av postnummeret og navnet</b><br>Fornavnet er nok, hvis det bare passer på én.</li>'
+        : klar ? '<li><b>' + (posten ? 'Lim på lappen fra Posten' : 'Finn adresselappen, og lim den på') + '</b><br>Den skal være til ' + esc(o.mottaker) + ', ' + esc(o.sted) + '.</li><li><b>Skriv av ' + (posten ? 'postnummeret' : 'nummeret') + ' på lappen</b><br>' + (posten ? 'De fire sifrene i adressen.' : 'Det står nederst til høyre. Skriv det du ser på lappen på esken.') + '</li>'
+        : '<li><b>Skriv ut adresselappen</b><br>' + (o.adresselappGammel ? '<span class="haster">Navnet eller adressen er endret. Kast den gamle lappen.</span>' : 'Den til ' + esc(o.nr) + ' er ikke skrevet ut ennå.') + ' Du kan gjøre det her eller på en PC. Siden går videre når den er skrevet ut.</li>');
       form.innerHTML = (klar ? '<div class="felt"><label for="aNr">' + (posten ? 'Postnummeret på lappen' : 'Nummeret på adresselappen') + '</label><input id="aNr" inputmode="numeric" autocomplete="off" maxlength="12"><p class="feil" id="aFeil" role="alert" hidden></p></div>' : '') +
+        (posten && flere ? '<div class="felt"><label for="aNavn">Navnet på lappen</label><input id="aNavn" autocomplete="off" autocapitalize="words" maxlength="80"><p class="feil" id="aNavnFeil" role="alert" hidden></p></div>' : '') +
         '<div class="knapper">' + (klar ? '<button type="submit" class="knapp knapp-hoved">Ferdig pakket</button>' : V.kan('utskrift') ? '<a class="knapp knapp-hoved" href="#' + ut + '">Skriv ut adresselappen</a>' : '') + '</div><p class="skann-ellers">' + (posten ? '<button type="button" class="lenke" data-posten>Bruk vår egen adresselapp</button>' : '<button type="button" class="lenke" data-posten>Jeg bruker en lapp fra Posten</button>') + (o.skrevetUt && !posten ? ' <a href="#' + ut + '">Skriv ut lappen på nytt</a>' : '') + '</p>';
-      form.querySelector('[data-posten]').onclick = function () { posten = !posten; tegn(); var f = form.querySelector('#aNr'); if (f) f.focus(); };
+      form.querySelector('[data-posten]').onclick = function () { posten = !posten; flere = false; tegn(); var f = form.querySelector('#aNr'); if (f) f.focus(); };
     }
     tegn();
+    /* Lappen skrives gjerne ut på en PC mens man står her med mobilen. */
+    (function folg() {
+      if (min !== skjerm || o.skrevetUt) return;
+      setTimeout(function () {
+        if (min !== skjerm || o.skrevetUt) return; if (document.hidden) return folg();
+        V.api('ordre', { id: o.id }).then(function (ny) {
+          if (min !== skjerm) return; if (ny.rev !== o.rev || ny.steg !== 'pakke') return V.oppdater();
+          if (ny.skrevetUt) { o.skrevetUt = ny.skrevetUt; o.adresselappGammel = false; if (!posten) tegn(); }
+          folg();
+        }, folg);
+      }, 3000);
+    })();
     form.onsubmit = function (e) {
       e.preventDefault();
-      var felt = form.querySelector('#aNr'), p = form.querySelector('#aFeil'), b = form.querySelector('[type=submit]'), nr = felt.value.trim();
-      var si = function (t) { p.textContent = t; p.hidden = false; felt.setAttribute('aria-invalid', 'true'); felt.select(); };
+      var felt = form.querySelector('#aNr'), navn = form.querySelector('#aNavn'), b = form.querySelector('[type=submit]'), nr = felt.value.trim();
+      var si = function (t, hvor) { hvor = hvor || felt; var p = form.querySelector('#' + hvor.id + 'Feil') || form.querySelector('#aFeil'); p.textContent = t; p.hidden = false; hvor.setAttribute('aria-invalid', 'true'); hvor.select(); };
       if (!nr) return si(posten ? 'Skriv postnummeret som står på lappen.' : 'Skriv nummeret som står på adresselappen.');
-      p.hidden = true; felt.removeAttribute('aria-invalid'); b.disabled = true;
-      var data = { ids: [o.id], steg: 'pakke', rev: V.rev([o]), lapp: sett.kode, svar: sett.svar }; data[posten ? 'postnr' : 'adresselapp'] = nr;
+      if (navn && !navn.value.trim()) return si('Skriv navnet som står på lappen.', navn);
+      [].forEach.call(form.querySelectorAll('.feil'), function (p) { p.hidden = true; }); [].forEach.call(form.querySelectorAll('input'), function (i) { i.removeAttribute('aria-invalid'); }); b.disabled = true;
+      var data = { ids: [o.id], steg: 'pakke', rev: V.rev([o]), lapp: sett.kode, svar: sett.svar }; data[posten ? 'postnr' : 'adresselapp'] = nr; if (navn) data.navn = navn.value;
       V.api('steg', data).then(function () { return V.api('idag'); }).then(function (d) {
         var igjen = d.ordrer.filter(function (x) { return x.steg === 'pakke' && !x.vent && x.harAdresse; }).length;
         nettopp = sett.kode; sett = null;
@@ -231,6 +248,8 @@
       }).catch(function (err) {
         if (min !== skjerm) return V.siFeil(err); b.disabled = false;
         if (err.felt === 'adresselapp') return si(err.message);
+        if (err.felt === 'navn' && navn) return si(err.message, navn);
+        if (err.felt === 'navn') { flere = true; tegn(); form.querySelector('#aNr').value = nr; form.querySelector('#aNavn').focus(); return; }      // flere skal til det samme postnummeret. Navnet på skjermen tas bort, så det leses av lappen
         V.siFeil(err); if (V.utdatert(err)) { sett = null; V.oppdater(); }      // noe er endret imens. Vis det som gjelder nå
       });
     };

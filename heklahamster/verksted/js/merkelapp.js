@@ -20,7 +20,7 @@
      l: { brodering, laget, erHeklet }, slik de kommer fra «lapp» og «lapper». */
   M.steg = function (l, papir) {
     var h = l.laget, ut = [];
-    ut.push(h ? ['Finn hamster nr. ' + h.nr, 'Den er ferdig heklet og står på hylla.']
+    ut.push(h ? ['Finn hamster nr. ' + h.nr, 'Den er ferdig heklet og står på hylla. Henger det en gammel merkelapp på den, tar du den av.']
       : l.erHeklet ? ['Finn hamsteren', 'Den er alt heklet. Ta av den gamle merkelappen' + (l.brodering ? ', og ordene hvis de er andre enn disse.' : ', og ordene på magen.')]
       : ['Hekle hamsteren', 'Oppskriften står ' + (papir ? 'på neste side.' : 'lenger ned.')]);
     if (l.brodering) ut.push(h && h.ord ? ['Les ordene på magen', 'De skal være helt like disse.'] : ['Sett på ordene', 'Sy lappen med ordene midt på magen. Fikk du ingen lapp, broderer du ordene rett på.']);
@@ -44,19 +44,25 @@
   };
 
   // ---------- De to spørsmålene ----------
+  /* Trykker man to ganger, ligger neste skjermbilde alt under fingeren, og da ville det andre trykket svart på noe man ikke har lest.
+     Derfor tar et nytt skjermbilde imot trykk først etter ett sekund, og så lenge er knappene bleke. */
+  M.hvil = function (flate) {
+    var k = Array.prototype.filter.call(flate.querySelectorAll('button'), function (b) { return !b.disabled; });
+    k.forEach(function (b) { b.disabled = true; }); flate.classList.add('ml-hviler');
+    setTimeout(function () { k.forEach(function (b) { b.disabled = false; }); flate.classList.remove('ml-hviler'); }, 1000);
+  };
   function vis(rot, html) {
-    rot.innerHTML = html; window.scrollTo(0, 0);
+    rot.innerHTML = html; window.scrollTo(0, 0); M.hvil(rot.firstChild);
     var h = rot.querySelector('h1'); h.tabIndex = -1; h.focus({ preventScroll: true });
   }
   /* Ett spørsmål om gangen. Gir { hamster, ord }: null betyr «noe annet», og tomme ord betyr bar mage. */
   M.spor = function (rot, lapp) {
-    var v = lapp.valg, svar = {}, vist = 0;
+    var v = lapp.valg, svar = {};
     return new Promise(function (ferdig) {
       var knapp = function (klasse, i, inni) { return '<button type="button" class="' + klasse + '" data-svar="' + i + '">' + inni + '</button>'; };
       function ta(velg) {
-        vist = Date.now();
         rot.querySelector('.ml-spor').addEventListener('click', function (e) {
-          var b = e.target.closest('button'); if (!b || Date.now() - vist < 350) return;      // et dobbelttrykk skal ikke svare på det neste spørsmålet også
+          var b = e.target.closest('button'); if (!b) return;
           if ('tilbake' in b.dataset) en(); else velg(b.dataset.svar);
         });
       }
@@ -69,7 +75,7 @@
         vis(rot, '<section class="ml-spor"><p class="ml-nr">Spørsmål 2 av 2</p><h1>Hva står det på magen?</h1><p>Les det som er sydd på hamsteren, bokstav for bokstav.</p>' +
           '<ul class="ml-ord">' + v.ord.map(function (o, i) { return '<li>' + knapp('ml-ordet', i, esc(o)) + '</li>'; }).join('') + '</ul><div class="knapper">' + knapp('knapp', 'bar', 'Ingenting, magen er bar') + knapp('knapp', '', 'Noe annet') + '</div>' +
           '<p><button type="button" class="lenke" data-tilbake>Tilbake til bildene</button></p></section>');
-        ta(function (i) { svar.ord = i === '' ? null : i === 'bar' ? '' : v.ord[i]; ferdig(svar); });
+        ta(function (i) { svar.ord = i === '' ? null : i === 'bar' ? '' : v.ord[i]; vis(rot, '<section class="ml-spor"><h1>Sjekker …</h1></section>'); ferdig(svar); });
       }
       en();
     });
@@ -79,9 +85,9 @@
   /* Det man svarte, ved siden av det som skulle vært der. hjelp: hva man gjør nå, som korte setninger. */
   M.stopp = function (rot, lapp, svar, galt, hjelp, knapper) {
     var valgt = lapp.valg.hamstere.filter(function (h) { return h.id === svar.hamster; })[0], feil = function (hva) { return galt.indexOf(hva) >= 0; };
-    var figur = function (tekst, h) { return '<figure><figcaption>' + tekst + '</figcaption>' + (h ? '<img src="' + esc(h.bilde) + '" alt=""><b>' + esc(h.navn) + '</b>' : '<span class="ml-ukjent">Ingen av dem</span>') + '</figure>'; };
+    var figur = function (tekst, h) { return '<figure><figcaption>' + tekst + '</figcaption>' + (h ? '<img src="' + esc(h.bilde) + '" alt=""><b>' + esc(h.navn).replace(/(.{3,})(hamsteren)$/, '$1&shy;$2') + '</b>' : '<span class="ml-ukjent">Ingen av dem</span>') + '</figure>'; };
     vis(rot, '<section class="ml-stopp" role="alert"><h1>Stopp. Dette stemmer ikke</h1><p>Merkelappen hører til ' + esc(lapp.nr) + '.</p>' +
-      (feil('hamster') ? '<div class="ml-par">' + figur('Du har denne', valgt) + figur('Det skal være denne', lapp.hamster) + '</div>' : '') +
+      (feil('hamster') ? '<div class="ml-par">' + figur('Du har', valgt) + figur('Det skal være', lapp.hamster) + '</div>' : '') +
       (feil('ord') ? '<div class="ml-feilord"><p><b>Du leste</b><br>' + (svar.ord === null ? 'Noe annet' : svar.ord ? '«' + esc(svar.ord) + '»' : 'Ingenting, magen er bar') + '</p><div><b>Det skal stå</b>' + (lapp.brodering ? M.ruter(lapp.brodering) : '<p>Ingenting. Magen skal være bar.</p>') + '</div></div>' : '') +
       '<h2>Hva nå?</h2><ul class="ml-hjelp">' + hjelp.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul><div class="knapper">' + knapper + '</div></section>');
   };
