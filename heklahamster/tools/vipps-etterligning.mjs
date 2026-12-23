@@ -129,7 +129,7 @@ export function startVipps({ port, nokler = PROVENOKLER, varsle = () => {} }) {
       s.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return s.end(side(b));
     }
     if (styr.treg) await new Promise((r) => setTimeout(r, styr.treg));
-    if (styr.nede) { kall.push({ metode: q.method, vei: u.pathname, svar: 'nede' }); return q.socket.destroy(); }
+    if (styr.nede) { kall.push({ metode: q.method, vei: u.pathname, svar: 'nede', idem: q.headers['idempotency-key'] }); return q.socket.destroy(); }
     let r;
     if (styr.feil500 > 0) { styr.feil500--; r = nei(500, 'Noe gikk galt hos Vipps'); } else r = api(q.method, u.pathname, q.headers, kropp);
     kall.push({ metode: q.method, vei: u.pathname, svar: r.status, idem: q.headers['idempotency-key'], ...(r.status >= 400 ? { feil: r.j?.detail } : {}) });

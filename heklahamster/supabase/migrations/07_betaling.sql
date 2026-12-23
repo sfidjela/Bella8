@@ -329,7 +329,7 @@ begin
   if found then
     if o.payment <> 'venter' and (o.content_hash is null or o.content_hash is not distinct from v_hash) then return hh.receipt(o); end if;
     if o.payment <> 'venter' then perform hh.fail('alt_betalt', 'Den forrige bestillingen din er betalt, og kvitteringen er sendt på e-post. Er dette en ny hamster, trykker du en gang til.'); end if;
-    if aktiv and o.cancelled_at is null and o.content_hash = v_hash then return hh.receipt(o); end if;
+    if aktiv and o.cancelled_at is null and o.content_hash = v_hash then return hh.receipt(o) || '{"ubetalt": true}'; end if;
     perform hh.draft_drop(o.id);      -- ubetalt og endret: bare et utkast. Den nye tar plassen.
   end if;
 
@@ -388,7 +388,7 @@ begin
     perform hh.queue_message(o, 'bekreftelse');
     if v_spor then perform hh.queue_message(o, 'spor_adresse'); end if;
   end if;
-  return hh.receipt(o);
+  return hh.receipt(o) || case when aktiv then '{"ubetalt": true}'::jsonb else '{}' end;
 end $$;
 
 -- Det med penger som har stoppet og må ses på.
