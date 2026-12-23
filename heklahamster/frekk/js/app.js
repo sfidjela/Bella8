@@ -737,7 +737,7 @@
       '</dl>' +
       (cfg.allInclusive ? '<p class="pen summary-pen">Prisen jobbet alene. Ingen tillegg.</p>' : '') +
       '<p class="fineprint">Hver hamster hekles for hånd, så din blir ikke helt lik den på bildet. ' +
-        (state.embroidery ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene eller avbestille helt til de er brodert.' : 'Du har 14 dagers angrerett.') + ' Pynt for voksne, ikke en leke for barn.</p>';
+        (state.embroidery ? 'Med dine egne ord på magen har du ikke angrerett. Men du kan endre ordene eller avbestille helt til de er brodert.' : 'Du har 14 dagers angrerett, og vi betaler returen.') + ' Pynt for voksne, ikke en leke for barn.</p>';
   }
   function row(label, value, goto) {
     return '<div><dt>' + label + '</dt><dd>' + value + ' <button type="button" class="link" data-edit="' + goto + '">Endre</button></dd></div>';

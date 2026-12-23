@@ -281,6 +281,7 @@
           '<div class="gr-who" id="grWho" tabindex="-1" hidden>' + who + '</div>' +
           '<div class="gr-slutt"><p>Hamsteren din er heklet for hånd i Norge. Ingen andre har en helt lik.</p>' +
           '<a class="btn" href="' + (opts.homeHref || 'index.html') + '" data-gr-home>Send en hamster til noen du er glad i</a>' +
+          '<p class="fineprint" data-lagring-om>Hilsenen kan åpnes i <span data-lagring="hilsen"></span> etter at hamsteren ble sendt. Hamsteren beholder du.</p>' +
           (opts.prove ? '' : g.reported ? '<p class="fineprint">Du har meldt fra om denne hilsenen. En av oss ser på saken.</p>' :
           '<details class="gr-report">' +
             '<summary>Ble du støtt eller krenket? Ta kontakt med oss</summary>' +
@@ -294,6 +295,7 @@
 
     HH.korssting(root);
     HH.broder(root);
+    HH.applyKeep(root);
     var $ = function (id) { return root.querySelector('#' + id); };
     var media = $('grAudio') || $('grVideo'), spill = media && avspiller(root, media, opts.fornyUrl);
     $('grOpen').addEventListener('click', function () {

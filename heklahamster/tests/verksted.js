@@ -201,6 +201,15 @@ async function run(label, vis) {
   await page.locator('#beskjed button').click(); check(await til(async () => await visMeg() === 459), '«Angre» gir den forrige prisen tilbake');
   await pris(449); check(await til(async () => await visMeg() === 449), 'og så er den som før');
 
+  // ---------- Hvor lenge vi lagrer ----------
+  const lagring = async (a, h) => { await ga('#nettsiden/lagring'); await page.locator('#s_adresseDager').waitFor(); await page.selectOption('#s_adresseDager', a); await page.selectOption('#s_hilsenDager', h); await page.locator('.lapp [type=submit]').click(); };
+  await ga('#nettsiden'); check(await til(async () => /Adresser: 1 år\. Hilsener: 1 år\./.test(await page.locator('.nt-liste').innerText())), 'begge deler lagres i ett år');
+  for (const [a, h] of [['90', '365'], ['365', '']]) { await lagring(a, h);
+    check(/minst like lenge som hilsenene/.test(await page.locator('.lapp .feil').innerText()) && await page.locator('#s_adresseDager').getAttribute('aria-invalid') === 'true', 'adressene kan ikke slettes før hilsenene: ' + a + ' og ' + (h || 'aldri')); }
+  await shot('12-lagring');
+  await lagring('90', '90'); await boks().locator('[type=submit]').click(); check(await beskjed(/^Lagret/) && await til(async () => /Adresser: 3 måneder\. Hilsener: 3 måneder\./.test(await page.locator('.nt-liste').innerText())), 'kortere tid lagres etter et spørsmål');
+  await lagring('365', '365'); check(await til(async () => /Adresser: 1 år\. Hilsener: 1 år\./.test(await page.locator('.nt-liste').innerText())), 'og så er det som før');
+
   // ---------- Finne en bestilling ----------
   await ga('#ordrer'); await til(() => page.locator('.ordreliste').isVisible()); await page.selectOption('#filter', 'alle'); await page.fill('#sok', o.nr);
   check(await til(async () => await page.locator('.ordrerad').count() === 1 && (await page.locator('.ordrerad').innerText()).includes('Ingrid Prøve')), 'søk på nummer finner den ene'); await smal('Ordrer');

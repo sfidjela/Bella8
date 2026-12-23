@@ -543,7 +543,7 @@ input:not(:focus) + .suggest { display: none; }
 .jus { max-width: 42em; padding: 48px var(--gutter-r) 90px var(--gutter-l); box-sizing: content-box; margin-inline: auto; }
 .jus h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); margin-bottom: 20px; }
 .jus h2 { font-size: 1.45rem; line-height: 1.2; margin: 40px 0 10px; }
-.jus p + p, .jus ul, .jus ul + p { margin-top: 12px; }
+.jus p + p, .jus ul, .jus ul + p { margin-top: 12px; } .jus dl + p { margin-top: 24px; }
 .jus ul { list-style: disc; padding-left: 1.3em; } .jus li + li { margin-top: 6px; }
 .jus mark { background: var(--ull); color: inherit; padding: 1px 6px; }
 .jus-firma > span { display: block; } .jus-firma i { font-style: normal; }
@@ -551,6 +551,15 @@ input:not(:focus) + .suggest { display: none; }
 .fra-frekk { --lav: #fffdf5; --ull: #fff0a4; --blekk: #171717; --nype: #c9200f; --tittel: 'Bagel Fat One', 'Arial Rounded MT Bold', sans-serif; --tekst: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif; }
 .fra-frekk .top { background: #f7e83d; border-bottom: 3px solid #171717; }
 .fra-frekk .jus h1 { font-size: clamp(2.8rem, 8vw, 5.6rem); line-height: .92; margin-bottom: .32em; }
+.jus-skjema { display: flex; flex-direction: column; gap: 22px; margin-top: 28px; } .jus-skjema p + p { margin-top: -10px; }
+.jus-underskrift { padding-bottom: 64px; background: var(--felt) 0 100% / 160px 8px repeat-x; font-weight: 600; }
+.jus-knapper { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 32px; }
+@media print {
+  .jus { padding: 0; max-width: none; } .top:has(+ .jus), .jus-knapper, .jus:has(.jus-skjema) .note { display: none; }
+  .jus-skjema { gap: 16px; margin-top: 20px; } .jus-skjema p + p { margin-top: -6px; }
+  .jus-skjema .field { gap: 0; } .jus-skjema .field input { min-height: 40px; padding: 4px 2px; outline: none; } .jus-underskrift { padding-bottom: 44px; }
+  .jus-skjema .field input, .jus-underskrift { background: none; border-bottom: 1px solid #000; }      /* skriveren tar ikke med bakgrunner */
+}
 .jus-hvem > div { padding: 14px 0 0; margin-top: 12px; background: var(--felt) 0 0 / 160px 8px repeat-x; } .jus-hvem dt { font-weight: 600; }
 
 /* ---------- Overganger ---------- */

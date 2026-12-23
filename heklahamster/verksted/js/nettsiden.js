@@ -184,10 +184,14 @@
         return '<div class="felt"><label for="s_' + n + '">' + tittel + '</label><select id="s_' + n + '" name="' + n + '" aria-describedby="h_' + n + '"><option value="">Ikke bestemt ennå</option>' + alle.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === naa ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><p class="hjelp" id="h_' + n + '">' + hjelp + '</p></div>';
       };
       return {
-        tittel: 'Hvor lenge vi lagrer', om: 'Tiden regnes fra hamsteren er sendt eller bestillingen er avbestilt. Etterpå slettes det av seg selv. Så lenge det ikke er bestemt, slettes ingenting.',
+        tittel: 'Hvor lenge vi lagrer', om: 'Tiden regnes fra hamsteren er sendt eller bestillingen er avbestilt. Etterpå slettes det av seg selv. Så lenge det ikke er bestemt, slettes ingenting. Kunden leser det dere velger, i vilkårene, om personvern og der hilsenen lages.',
         felt: velg('adresseDager', 'Adresser', l.adresseDager, 'Navnet, mobilnummeret og adressen til mottakeren, e-posten til kjøperen, notatene og meldingene. Dere trenger dem til pakken har kommet frem og en stund til, i tilfelle noe er galt. Ordrenummer, dato og pris blir stående til regnskapet.') +
           velg('hilsenDager', 'Hilsener', l.hilsenDager, 'Teksten, lyden eller videoen, og ordene på magen. Når hilsenen er slettet, kan ikke mottakeren åpne den lenger, selv om koden fortsatt henger rundt halsen.'),
-        lagre: function (v) { return { lagring: { adresseDager: v.adresseDager || '', hilsenDager: v.hilsenDager || '' } }; },
+        lagre: function (v) {
+          var a = Number(v.adresseDager) || Infinity, h = Number(v.hilsenDager) || Infinity;      // tomt: slettes aldri
+          if (a < h) stopp('adresseDager', 'Adressene må lagres minst like lenge som hilsenene. Ellers vet dere ikke hvem kjøperen er hvis en mottaker klager.');
+          return { lagring: { adresseDager: v.adresseDager || '', hilsenDager: v.hilsenDager || '' } };
+        },
         spor: function (ny) {
           var n = ny.lagring, kortere = function (k) { return n[k] && (!l[k] || Number(n[k]) < l[k]); }; if (!kortere('adresseDager') && !kortere('hilsenDager')) return true;
           return V.sporr({ tittel: 'Slette det som er eldre?', tekst: [kortere('adresseDager') && 'Adresser som er eldre enn ' + lengde(n.adresseDager) + ', slettes.', kortere('hilsenDager') && 'Hilsener som er eldre enn ' + lengde(n.hilsenDager) + ', slettes.', 'Det som er slettet, kan ikke hentes tilbake.'].filter(Boolean).join(' '), ja: 'Ja, lagre dette', nei: 'Gå tilbake' });

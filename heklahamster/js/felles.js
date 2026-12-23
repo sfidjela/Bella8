@@ -14,6 +14,9 @@ HH.applyContent = function () {
     if (i.firma && i.firma.epost) c.contactEmail = i.firma.epost;
   }
   c.allInclusive = !c.embroideryPriceNok && !c.shippingNok;
+  // Hvor mange dager vi tar vare på adresser og hilsener etter at hamsteren er sendt. Tomt: ikke bestemt.
+  var l = i && i.lagring;
+  c.keepDays = l ? { adresse: l.adresseDager, hilsen: l.hilsenDager } : { adresse: 365, hilsen: 365 };
   // Alle hamstere vi kjenner, også de som er tatt ut av butikken: en gammel hilsen skal fortsatt vise riktig hamster.
   var kjent = {};
   HH.hamsters.forEach(function (h) { kjent[h.id] = Object.assign({ line: '' }, h, c.hamsterTexts[h.id]); });
@@ -66,6 +69,18 @@ HH.applyCompany = function (root) {
   (root || document).querySelectorAll('[data-firma]').forEach(function (el) { if (v[el.dataset.firma]) el.innerHTML = v[el.dataset.firma]; });
 };
 HH.applyCompany();
+/* Hvor lenge vi lagrer, slik det er bestemt i verkstedet. <span data-lagring="hilsen"> får tiden. Er den ikke bestemt, skjules hele [data-lagring-om],
+   og det som er merket data-lagring-mangler, vises i stedet. */
+HH.keepText = function (dager) { return { 30: '30 dager', 90: 'tre måneder', 180: 'seks måneder', 365: 'ett år', 730: 'to år', 1825: 'fem år' }[dager] || dager + ' dager'; };
+HH.applyKeep = function (root) {
+  var t = HH.config.keepDays; root = root || document;
+  root.querySelectorAll('[data-lagring]').forEach(function (el) {
+    var dager = t[el.dataset.lagring];
+    if (dager) el.textContent = HH.keepText(dager); else (el.closest('[data-lagring-om]') || el).hidden = true;
+  });
+  root.querySelectorAll('[data-lagring-mangler]').forEach(function (el) { el.hidden = !!(t.adresse && t.hilsen); });
+};
+HH.applyKeep();
 /* Til skjemaet der mottakeren kan ta kontakt: e-postadressen vår, når den er lagt inn i verkstedet. */
 HH.contactLine = function () {
   var p = document.createElement('p'); p.innerHTML = ' Du kan også skrive til <span data-firma="epost"></span>.';

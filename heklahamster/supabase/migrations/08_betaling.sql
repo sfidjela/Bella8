@@ -301,6 +301,7 @@ create or replace function hh.public_content(p_brand text) returns jsonb languag
     'butikk', hh.shop_state(),
     'betaling', (select jsonb_build_object('aktiv', b.aktiv, 'prove', b.aktiv and b.prove) from hh.pay_setting() b),
     'firma', hh.setting('firma'),
+    'lagring', hh.setting('lagring'),
     'forslag', hh.setting('forslag_' || p_brand),
     'tekster', coalesce((select jsonb_object_agg(key, value) from hh.texts where brand = p_brand), '{}'),
     'hamstere', coalesce((select jsonb_agg(jsonb_build_object(
