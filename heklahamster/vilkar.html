@@ -34,7 +34,7 @@ if (/[?&]frekk\b/.test(location.search)) {
 <p>Hamsteren er pynt for voksne, ikke en leke.</p>
 <h2>Pris og betaling</h2>
 <p id="vPris"><b>449 kr, alt er med.</b> Det gjelder hamsteren, ordene på magen, hilsenen og frakten i Norge. Det kommer ingenting i tillegg.</p>
-<p>Du ser prisen før du bestiller. <span data-firma="mva"></span> <span id="vBetaling">Betaling er ikke åpnet ennå. Alt du sender nå, er prøvebestillinger, og ingen penger trekkes.</span></p>
+<p>Du ser prisen før du bestiller. <span data-firma="mva"></span> <span id="vBetaling">Betaling er ikke åpnet ennå. Alt du sender nå, er prøvebestillinger, og ingen penger trekkes.</span><span id="vVipps" hidden>Du betaler med Vipps når du bestiller. Da reserveres pengene, og de trekkes først når hamsteren er sendt. Avbestiller du før det, trekkes ingenting.</span></p>
 <h2>Levering</h2>
 <p>Vi sender til adresser i Norge, innen <span id="vDager">5 virkedager</span> fra du har bestilt. Har du bedt oss spørre mottakeren om adressen, regnes tiden fra vi har fått den. På siden «Følg bestillingen» ser du hvilken dag den sendes senest, og når den er sendt.</p>
 <p>Blir vi forsinket, sier vi fra, og du har de rettighetene forbrukerkjøpsloven gir.</p>
@@ -61,7 +61,7 @@ if (/[?&]frekk\b/.test(location.search)) {
   var c = HH.config;
   var firma = !!(c.company && c.company.navn);
   document.querySelector('[data-uten-firma]').hidden = firma; document.querySelector('[data-med-firma]').hidden = !firma;
-  document.getElementById('vBetaling').hidden = !!c.paymentEnabled;
+  document.getElementById('vBetaling').hidden = !!c.paymentEnabled; document.getElementById('vVipps').hidden = !c.paymentEnabled;
   if (document.documentElement.className) document.querySelector('.logo').href = 'frekk/';
   if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
   document.getElementById('vCm').textContent = c.sizeCm;

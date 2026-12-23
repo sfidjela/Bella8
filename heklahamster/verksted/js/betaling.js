@@ -17,7 +17,7 @@
       var knapp = function (gjor, tekst, hoved) { return '<p class="knapper"><button type="button" class="knapp' + (hoved ? ' knapp-hoved' : '') + '" data-bet="' + gjor + '">' + tekst + '</button></p>'; };
       var steg = [
         [!firma.length, 'Firmaet', firma.length ? '<p>Vipps krever at kunden ser hvem de handler med. Dere mangler ' + og(firma) + '.</p><p class="nt-videre"><a href="#nettsiden/firma">Fyll ut</a></p>' : '<p>Alt Vipps krever, står på nettsidene.</p>'],
-        [!!hull && !hull.length, 'Vilkårene', hull && hull.length ? '<p>Dette er ikke skrevet ennå, og kundene ser hullene:</p><ul>' + hull.map(function (h) { return '<li><a href="' + h[0] + '" target="_blank" rel="noopener">' + h[1] + '</a>: ' + esc(h[2]) + '</li>'; }).join('') + '</ul><p>Bestem hva som skal stå, la en som kan det lese over, og send teksten til den som drifter nettsiden.</p>' : hull ? '<p>Ingen hull i vilkårene eller på personvernsiden.</p>' : laast ? '<p>Nettsiden er låst med kode, så vi får ikke lest vilkårene herfra ennå. <a href="/vilkar.html" target="_blank" rel="noopener">Åpne dem og skriv koden</a>, og last denne siden på nytt.</p>' : '<p>Vi fikk ikke lest vilkårene. Last siden på nytt.</p>'],
+        [!!hull && !hull.length, 'Vilkårene', hull && hull.length ? '<p>Dette må dere bestemme før vilkårene er ferdige:</p><ul>' + hull.map(function (h) { return '<li><a href="' + h[0] + '" target="_blank" rel="noopener">' + h[1] + '</a>: ' + esc(h[2]) + '</li>'; }).join('') + '</ul><p>La en som kan det, lese gjennom alt. Send så teksten til den som drifter nettsiden.</p>' : hull ? '<p>Alt er skrevet, både i vilkårene og på personvernsiden.</p>' : laast ? '<p>Nettsiden er låst med kode, så vi får ikke lest vilkårene herfra ennå. <a href="/vilkar.html" target="_blank" rel="noopener">Åpne dem og skriv koden</a>, og last denne siden på nytt.</p>' : '<p>Vi fikk ikke lest vilkårene. Last siden på nytt.</p>'],
         [s.epost, 'E-post', s.epost ? '<p>E-postene går av seg selv, så kunden får kvittering.</p>' : '<p>Kunden må få kvitteringen med en gang. Be den som drifter nettsiden koble til Resend, som sender e-post for dere. Det går ikke å ta imot ekte penger før det er gjort.</p>'],
         [(alle && !test) || null, 'Avtale med Vipps', '<p>Bestill «Vipps på nett» hos Vipps. De ser på nettsiden før de godkjenner, og det kan ta noen dager. Vilkårene må være skrevet ferdig først.</p>'],
         [alle && s.miljoGyldig, 'Nøklene', '<p>De ligger i portalen til Vipps, under «For utviklere». Legg dem inn hos Supabase, under «Edge Functions» og «Secrets». Ikke send dem til noen, og ikke skriv dem her.</p><ul class="bet-nokler">' + NOKLER.map(function (n) { return '<li><code>' + n[0] + '</code> <span>' + n[1] + '</span> <b' + (s.nokler[n[0]] ? '' : ' class="nt-mangler"') + '>' + (s.nokler[n[0]] ? 'På plass' : 'Mangler') + '</b></li>'; }).join('') + '</ul><p>' +
@@ -55,10 +55,10 @@
         V.si(hva === 'koble' ? 'Koblet til Vipps' : hva === 'av' ? 'Betaling er slått av' : s.prove ? 'Slått på i testmiljøet' : 'Betaling er slått på');
       }, function (e) { b.disabled = false; b.textContent = tekst; V.siFeil(e); });
     }
-    /* Hullene i vilkårene er merket med [klammer]. Det som gjelder firmaet, fylles ut av seg selv og har sitt eget steg. */
+    /* Det som ikke er bestemt i vilkårene, har data-mangler. Merket tas bort når teksten er skrevet ferdig. */
     function finnHull(sti, navn) {
       return fetch(sti, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (t) {
-        return [].filter.call(new DOMParser().parseFromString(t, 'text/html').querySelectorAll('mark'), function (m) { return !m.closest('[data-firma]'); }).map(function (m) { return [sti, navn, m.textContent.replace(/^\[|\]$/g, '')]; });
+        return [].slice.call(new DOMParser().parseFromString(t, 'text/html').querySelectorAll('[data-mangler]')).map(function (m) { return [sti, navn, m.dataset.mangler]; });
       });
     }
     return Promise.all([V.api('betaling'), Promise.all([finnHull('/vilkar.html', 'Vilkårene'), finnHull('/personvern.html', 'Personvern')]).catch(function (e) { laast = e.status === 401; return null; })]).then(function (r) {
