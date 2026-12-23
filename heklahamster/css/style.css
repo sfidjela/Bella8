@@ -45,6 +45,7 @@ h3 { font-size: 1.3rem; }
 .lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); line-height: 1.5; max-width: 30em; }
 .fineprint { font-size: .92rem; color: var(--dempet); max-width: 44em; }
 .selectable { user-select: all; overflow-wrap: anywhere; }
+.hel { white-space: nowrap; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ---------- Knapper ---------- */
@@ -77,7 +78,7 @@ h3 { font-size: 1.3rem; }
 .som-v::before { content: ""; position: absolute; z-index: 3; left: -12px; top: 0; bottom: 0; width: 23px; background: var(--traad); -webkit-mask: var(--som-ned) 0 0 / 23px auto repeat-y; mask: var(--som-ned) 0 0 / 23px auto repeat-y; pointer-events: none; }
 
 /* ---------- Topp ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; padding: 12px var(--gutter-r) 12px var(--gutter-l); background: var(--lav); }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 76px; padding: 12px var(--gutter-r) 12px var(--gutter-l); background: var(--lav); }
 .logo { font-size: 1.4rem; text-decoration: none; color: var(--blekk); }
 .logo span { color: var(--nype); }
 .top-nav { display: flex; align-items: center; gap: 28px; }
@@ -127,6 +128,7 @@ h3 { font-size: 1.3rem; }
 .hero-kjop { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .hero-folk { font-weight: 500; }
 .hero-fine { font-size: 1.1rem; margin-top: 14px; } .hero-fine b { font-family: var(--tittel); font-weight: 400; font-size: 1.5rem; margin-right: .15em; white-space: nowrap; }
+.hero-fine:empty::before { content: "\a0"; font-family: var(--tittel); font-size: 1.5rem; }   /* holder av plassen til prisen er lest inn */
 .hero-prove { font-size: .96rem; color: var(--dempet); max-width: 34em; }
 .stengt { background: var(--ull); margin-top: 18px; padding: 16px 20px; font-size: 1.12rem; font-weight: 500; max-width: 560px; outline-offset: 4px; }
 /* Når butikken tar en pause, kan man fortsatt prøve ordene. Det som starter en bestilling, er borte. */
@@ -216,6 +218,7 @@ h3 { font-size: 1.3rem; }
 .folk-tekst p:not(.folk-stor) { max-width: 31em; }
 .folk-bilde { position: relative; min-height: 100%; }
 .folk-bilde img { position: absolute; inset: 0; object-position: 42% 50%; }
+.slik-bilde .bildemerke { right: auto; left: 0; }      /* til høyre ligger sømmen */
 .bildemerke { position: absolute; right: 0; bottom: 14px; z-index: 2; background: var(--lav); color: var(--blekk); font-size: .88rem; padding: 4px 12px 5px; }
 /* To broderte duker, like store: den ene setningen og den andre veier like mye. */
 .duker { display: grid; grid-template-columns: 1fr 1fr; }
@@ -230,7 +233,10 @@ h3 { font-size: 1.3rem; }
 .folk .epost, .folk .epost a { color: #fff; font-weight: 600; } .folk .epost span { font-weight: 400; }
 
 /* ---------- Spørsmål og svar ---------- */
-.spor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 32px clamp(28px, 6vw, 96px); align-items: start; background: var(--melk); padding: clamp(56px, 7vw, 104px) var(--gutter-r) clamp(56px, 7vw, 104px) var(--gutter-l); }
+.spor { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: var(--melk); }
+.spor-bilde { position: relative; container-type: size; overflow: clip; }
+.spor-bilde .hamster { position: absolute; left: 50%; top: 50%; width: max(100cqw, 80cqh); margin: 0; translate: -50% -50%; }
+.spor-ord { display: flex; flex-direction: column; gap: 34px; padding: clamp(56px, 7vw, 104px) var(--gutter-r) clamp(56px, 7vw, 104px) clamp(32px, 5.5vw, 92px); }
 .spor-liste { display: flex; flex-direction: column; gap: 26px; max-width: 40em; }
 .spor-liste dt { font-family: var(--tittel); font-size: 1.35rem; line-height: 1.25; }
 .spor-liste dd { margin-top: 6px; }
@@ -298,10 +304,10 @@ h3 { font-size: 1.3rem; }
 .field input[type="text"], .field input[type="email"], .field input[type="tel"], .field textarea { width: 100%; min-height: 50px; padding: 8px 2px 14px; border: 0; border-radius: 0; background: var(--felt) 0 100% / 160px 8px repeat-x; font-size: 1.2rem; }
 .field input:hover, .field input:focus { background-image: var(--felt-rod); }
 .field input:focus-visible, .field textarea:focus-visible { outline: 3px solid var(--mose); outline-offset: 3px; }
-.field textarea { display: block; resize: vertical; field-sizing: content; min-height: 152px; max-height: 60svh; padding: 0 2px; line-height: 36px; background: var(--felt-ark) 0 0 / 160px 36px local; }
+.field textarea { display: block; resize: vertical; field-sizing: content; min-height: 152px; max-height: 60svh; padding: 0 2px; line-height: 36px; background: var(--felt-ark) 0 0 / 160px 36px local; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }      /* linjene er tegnet med fast avstand, så teksten her følger ikke med når telefonen gjør skriften større */
 .field [aria-invalid="true"] { background-image: var(--felt-rod); }
 /* Når et felt får fokus, skal hjelpeteksten under også være over bunnlinjen. */
-.fstep .field :is(input, textarea) { scroll-margin-bottom: 56px; } #emb { scroll-margin-bottom: 34px; } .suggest { scroll-margin-bottom: 12px; }
+.fstep .field :is(input, textarea) { scroll-margin-bottom: 56px; } #emb { scroll-margin-bottom: 34px; } #emb[aria-invalid="true"] { scroll-margin-bottom: 96px; } .suggest { scroll-margin-bottom: 12px; }
 .field #emb { font-family: var(--tittel); font-size: 1.9rem; line-height: 1.25; color: var(--nype); }
 #emb::placeholder { color: #66736a; opacity: 1; }
 .field-meta { display: flex; justify-content: space-between; gap: 12px; font-size: .96rem; color: var(--dempet); line-height: 1.45; }
@@ -334,13 +340,15 @@ h3 { font-size: 1.3rem; }
 .seg input:checked + span::after { content: ""; position: absolute; inset: 1px; border: 14px solid transparent; border-image: var(--tungesting) 30 / 14px round; }
 .seg input:hover + span { text-decoration: underline; text-decoration-color: var(--traad); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .seg input:focus-visible + span { clip-path: none; outline: 3px solid var(--blekk); outline-offset: 3px; }
-.seg-stoff span { min-height: 78px; font-family: var(--tittel); font-size: 1.2rem; }
+.seg-stoff span { min-height: 78px; padding-inline: 4px; font-family: var(--tittel); font-size: 1.2rem; }
 .seg.seg-stoff input:checked + span { font-weight: 400; }
 .seg-stoff label:nth-child(1) span { background: repeating-linear-gradient(90deg, #d79a93 0 3px, var(--stoff) 3px 13px); --stoff: #f3e9d3; }
 .seg-stoff label:nth-child(2) span { background: repeating-linear-gradient(0deg, rgba(76, 106, 110, .3) 0 5px, transparent 5px 15px), repeating-linear-gradient(90deg, rgba(76, 106, 110, .3) 0 5px, transparent 5px 15px), #dfe8e8; }
 .seg-stoff label:nth-child(3) span { background: radial-gradient(circle, #8ba07c 1.6px, transparent 2px) 0 0 / 13px 13px, #dbe4d0; }
 .seg-stoff b { font-weight: 400; background: var(--melk); padding: 2px 12px 4px; }
-.field-hint:not(:empty) { font-size: 1rem; font-weight: 500; }
+.field-hint:not(:empty) { font-size: 1rem; font-weight: 500; line-height: 1.4; }
+.hero-form .field-hint:empty { margin-top: -14px; }   /* tar ingen plass før det er noe å si */
+.field-om { line-height: 1.5; margin: -6px 0 8px; }
 .panel { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 #panelAddr, .panel-ask { display: flex; flex-direction: column; gap: 28px; }
 .file { display: grid; place-items: center; width: 100%; min-height: 68px; padding: 12px; border: 2px dashed #76857a; border-radius: var(--r); background: var(--hvit); font-weight: 600; cursor: pointer; text-align: center; }
@@ -358,6 +366,8 @@ h3 { font-size: 1.3rem; }
 .pakkelapp::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(circle at clamp(22px, 3vw, 36px) 50%, var(--bak, var(--melk)) 0 9px, #a98a5c 9.5px 13px, transparent 13.5px), #dcc29b; clip-path: polygon(clamp(24px, 4vw, 52px) 0, 100% 0, 100% 100%, clamp(24px, 4vw, 52px) 100%, 0 calc(100% - clamp(30px, 5vw, 62px)), 0 clamp(30px, 5vw, 62px)); }
 .pakkelapp .field-meta { color: var(--blekk); }
 .pakkelapp .err { color: #861b24; }
+/* Et postnummer vi ikke finner, er bare et spørsmål. Da er feltet ikke merket, og beskjeden får vanlig farge og plass bort under «Sted». */
+.field-row input:not([aria-invalid="true"]) ~ .err { color: var(--blekk); font-weight: 500; width: max-content; max-width: 70vw; }
 .pakkelapp .seg span { --stoff: #f1e4cb; } .pakkelapp .seg label:nth-child(even) span { --stoff: #f1e4cb; }
 .note { background: var(--ull); padding: 14px 18px; line-height: 1.5; }
 .betal { display: flex; flex-direction: column; gap: 14px; }
@@ -369,6 +379,8 @@ input:not(:focus) + .suggest { display: none; }
 .suggest li b { font-weight: 600; }
 .suggest li span { color: var(--dempet); white-space: nowrap; }
 .suggest li:hover, .suggest li[aria-selected="true"] { background: var(--lav); }
+/* Rådet nederst i listen er ikke et valg. */
+.suggest .suggest-tips, .suggest .suggest-tips:hover { min-height: 0; padding-block: 10px 12px; background: none; color: var(--dempet); font-size: .96rem; cursor: default; border-top: 1.5px dashed #76857a; }
 /* Oppsummeringen er samme slags vaskelapp som på forsiden. */
 .summary { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 18px; background: var(--ull); padding: 38px clamp(18px, 2.4vw, 28px) clamp(18px, 2.4vw, 28px); }
 .summary-title { font-size: 1.5rem; }
@@ -390,6 +402,9 @@ input:not(:focus) + .suggest { display: none; }
 .flow-bar .btn-next { margin-left: auto; min-height: 56px; flex: 0 1 400px; font-size: 1.1rem; }
 .flow-bar { flex-wrap: wrap; } .flow-bar .err { flex: 1 0 100%; }
 .flow-bar .btn[disabled] { opacity: .7; }
+/* Det som bestilles: mellom knappene på store skjermer, og på en egen linje rett over dem på mobil. */
+.bar-sum { flex: 1 1 0; min-width: 0; order: 1; text-align: right; line-height: 1.4; overflow-wrap: anywhere; } .bar-sum b { font-weight: 600; white-space: nowrap; }
+@media (min-width: 761px) { .bar-sum b { display: block; } } .flow-bar .btn-next { order: 2; }
 /* Tråden sys bortover mens lyden eller videoen sendes. */
 .fremdrift { flex: 1 0 100%; position: relative; height: 8px; margin: 2px 0 4px; background: #c4cfbd; -webkit-mask: var(--lopesting) repeat-x; mask: var(--lopesting) repeat-x; }
 .fremdrift::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--sydd, 0%); background: var(--traad); transition: width .3s linear; }
@@ -400,7 +415,7 @@ input:not(:focus) + .suggest { display: none; }
 .done-lead { font-size: 1.15rem; max-width: 34em; margin: 14px 0 34px; overflow-wrap: anywhere; }
 .done-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 60px); align-items: center; }
 /* Hamsteren og lappen er ett bilde: snora går rundt halsen og ned til koden. */
-.heng { position: relative; aspect-ratio: 1; container-type: inline-size; }
+.heng { margin-bottom: 7%; position: relative; aspect-ratio: 1; container-type: inline-size; }
 .heng .done-fig { width: 62%; }
 .snor { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; overflow: visible; pointer-events: none; }
 .snor path { fill: none; stroke: #7a1f27; stroke-width: 1.15; stroke-linecap: round; } .snor path + path { stroke: #c0434a; stroke-width: .6; stroke-dasharray: 1.1 .7; }
@@ -460,7 +475,7 @@ input:not(:focus) + .suggest { display: none; }
 .gr-report summary { cursor: pointer; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }
 .gr-report p { margin: 6px 0 12px; }
 .gr-missing { padding-top: 14vh; }
-.gr-missing .btn { align-self: flex-start; }
+.gr-missing .btn, .gr-closed .btn:not(.btn-big) { align-self: flex-start; }
 .ask #askBody { display: flex; flex-direction: column; gap: 20px; padding-top: 5vh; }
 .ask-form { gap: 24px; margin-top: 8px; }
 
@@ -479,12 +494,15 @@ input:not(:focus) + .suggest { display: none; }
   .gr-page .gr-ord { position: relative; justify-content: center; min-height: 100dvh; padding: 64px clamp(40px, 6vw, 110px); align-items: flex-start; }
   .gr-page .gr-ord::before { content: ""; position: absolute; z-index: 3; left: -12px; top: 0; bottom: 0; width: 23px; background: var(--traad); -webkit-mask: var(--som-ned) repeat-y; mask: var(--som-ned) repeat-y; }
   .gr-page .gr-card { width: 100%; max-width: 660px; } .gr-page .gr-text { font-size: clamp(2.1rem, 3.3vw, 3.2rem); line-height: 1.26; }
+  .gr-page .gr-text.er-lang { font-size: clamp(1.4rem, 1.9vw, 1.9rem); line-height: 1.42; } .gr-page .gr-slutt .btn { align-self: flex-start; }
   .gr-page .gr-slutt { max-width: 560px; padding-top: 26px; } .gr-page .gr-slutt::before { left: 0; right: auto; width: 160px; height: 8px; -webkit-mask: var(--lopesting) repeat-x; mask: var(--lopesting) repeat-x; }
 }
 
 /* ============ FØLG BESTILLINGEN ============ */
 .min-page { --bak: var(--lav); }
 .min-page .gr-missing { max-width: 620px; padding: 8vh var(--gutter-r) 80px var(--gutter-l); }
+.min-page.gr-page { background: var(--lav); } .min-page.gr-page .gr-closed { min-height: calc(100dvh - 76px); }
+.min-page .top { max-width: 1240px; margin-inline: auto; }
 .min { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; gap: 34px clamp(32px, 7vw, 110px); max-width: 1240px; margin-inline: auto; padding: clamp(20px, 3.5vw, 52px) var(--gutter-r) 90px var(--gutter-l); }
 .min-topp { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .min-topp h1 { font-size: clamp(2.5rem, 5vw, 4.3rem); outline: none; overflow-wrap: anywhere; }
@@ -501,7 +519,10 @@ input:not(:focus) + .suggest { display: none; }
 .min-resten { grid-column: 2; display: flex; flex-direction: column; gap: 38px; }
 .min-steg li { position: relative; padding: 0 0 26px 40px; line-height: 1.35; color: var(--dempet); }
 .min-steg li:last-child { padding-bottom: 0; }
-.min-steg li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 23px; background: #a9b6a2; -webkit-mask: var(--som-ned) repeat-y; mask: var(--som-ned) repeat-y; }
+.min-steg li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 23px; background: #a9b6a2; }
+/* Én søm langs alle stegene: flaten over er tett, med hull der stingene skal synes. */
+.min-steg { position: relative; }
+.min-steg::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 24px; background: var(--lav); -webkit-mask: linear-gradient(#000 0 0), var(--som-ned) repeat-y; -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) exclude, var(--som-ned) repeat-y; }
 .min-steg .er-gjort::before { background: var(--traad); }
 .min-steg b { display: block; font-weight: 500; } .min-steg span { font-size: .96rem; }
 .min-steg .er-gjort { color: var(--blekk); } .min-steg .er-naa { color: var(--blekk); } .min-steg .er-naa b { font-family: var(--tittel); font-weight: 400; font-size: 1.5rem; line-height: 1.2; }
@@ -519,6 +540,11 @@ input:not(:focus) + .suggest { display: none; }
 .jus p + p, .jus ul, .jus ul + p { margin-top: 12px; }
 .jus ul { list-style: disc; padding-left: 1.3em; } .jus li + li { margin-top: 6px; }
 .jus mark { background: var(--ull); color: inherit; padding: 1px 6px; }
+.jus-firma > span { display: block; } .jus-firma i { font-style: normal; }
+.jus-firma > span:has(> [data-firma]:empty), .jus-firma i:has(> :empty) { display: none; }      /* det som ikke er fylt ut, vises ikke */
+.fra-frekk { --lav: #fffdf5; --ull: #fff0a4; --blekk: #171717; --nype: #c9200f; --tittel: 'Bagel Fat One', 'Arial Rounded MT Bold', sans-serif; --tekst: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif; }
+.fra-frekk .top { background: #f7e83d; border-bottom: 3px solid #171717; }
+.fra-frekk .jus h1 { font-size: clamp(2.8rem, 8vw, 5.6rem); line-height: .92; margin-bottom: .32em; }
 .jus-hvem > div { padding: 14px 0 0; margin-top: 12px; background: var(--felt) 0 0 / 160px 8px repeat-x; } .jus-hvem dt { font-weight: 600; }
 
 /* ---------- Overganger ---------- */
@@ -532,16 +558,25 @@ input:not(:focus) + .suggest { display: none; }
   .hero-art { width: min(48vw, 460px); background: var(--lav); } .hero-navn { position: static; max-width: none; }
   .top-nav a { white-space: nowrap; }
   .products { --lh: 27vw; } .pick { --lh: 28.8%; --navn: 7.8rem; }
-  .slik, .folk-topp { grid-template-columns: minmax(0, 1fr); }
+  .slik, .folk-topp, .spor { grid-template-columns: minmax(0, 1fr); }
   .slik-bilde, .folk-bilde { aspect-ratio: 3 / 2; min-height: 0; }
-  .slik .som-v::before, .folk-topp .som-v::before { display: none; }
-  .slik-tekst { padding-left: var(--gutter-l); }
+  .spor-bilde { aspect-ratio: 6 / 5; } .spor-bilde .hamster { top: 0; translate: -50% -8%; }      /* fra ørene og ned til ordene */
+  .slik .som-v::before, .folk-topp .som-v::before, .spor .som-v::before { display: none; }
+  .slik-tekst, .spor-ord { padding-left: var(--gutter-l); }
   .folk-tekst { padding-right: var(--gutter-r); }
   .teppe-topp { grid-template-columns: minmax(0, 1fr); }
   .top-nav { gap: 18px; }
 }
+/* Nettbrett på høykant: ordene får hele høyden til venstre, og de små bildene ligger på rad under det store. */
+@media (min-width: 761px) and (max-width: 1000px), (min-width: 1001px) and (max-width: 1180px) and (orientation: portrait) {
+  .hero { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); grid-template-rows: auto minmax(96px, 1fr); }
+  .hero-copy { grid-row: 1 / 3; }
+  .hero-art { width: auto; background: var(--lav); } .hero-navn { position: static; max-width: none; }
+  .hero-thumbs { grid-column: 2; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; padding: 3px 0 0; }
+  .hero-thumbs img { --z: 1; }      /* høye ruter: hele hamsteren, ikke bare nesen */
+}
 @media (max-width: 760px) {
-  .top { min-height: 64px; padding-block: 8px; gap: 12px; } .top-nav a { display: none; }
+  .top { min-height: 64px; padding-block: 8px; gap: 6px 12px; } .top-nav a { display: none; }
   /* Logoen og knappen krymper med skjermen, så begge får plass mellom margene helt ned til 360 px. */
   .top .logo { font-size: clamp(1.12rem, 5.3vw, 1.4rem); } .top .btn-small { padding-inline: clamp(10px, 3.3vw, 16px); font-size: clamp(.9rem, 3.9vw, .98rem); }
   .hero { grid-template-columns: minmax(0, 1fr); }
@@ -558,7 +593,7 @@ input:not(:focus) + .suggest { display: none; }
   .hero-kjop, .hero-kjop .btn { width: 100%; }
   .laget-teppe { --lh: 46vw; --navn: 3rem; } .er-en { --lh: 78vw; } .er-mange { --lh: 38vw; }
   .laget-ord { flex: 1 0 100%; padding: 52px var(--gutter-r) 26px var(--gutter-l); } .lagd figcaption { font-size: .92rem; padding: 7px 8px 10px 12px; }
-  .spor { grid-template-columns: minmax(0, 1fr); }
+  .spor-bilde { aspect-ratio: 10 / 11; }
   .teppe-topp { padding-top: 56px; padding-bottom: 20px; }
   .naer-valg { justify-content: space-between; gap: 0; } .naer-valg button { font-size: 1.16rem; }
   .products, .pick { --lh: 36.5vw; --navn: 3.2rem; }
@@ -578,15 +613,23 @@ input:not(:focus) + .suggest { display: none; }
   .pick-line { display: none; }
   .fstep-split:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; gap: 30px; }
   .preview { max-width: none; width: 100%; padding-top: 12px; margin-top: -26px; background: var(--melk); }
-  .pv-ramme { aspect-ratio: auto; width: min(100%, calc(40svh * 1.32)); height: 40svh; min-height: 230px; }
+  .fstep { --bilde: 40svh; }
+  .pv-ramme { aspect-ratio: auto; width: min(100%, calc(var(--bilde) * 1.32)); height: var(--bilde); min-height: 170px; }
   .preview-cap { flex: 0 1 auto; } .preview-cap b { font-size: 1.1rem; } .preview-line { display: none; } .preview .link { padding-block: 8px; } .bytt-hva { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .pv-toggle { gap: 14px; margin: 0; }
   /* Mens ordene skrives, står magen fast øverst. */
   .preview { position: static; } .er-ord .preview { position: sticky; top: 0; z-index: 4; }
-  #emb { scroll-margin-top: calc(40svh + 120px); }
+  #emb { scroll-margin-top: calc(var(--bilde) + 100px); }
   .summary { position: relative; top: 0; order: 2; }
-  .flow-bar .btn-next { flex: 1 1 auto; padding-inline: 10px; font-size: clamp(1rem, 4.6vw, 1.1rem); }
+  .flow-bar .btn-next { flex: 1 1 0; min-width: 0; white-space: normal; padding-inline: 10px; font-size: clamp(1rem, 4.6vw, 1.1rem); }      /* deler heller teksten i to enn å ta en linje til av skjermen */
+  .bar-sum { flex: 1 0 100%; order: 0; text-align: left; font-size: 1rem; line-height: 1.35; margin-bottom: -4px; }
   .done-grid { grid-template-columns: minmax(0, 1fr); } .pakkelapp { padding-left: 50px; }
 }
-@media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { min-width: 0; white-space: normal; font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
+/* Lave telefoner: bildet blir mindre, så feltet for ordene synes med en gang. */
+@media (max-width: 760px) and (max-height: 720px) { .fstep { --bilde: 36svh; } .preview { gap: 0 14px; } .fstep-split:not([hidden]) { gap: 16px; } .fstep-split .form { gap: 26px; } }
+@media (max-width: 760px) and (max-height: 650px) { .fstep { --bilde: 30svh; } }      /* små telefoner: ordfeltet skal synes over knappene */
+/* Er tastaturet oppe, eller ligger telefonen på siden, trengs plassen til feltene. */
+@media (max-width: 960px) and (max-height: 559px) { .bar-sum { display: none; } }
+@media (max-width: 359px) { .product-name, .pick-name { font-size: .74rem; padding-left: 5px; } .din { padding: 8px 12px 8px 16px; } .din b { font-size: 1.05rem; } .top { column-gap: 8px; } .btn-small { padding-inline: 10px; font-size: .9rem; } .flow-bar { gap: 6px; } .flow-bar .btn-next { font-size: 1rem; } .flow-bar .btn-ghost { padding-inline: 4px; } .pakkelapp { padding: 28px 14px 28px 42px; } .seg { gap: 8px; } .seg span { padding-inline: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (max-width: 319px) { .top .logo { font-size: 1rem; } .top .btn-small { padding-inline: 8px; font-size: .86rem; } .hero-navn { font-size: .9rem; padding: 4px 9px 4px 20px; } .seg span { padding-inline: 3px; } }

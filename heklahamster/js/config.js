@@ -65,5 +65,9 @@ HH.config = {
     trott: { line: 'Sover litt mens du leser dette.', bred: 0.68, look: { oyne: [46, 31, 2.5], nese: [48, 37, 3.8], fot: [52, 85, 1.9] } }
   },
 
-  embroiderySuggestions: ['Glad i deg', 'Du er savnet', 'Takk for deg', 'God bedring', 'Heia deg', 'Klem fra meg']
+  // Beskjedene under feltet for ordene på magen. De er like i toppen av forsiden, i steg 2 og i «Endre ordene».
+  fullText: 'Nå er lappen full. Se på magen om alt kom med.',
+  emojiText: 'Nålen kan bokstaver, tall og tegn. Emoji legger du i hilsenen.',
+
+  embroiderySuggestions: ['Tenker på deg', 'Glad i deg', 'Takk for deg', 'God bedring', 'Klem fra meg', 'Heia deg']
 };

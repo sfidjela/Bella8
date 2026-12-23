@@ -13,14 +13,22 @@
 <link rel="preload" href="assets/skrifter/young-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/skrifter.css">
 <link rel="stylesheet" href="css/style.css">
+<script>
+/* Kommer man fra den frekke siden (?frekk), får siden skriften og fargene derfra, og logoen fører tilbake dit. Teksten er den samme. */
+if (/[?&]frekk\b/.test(location.search)) {
+  document.documentElement.className = 'fra-frekk'; document.querySelector('meta[name="theme-color"]').content = '#f7e83d';
+  var skrift = document.createElement('link'); skrift.rel = 'stylesheet'; skrift.href = 'frekk/css/skrifter.css'; document.head.appendChild(skrift);
+}
+</script>
 </head>
 <body>
 <header class="top"><a class="logo" href="index.html">heklahamster<span>.</span>no</a></header>
 <main class="jus">
 <h1>Personvern</h1>
-<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger. Det som er merket, fylles ut før vi åpner.</p>
+<p class="note" data-demo-note>Dette er et utkast. Vi har ikke åpnet ennå, så alle bestillinger er prøvebestillinger.</p>
 <h2>Hvem som har ansvaret</h2>
-<p><span data-firma="navn"><mark>[Firmanavn]</mark></span>, org.nr. <span data-firma="orgnr"><mark>[000 000 000]</mark></span><br><span data-firma="adresse"><mark>[Postadresse]</mark></span><br>E-post: <span data-firma="epost"><mark>[E-postadresse]</mark></span><br>Telefon: <span data-firma="telefon"><mark>[Telefonnummer]</mark></span></p>
+<p data-uten-firma>Firmaopplysningene kommer her før vi åpner for ekte bestillinger.</p>
+<p class="jus-firma" data-med-firma hidden><span><span data-firma="navn"></span><i>, org.nr. <span data-firma="orgnr"></span></i></span><span><span data-firma="adresse"></span></span><span>E-post: <span data-firma="epost"></span></span><span>Telefon: <span data-firma="telefon"></span></span></p>
 <h2>Hva vi lagrer</h2>
 <p>Mens du fyller ut bestillingen, ligger alt bare i din egen nettleser. Når du sender den, lagrer vi dette. Det gjelder også prøvebestillinger.</p>
 <ul>
@@ -40,20 +48,19 @@
 <div><dt>Du som bestiller</dt><dd>Ser hvor langt hamsteren er kommet, på en egen side med en hemmelig lenke. Den som har lenken, kan endre bestillingen, så ta vare på den.</dd></div>
 </dl>
 <h2>Hilsenen er privat</h2>
-<p>Den åpnes bare med koden rundt halsen på hamsteren, og ligger ikke åpent på nettet. Alle som har koden kan se hilsenen, så mottakeren bestemmer hvem som får skanne den. Den som pakker, har koden mellom hendene, men vi åpner ikke hilsener.</p>
+<p>Den åpnes bare med koden rundt halsen på hamsteren, og ligger ikke åpent på nettet. Alle som har koden, kan se hilsenen, så mottakeren bestemmer hvem som får skanne den. Den som pakker, har koden mellom hendene, men vi åpner ikke hilsener.</p>
 <p>Unntaket er når mottakeren sier fra om at noe er galt. Da kan en av eierne åpne den, og det skrives ned hvem som gjorde det og når.</p>
 <p>Første gang hilsenen åpnes etter at pakken er sendt, lagrer vi tidspunktet. Da vet vi at den kom frem. Vi lagrer ikke hvem som åpnet den.</p>
 <h2>Hvor lenge vi lagrer</h2>
-<p><mark>[Hvor lenge vi tar vare på adresser, hilsener og regnskapsbilag. Bestemmes før vi åpner.]</mark></p>
-<p>Vil du ha noe slettet før det, er det bare å skrive til oss.</p>
+<p>Hvor lenge vi tar vare på adresser, hilsener og regnskapsbilag, står her før vi åpner.</p>
+<p>Vil du ha noe slettet, skriver du til <span data-firma="epost">oss. Adressen kommer øverst på siden før vi åpner</span>.</p>
 <h2>Andre som får vite noe</h2>
 <ul>
 <li>Posten får navnet og adressen som står på pakken.</li>
 <li>Når du skriver en adresse, sendes det du skriver til Kartverket, så du kan velge fra en liste.</li>
-<li></li>
 <li>For å stoppe misbruk lagrer vi et avtrykk av IP-adressen din i to dager. Selve adressen lagrer vi ikke.</li>
 </ul>
-<p><mark>[Hvem som leverer betaling, e-post og SMS. Fylles ut når avtalene er på plass.]</mark></p>
+<p>Hvem som leverer betaling, e-post og SMS, står her før vi åpner.</p>
 <p>Vi har ingen reklame på nettsiden, og ingen som måler hva du gjør her.</p>
 <h2>Dine rettigheter</h2>
 <p>Du kan be om å få se, rette eller slette det vi har lagret om deg. Det gjelder også deg som har fått en hamster. Er du ikke fornøyd med svaret, kan du klage til <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.</p>
@@ -65,6 +72,9 @@
 <script>
 (function () {
   var c = HH.config;
+  var firma = !!(c.company && c.company.navn);
+  document.querySelector('[data-uten-firma]').hidden = firma; document.querySelector('[data-med-firma]').hidden = !firma;
+  if (document.documentElement.className) document.querySelector('.logo').href = 'frekk/';
   if (!c.demo) document.querySelectorAll('[data-demo-note]').forEach(function (el) { el.hidden = true; });
 })();
 </script>

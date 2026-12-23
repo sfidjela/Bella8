@@ -10,7 +10,9 @@
 <meta property="og:image" content="https://heklahamster.no/assets/del.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Send en heklet hamster med dine egne ord på magen og en personlig hilsen.">
-<title>Heklahamster.no – Noen fortjener å bli tenkt på</title>
+<title>Noen fortjener å bli tenkt på | Heklahamster.no</title>
+<link rel="canonical" href="https://heklahamster.no/">
+<meta property="og:url" content="https://heklahamster.no/">
 <link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/ikon-180.png">
 <!-- Myk overgang mellom sidene. Regelen må stå før stilarkene: kommer den først med style.css, avbryter Chrome overgangen og skriver en feil i konsollen. -->
@@ -47,14 +49,15 @@
       <form class="hero-form" id="heroForm" novalidate>
         <label for="heroText">Hva skal det stå på magen?</label>
         <div class="hero-field">
-          <input id="heroText" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="go" placeholder="Glad i deg" aria-describedby="heroCount">
+          <input id="heroText" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="go" placeholder="Skriv her" aria-describedby="heroCount heroHint">
           <span class="count" id="heroCount">0/20</span>
         </div>
+        <p class="field-hint" id="heroHint" role="status"></p>
         <div class="hero-kjop">
           <button class="btn btn-ink btn-big" type="submit" id="heroGo">Send en hamster</button>
           <a class="hero-folk" href="#folkene">Hvorfor vi gjør dette</a>
         </div>
-        <p class="hero-prove" data-demo-note>Vi har ikke åpnet ennå. Du kan prøve alt, men ingen penger trekkes og ingen hamster sendes.</p>
+        <p class="hero-prove" data-demo-note>Vi har ikke åpnet ennå. Du kan prøve alt, men ingen penger trekkes, og ingen hamster sendes.</p>
       </form>
     </div>
     <div class="hero-art som-v">
@@ -71,7 +74,7 @@
     <div class="teppe-topp">
       <div>
         <h2 data-tekst="hamstere.tittel">Ingen er helt like.</h2>
-        <p class="lead" data-tekst="hamstere.tekst">Hver hamster hekles for seg. Velg den som minner deg om mottakeren, så lager vi en i samme ånd.</p>
+        <p class="lead" data-tekst="hamstere.tekst">Velg den som minner deg om mottakeren, så hekler vi en i samme ånd.</p>
       </div>
       <div class="naer-valg" id="naer" role="group" aria-label="Se nærmere på hamsterne">
         <button type="button" data-naer="hel" aria-pressed="true">Hele</button>
@@ -83,8 +86,8 @@
     </div>
     <div class="products" id="products"></div>
     <div class="om">
-      <p class="om-bilder" id="omBilder" data-tekst="hamstere.bilder">Bildene er konseptbilder. Her kommer bilder av hamsterne vi lager, etter hvert som de blir ferdige.</p>
-      <p class="om-bilder" id="omLaget" hidden>Bildene over er konseptbilder. Under ser du dem vi har laget.</p>
+      <p class="om-bilder" id="omBilder" data-tekst="hamstere.bilder">Slik ser vi hamsterne for oss. Når de første er ferdige, kommer det ekte bilder her.</p>
+      <p class="om-bilder" id="omLaget" hidden>Bildene over viser hvordan vi ser dem for oss. Under ser du dem vi har laget.</p>
       <div class="vaskelapp" id="facts"></div>
     </div>
   </section>
@@ -107,13 +110,13 @@
   <section class="slik" id="slik">
     <div class="slik-bilde">
       <img data-img="eske" alt="Stripete heklet hamster i en åpen gaveeske med silkepapir. Den har en papplapp i rød tråd rundt halsen, og et rødt garnnøste ligger ved siden av." width="1248" height="832" loading="lazy">
-      <span class="bildemerke">Konseptbilde</span>
+      <span class="bildemerke">Illustrasjon</span>
     </div>
     <div class="slik-tekst som-v">
       <h2 data-tekst="slik.tittel">Først ordene, så hamsteren, så posten.</h2>
       <p><span data-tekst="slik.ordene">Du skriver noen få ord, og vi broderer dem på en lapp.</span> <span class="lapp" id="slikLapp" data-sting aria-hidden="true"></span></p>
       <p data-tekst="slik.pakken">Lappen sys fast på magen for hånd. Så legges hamsteren i silkepapir og sendes i posten.</p>
-      <p data-tekst="slik.hilsenen">Rundt halsen henger en kode. Når den skannes, åpner det seg en hilsen fra deg: noe du har skrevet, sagt eller filmet.</p>
+      <p data-tekst="slik.hilsenen">Rundt halsen henger et lite kort med en QR-kode. Mottakeren holder mobilkameraet over den, og så kommer hilsenen din opp: noe du har skrevet, sagt eller filmet.</p>
       <button class="link slik-se" type="button" id="seHilsen">Se hvordan en hilsen åpner seg</button>
     </div>
   </section>
@@ -130,7 +133,7 @@
       </div>
       <figure class="folk-bilde som-v">
         <img data-img="arbeidsbord" alt="Halvferdig grønn hamster på et slitt arbeidsbord, med heklenål, garnnøster, fyll, saks og en kopp kaffe rundt seg" width="1248" height="832" loading="lazy">
-        <figcaption class="bildemerke">Konseptbilde</figcaption>
+        <figcaption class="bildemerke">Illustrasjon</figcaption>
       </figure>
     </div>
     <div class="traad" aria-hidden="true"></div>
@@ -149,7 +152,7 @@
       <h3 data-tekst="jobber.starten">Vi er helt i starten.</h3>
       <div>
         <p data-tekst="jobber.senere">Når de første er på plass, forteller vi om dem her, hvis de selv har lyst.</p>
-        <p><span data-tekst="jobber.kontakt">Vil du jobbe med oss, eller kjenner du noen? Skriv til</span> <span class="epost" data-firma="epost">hei@heklahamster.no <span>(tas i bruk når vi åpner)</span></span></p>
+        <p><span data-tekst="jobber.kontakt">Vil du jobbe med oss, eller kjenner du noen? Skriv til</span> <span class="epost" data-firma="epost"><span>oss når vi har åpnet. Adressen kommer her.</span></span></p>
       </div>
     </div>
   </section>
@@ -157,19 +160,24 @@
   <div class="traad" aria-hidden="true"></div>
 
   <section class="spor" aria-labelledby="sporTittel">
+    <div class="spor-bilde" id="sporBilde" aria-hidden="true"></div>
+    <div class="spor-ord som-v">
     <h2 id="sporTittel" data-tekst="sporsmal.tittel">Lurer du på noe?</h2>
     <dl class="spor-liste">
+      <div><dt data-tekst="sporsmal.hvem">Hvem står bak?</dt>
+        <dd><span data-tekst="sporsmal.hvem-svar">En liten bedrift i Norge som er i ferd med å starte. Vi vil at hamsterne skal bli jobber for folk som har stått utenfor arbeidslivet.</span> <span id="hvemFirma">Navn, adresse og e-post kommer her før vi åpner.</span></dd></div>
       <div><dt data-tekst="sporsmal.nar">Når kommer den?</dt>
-        <dd data-tekst="sporsmal.nar-svar">Med en gang du har bestilt, ser du hvilken dag den sendes senest. Du får din egen side der du kan følge med.</dd></div>
+        <dd><span id="naarDato"></span> <span data-tekst="sporsmal.nar-svar">Så er den noen dager i posten. Du får din egen side der du kan følge med.</span></dd></div>
       <div><dt data-tekst="sporsmal.adresse">Hva om jeg ikke har adressen?</dt>
-        <dd data-tekst="sporsmal.adresse-svar">Skriv mobilnummeret, så spør vi mottakeren på SMS. Vi røper verken hvem du er eller hva som kommer.</dd></div>
+        <dd data-tekst="sporsmal.adresse-svar">Skriv mobilnummeret, så spør vi mottakeren på SMS. Vi sier ikke hvem du er, bare at pakken kommer fra Heklahamster.</dd></div>
       <div><dt data-tekst="sporsmal.angre">Kan jeg ombestemme meg?</dt>
-        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene eller avbestille helt til vi begynner å brodere. Adressen kan du rette til hamsteren er pakket.</dd></div>
+        <dd data-tekst="sporsmal.angre-svar">Ja. Du kan endre ordene eller avbestille helt til ordene er brodert. Etter det er det for sent, siden hamsteren da har dine ord på magen. Adressen kan du rette til hamsteren er pakket.</dd></div>
       <div><dt data-tekst="sporsmal.hilsen">Hvem kan se hilsenen min?</dt>
         <dd data-tekst="sporsmal.hilsen-svar">Den som skanner koden rundt halsen. Vi ser at det ligger en hilsen der, men åpner den bare hvis mottakeren sier fra om at noe er galt.</dd></div>
       <div><dt data-tekst="sporsmal.barn">Kan barn leke med den?</dt>
         <dd data-tekst="sporsmal.barn-svar">Nei, den er pynt for voksne. Den vil helst stå på en hylle og bli sett på.</dd></div>
     </dl>
+    </div>
   </section>
 
   <div class="traad" aria-hidden="true"></div>
@@ -186,7 +194,7 @@
     <div class="traad" aria-hidden="true"></div>
     <div class="final-bilde">
       <img data-img="vindu" alt="Syv heklede hamstere i ulike farger og former side om side i en gammel vinduskarm, med en grønn hage utenfor" width="1344" height="756" loading="lazy">
-      <span class="bildemerke">Konseptbilde</span>
+      <span class="bildemerke">Illustrasjon</span>
     </div>
   </section>
 </main>
@@ -195,7 +203,7 @@
 <footer class="foot">
   <div>
     <p class="logo">heklahamster<span>.</span>no</p>
-    <p class="foot-note" data-tekst="bunn.tekst">Heklede hamstere fra Norge, med ord på magen og en hilsen rundt halsen. Bildene av dem er konseptbilder til de første er ferdige.</p>
+    <p class="foot-note" data-tekst="bunn.tekst">Heklede hamstere fra Norge, med ord på magen og en hilsen rundt halsen. Bildene er illustrasjoner til de første er ferdige.</p>
     <p class="foot-note" id="bunnFirma" hidden><span data-firma="navn"></span>, org.nr. <span data-firma="orgnr"></span><br><span data-firma="adresse"></span></p>
   </div>
   <p><a href="vilkar.html">Kjøpsvilkår</a><br><a href="personvern.html">Personvern</a></p>
@@ -233,15 +241,16 @@
 
         <div class="field field-ord">
           <label for="emb">Ord på magen <span class="plus" id="embPrice"></span></label>
-          <input id="emb" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Glad i deg" aria-describedby="embHelp embErr">
+          <input id="emb" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Skriv her" aria-describedby="embErr embHelp embLang">
+          <p class="err" id="embErr" role="alert" hidden></p>
           <div class="field-meta"><span id="embHelp"></span><span class="count" id="embCount">0/20</span></div>
           <p class="field-hint" id="embLang" role="status"></p>
           <div class="chips" id="embChips" role="group" aria-label="Forslag"></div>
-          <p class="err" id="embErr" role="alert" hidden></p>
         </div>
 
         <fieldset class="field">
-          <legend>Hilsenen bak QR-koden</legend>
+          <legend>En hilsen fra deg</legend>
+          <p class="field-om">Hamsteren har en kode rundt halsen. Mottakeren holder mobilkameraet over den, og så åpner hilsenen seg.</p>
           <div class="seg seg-3 seg-stoff" id="greetSeg">
             <label><input type="radio" name="greetType" id="gtTekst" value="tekst"><span><b>Tekst</b></span></label>
             <label><input type="radio" name="greetType" id="gtLyd" value="lyd"><span><b>Lyd</b></span></label>
@@ -282,9 +291,11 @@
             <input id="senderName" type="text" maxlength="60" autocomplete="name" placeholder="Tante Bjørg" aria-describedby="senderErr">
             <p class="err" id="senderErr" role="alert" hidden></p>
           </div>
-          <p class="field-meta" id="revealHelp"><span></span></p>
+          <p class="err" id="revealErr" role="alert" hidden></p>
+          <p class="field-meta" id="revealHelp" hidden></p>
+          <p class="field-meta">Hilsenen og avsenderen kan ikke endres etter at du har bestilt.</p>
         </fieldset>
-        <button class="link se-forst" type="button" id="seForst">Se hvordan mottakeren får den</button>
+        <button class="link se-forst" type="button" id="seForst">Se det mottakeren får se</button>
       </form>
     </section>
 
@@ -313,7 +324,7 @@
           <div class="field">
             <label for="toPhone">Mottakerens mobilnummer</label>
             <input id="toPhone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" enterkeyhint="next" placeholder="8 sifre" aria-describedby="toPhoneHelp toPhoneErr">
-            <p class="field-meta" id="toPhoneHelp"><span>Vi sender en SMS med en lenke der mottakeren selv skriver adressen. Vi forteller ikke hvem du er eller hva som kommer.</span></p>
+            <p class="field-meta" id="toPhoneHelp"><span>Vi sender en SMS med en lenke der mottakeren selv skriver adressen. Vi sier ikke hvem du er, bare at pakken kommer fra Heklahamster.</span></p>
             <p class="err" id="toPhoneErr" role="alert" hidden></p>
           </div>
         </div>
@@ -360,6 +371,7 @@
   <footer class="flow-bar" id="flowBar">
     <div class="fremdrift" id="fremdrift" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
     <p class="err" id="barErr" role="alert" hidden></p>
+    <p class="bar-sum" id="barSum" hidden></p>
     <button class="btn btn-ghost" id="flowBack" type="button">← Tilbake</button>
     <button class="btn btn-blaa btn-next" id="flowNext" type="button">Videre</button>
   </footer>

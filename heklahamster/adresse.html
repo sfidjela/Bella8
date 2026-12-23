@@ -54,7 +54,7 @@
     if (!req) return ukjent();
     prove = req.test;
     if (req.done) return si('Vi har adressen din', 'Da trenger du ikke gjøre noe mer. ' + (prove ? 'Dette var en prøve, så det kommer ingen pakke.' : 'Pakken er i gode hender.'), req.canFix ? 'Skriv en annen adresse' : '');
-    skjema((req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg', 'De vil gjerne sende deg en liten pakke. Hvor skal den?', {});
+    skjema((req.firstName ? esc(req.firstName) + ', noen' : 'Noen') + ' tenker på deg', 'Og vil gjerne sende deg en liten pakke. Hvor skal den?', {});
   }
 
   function skjema(tittel, tekst, v) {
@@ -62,7 +62,7 @@
     body.innerHTML =
       '<h1 class="gr-title">' + tittel + '</h1>' +
       '<p class="gr-lead">' + tekst + '</p>' +
-      (prove ? '<p class="ask-prove">Vi har ikke åpnet ennå. Dette er en prøve, så det kommer ingen pakke.</p>' : '') +
+      (prove ? '<p class="ask-prove">Vi har ikke åpnet ennå. Dette er en prøve, så det kommer ingen pakke. Skriv gjerne en oppdiktet adresse.</p>' : '') +
       '<form class="form ask-form" id="askForm" novalidate>' +
         '<div class="pakkelapp"><div class="field"><label for="aAddress">Gateadresse</label>' +
           '<input id="aAddress" type="text" maxlength="120" autocomplete="street-address" enterkeyhint="next" aria-describedby="aAddressErr"' + verdi(v.address) + '>' +
@@ -81,7 +81,12 @@
     HH.addressLookup($('aAddress'), function (a) { $('aAddress').value = a.address; $('aZip').value = a.zip; $('aCity').value = a.city; ['aAddress', 'aZip', 'aCity'].forEach(function (id) { feil(id, ''); }); $('askSend').focus(); });
     $('aZip').addEventListener('input', function (e) {
       var zip = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-      if (zip.length === 4) HH.postalLookup(zip).then(function (c) { if (c && $('aZip') && $('aZip').value === zip) { $('aCity').value = c; feil('aCity', ''); } });
+      if (zip.length === 4) HH.postalLookup(zip).then(function (c) {
+        if (!$('aZip') || $('aZip').value !== zip) return;
+        if (c) { $('aCity').value = c; feil('aCity', ''); }
+        // Kan være en postboks, så dette stopper ingen. Kom det ikke noe svar (null), sier vi ingenting.
+        else if (c === '') { $('aZipErr').textContent = 'Vi finner ikke ' + zip + '. Stemmer det?'; $('aZipErr').hidden = false; }
+      });
     });
     ['aAddress', 'aZip', 'aCity'].forEach(function (id) { $(id).addEventListener('input', function () { feil(id, ''); }); });
     $('askForm').addEventListener('submit', send);
@@ -105,7 +110,7 @@
         (prove ? 'Dette var en prøve, så det kommer ingen pakke.' : 'Vi pakker den så fint vi kan.'), 'Rett adressen');
     }, function (err) {
       if (err.kode === 'lenke') return ukjent();
-      if (err.kode === 'for_sent') { si('Pakken er allerede lukket', 'Den går til adressen vi har fra før. Er den feil, skriver du til <span data-firma="epost"></span> med en gang.'); return HH.applyCompany(body); }
+      if (err.kode === 'for_sent') { si('Pakken er allerede lukket', 'Den går til adressen vi har fra før. Er den feil, skriver du til <span data-firma="epost">oss</span> med en gang.'); return HH.applyCompany(body); }
       knapp.disabled = false; knapp.textContent = 'Prøv igjen';
       var id = { adresse: 'aAddress', postnr: 'aZip', sted: 'aCity' }[err.felt];
       feil(id || 'ask', err.message);
