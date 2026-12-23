@@ -73,7 +73,7 @@
     var fra = [visFirma && firma.navn, firma.adresse, [firma.postnr, firma.sted].filter(Boolean).join(' ')].filter(Boolean);
     return '<article class="ut-lapp ut-adresse">' + (fra.length ? '<p class="ut-fra"><b>Avsender</b>' + fra.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</p>' : '') +
       '<div class="ut-til">' + pass('ut-til-navn', o.mottaker, 6.4, 3.2, 15) + pass('ut-til-gate', o.adresse, 5.6, 3.2, 13.4) + pass('ut-til-sted', o.postnr + ' ' + String(o.sted || '').toUpperCase(), 6.8, 3.4, 8.4) + '</div>' +
-      '<p class="ut-adresse-nr">' + esc(o.nr) + '</p>' + stempel(o) + '</article>';
+      '<p class="ut-adresse-nr">' + esc(o.nr) + '<b>' + esc(o.kontroll) + '</b></p>' + stempel(o) + '</article>';
   }
 
   // ---------- Arket til den som hekler ----------
@@ -84,7 +84,8 @@
       '<div class="uj-hva">' + (b ? '<img src="' + b + '" alt="">' : '<span class="uj-uten"></span>') + '<div><p class="uj-over">' + Merkelapp.hva(o)[0] + '</p>' + navnet(o) + '<p>' + Merkelapp.hva(o)[1] + '</p>' +
       '<p class="uj-over">På magen skal det stå</p>' + (o.brodering ? '<div class="uj-ord">' + Merkelapp.ruter(o.brodering) + '</div><p>' + n + ' tegn. Store og små bokstaver, akkurat slik.</p>' : '<p class="uj-bar">Ingenting. Magen skal være bar.</p>') + '</div></div>' +
       '<ol class="uj-steg">' + Merkelapp.steg(o, true).map(function (s) { return '<li><b>' + s[0] + '</b><span>' + s[1] + '</span></li>'; }).join('') + '</ol>' +
-      '<div class="uj-bunn">' + halslapp(o) + '<div class="uj-ved"><p><b>Klipp ut denne</b>og knyt den rundt halsen på ' + esc(o.nr) + '. Den hører bare til denne hamsteren.</p><p><b>Har du ikke mobil?</b>Hopp over «Skann merkelappen», og sett kryss her. Da gjør den som tar imot det.</p><i class="uj-kryss"></i></div></div></div>';
+      '<div class="uj-bunn">' + halslapp(o) + '<div class="uj-ved"><p><b>Klipp ut denne</b>og knyt den rundt halsen på ' + esc(o.nr) + '. Den hører bare til denne hamsteren.</p><p><b>Har du ikke mobil?</b>Hopp over «Skann merkelappen», og sett kryss her. Da gjør den som tar imot det.</p><i class="uj-kryss"></i></div>' +
+      (o.laget || o.erHeklet || !o.oppskrift ? '' : '<div class="uj-notat"><p><b>Stemte ikke oppskriften?</b>Skriv det her, så retter vi den.</p><i></i><i></i><i></i><i></i></div>') + '</div></div>';
   }
   /* Oppskriften står i to spalter. Den høyre er kort, for bak der ligger merkelappen som klippes ut når man skriver ut på begge sider av arket. */
   function bakside(o) {
@@ -201,7 +202,11 @@
       var alle = med(slag[0]);
       V.sporr({ tittel: 'Kom ' + ledd.join(' og ') + ' ut av skriveren?', tekst: (alle.length === 1 ? 'Det gjelder ' + alle[0].nr + '.' : 'Det gjelder ' + V.flertall(alle.length, 'bestilling', 'bestillinger') + '.') + (slag[0] === 'ark' ? ' Når du svarer ja, kan ikke kjøperen endre ordene lenger.' : ''), ja: 'Ja, alt kom ut', nei: 'Nei, ikke ennå', utfor: merk }).then(function (ja) {
         if (!ja) return;
-        if (gamle.length) { V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast papiret til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv det ut på nytt.')); return V.oppdater(); }
+        if (gamle.length) {      // bare det som er endret, skal ut av skriveren en gang til
+          gamle = gamle.filter(function (nr, i) { return gamle.indexOf(nr) === i; });
+          V.siFeil(new Error(gamle.join(' og ') + ' ble endret mens du skrev ut. Kast papiret til ' + (gamle.length > 1 ? 'dem' : 'den') + ', og skriv det ut på nytt.' + (gamle.length < alle.length ? ' Resten er i orden.' : '')));
+          return V.ga('utskrift', (slag.length > 1 ? '' : slag[0] + '/') + ordrer.filter(function (o) { return gamle.indexOf(o.nr) >= 0; }).map(function (o) { return o.id; }).join(','));
+        }
         if (to.length) V.siFeil(new Error('Noen andre skrev også ut arket til ' + to.join(' og ') + '. Finn det, og kast det ene. Ellers blir det laget to.')); else V.si('Merket som skrevet ut.');
         var n = rot.querySelector('.ut-neste'), pakkes = slag.indexOf('adresse') >= 0 ? med('adresse').filter(function (o) { return o.steg === 'pakke'; }) : [];
         n.hidden = false; n.innerHTML = (slag[0] === 'ark' ? '<b>Gi ' + (alle.length > 1 ? 'arkene til dem som skal hekle.' : 'arket til den som skal hekle.') + '</b>Legg ved lappen med ordene, hvis dere broderer den her.' : '') + (pakkes.length ? '<a class="knapp knapp-hoved" href="#skann/' + encodeURIComponent(pakkes.length === 1 ? 'pakke/' + pakkes[0].nr : 'pakke') + '">Pakk ' + (pakkes.length === 1 ? 'den' : 'dem') + ' nå</a>' : '<a class="knapp knapp-hoved" href="#idag">Tilbake til «I dag»</a>');

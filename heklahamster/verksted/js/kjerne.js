@@ -72,6 +72,8 @@
   function lesKode(c) { try { return (window.jsQR(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height) || {}).data || ''; } catch (e) { return ''; } }
   /* Det man gjør med en hamster som går på hylla, så den er til å kjenne igjen. */
   V.tilHylla = function (nr) { return 'Ta av merkelappen, og adresselappen hvis den er pakket. Fest en lapp med tallet ' + nr + ' på hamsteren.'; };
+  /* En lukket eske ser klar ut der den ligger. Er noe endret etterpå, må den som står med bunken, få vite det. */
+  V.esken = function (o) { return o.vent && o.gjort.pakke ? 'Den er alt pakket. Ta esken ut av bunken.' : o.apnes ? 'Den har vært pakket. Ta esken ut av bunken, og åpne den.' : ''; };
   V.lagreBilde = function (fil, kant) {
     return createImageBitmap(fil, { imageOrientation: 'from-image' }).catch(function () { throw feil('filtype', 'Dette bildet klarte vi ikke å åpne. Prøv et vanlig bilde (JPG eller PNG).'); }).then(function (b) {
       var m = Math.min(1, (kant || 1600) / Math.max(b.width, b.height)), c = document.createElement('canvas');

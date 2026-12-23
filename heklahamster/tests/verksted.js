@@ -68,7 +68,7 @@ async function run(label, vis) {
   }, [nr, bare]);
   const pakkDen = nr => page.evaluate(async nr => {
     const o = await V.api('ordre', { id: nr }); if (!o.skrevetUt) await V.api('lapper', { ids: [o.id], skrevetUt: 'adresse', rev: { [o.id]: o.rev } });
-    await V.api('steg', { ids: [o.id], steg: 'pakke', lapp: nr, svar: { hamster: o.hamster.id, ord: o.brodering }, adresselapp: nr });
+    await V.api('steg', { ids: [o.id], steg: 'pakke', lapp: nr, svar: { hamster: o.hamster.id, ord: o.brodering }, adresselapp: (await V.api('lapper', { ids: [o.id] })).lapper[0].kontroll });
   }, nr);
 
   // ---------- Inn ----------
@@ -103,8 +103,9 @@ async function run(label, vis) {
   { const foran = (await page.locator('.ut-ark').nth(0).innerText()).replace(/\u00ad/g, ''), bak = (await page.locator('.ut-ark').nth(1).innerText()).replace(/\u00ad/g, '');
     check(foran.includes(o.nr) && /Stripehamsteren/.test(foran) && /Du er savnet/.test(foran) && /10 tegn/.test(foran) && /Ferdig senest/.test(foran), 'foran står nummeret, hamsteren, ordene og når den skal være ferdig');
     check(/Hekle hamsteren[\s\S]*Sett på ordene[\s\S]*Knyt på merkelappen[\s\S]*Skann merkelappen[\s\S]*Lever hamsteren/.test(foran) && await page.locator('.ut-ark').nth(0).locator('.ut-hals .ut-qr').count() === 1, 'og stegene og merkelappen med QR-koden');
+    check(await page.locator('.uj').first().evaluate(e => { const r = s => e.querySelector(s).getBoundingClientRect(), n = r('.uj-notat'), a = e.closest('.ut-ark').getBoundingClientRect(); return /Stemte ikke oppskriften/.test(e.querySelector('.uj-notat').innerText) && n.left >= r('.uj-ved').right && n.right <= a.right && n.top >= r('.uj-steg').bottom && n.bottom <= a.bottom; }), 'den som hekler, kan skrive hva som ikke stemte i oppskriften');
     check(/Kropp og hode/.test(bak) && /1\. omg/.test(bak) && /Sett den sammen/.test(bak) && await page.locator('.uo-spalter > div').evaluateAll(d => d.every(s => s.scrollHeight <= s.clientHeight + 1)), 'oppskriften står bak, og hele får plass');
-    check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr/.test(foran + bak), 'arket sier ikke hvem den er til, hvem den er fra eller hva hilsenen sier'); }
+    check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr\b/.test(foran + bak), 'arket sier ikke hvem den er til, hvem den er fra eller hva hilsenen sier'); }
   await smal('utskriften'); await shot('3-arket', true);
   await skrivUt(false); check((await hent(o.nr)).steg === 'sjekk', 'kom ikke arket ut, er ingenting skjedd');
   await skrivUt(true); check(await til(() => page.locator('.ut-neste').isVisible()) && /Gi arket til den som skal hekle/.test(await page.locator('.ut-neste').innerText()), 'når arket er ute, sier siden hvem som skal ha det'); await shot('4-skrevet-ut');
@@ -122,7 +123,7 @@ async function run(label, vis) {
   await smal('merkelappen', heklers); page = [heklers, heklers = page][0]; await shot('5-lapp', true);
   await page.click('#hva'); { const alt = (await page.locator('body').innerText()).replace(/\u00ad/g, '');
     check(/Stripehamsteren/.test(alt) && /10 tegn/.test(alt) && /Slik gjør du/.test(alt) && /Kropp og hode/.test(alt) && /1\. omg/.test(alt), 'der står det samme som på arket');
-    check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr/.test(alt), 'og heller ikke der hvem den er til'); }
+    check(!/Ingrid|Eksempelveien|Trondheim|Kjersti|Kjøpersen|eksempel\.no|privat hilsen|\d kr\b/.test(alt), 'og heller ikke der hvem den er til'); }
   await smal('arket på mobilen'); await shot('6-lapp-arket', true);
   await page.click('#ferdig'); await page.locator('.ml-bilder').waitFor();
   check(await page.locator('.ml-bilde').count() === 3 && !/Stripehamsteren|Du er savnet/.test(await page.locator('#lapp').innerText()), 'det første spørsmålet røper ikke svaret'); await smal('det første spørsmålet'); await shot('7-lapp-hvilken');
@@ -170,10 +171,12 @@ async function run(label, vis) {
   await page.waitForTimeout(1050); await page.getByText('Sjekk en gang til').click(); await svar('Stripehamsteren', 'Du er savnet');
   check(await tilTittel(/^Nå adresselappen$/) && /ikke skrevet ut ennå/.test(await page.locator('.skann-pakk').innerText()) && await page.locator('#aNr').count() === 0, 'hamsteren stemmer. Så kommer adresselappen, og den må skrives ut først'); check(/Stripehamsteren[\s\S]*«Du er savnet»/.test(await page.locator('.skann-denne').innerText()) && await page.locator('.skann-denne img').isVisible(), 'og siden viser hvilken hamster det gjelder');
   await page.waitForTimeout(1050); await page.locator('.skann-pakk .knapp-hoved').click(); await page.locator('.ut-adresse').waitFor();
+  const kontroll = await page.locator('.ut-adresse-nr b').innerText(); check(/^\d{4}$/.test(kontroll), 'adresselappen har et kontrolltall', kontroll);
   { const a = await page.locator('.ut-adresse').innerText(); check(/Ingrid Prøve/.test(a) && /Eksempelveien 4/.test(a) && /7030 TRONDHEIM/.test(a) && a.includes(o.nr) && !/hamster|savnet|Kjersti/i.test(a), 'adresselappen har navn, adresse og nummer, og sier ikke hva som er inni', a); }
   await skrivUt(true); await page.locator('.ut-neste a').click(); check(await til(() => page.locator('#aNr').isVisible()), 'etter utskriften fortsetter pakkingen der den slapp'); await smal('adresselappen'); await shot('13-adresselappen', true);
-  await page.fill('#aNr', feilOrdre.nr.replace(/\D/g, '')); await page.locator('.skann-pakk [type=submit]').click(); check(await til(async () => /hører til en annen pakke/.test(await page.locator('#aFeil').innerText())) && (await hent(o.nr)).steg === 'pakke', 'nummeret fra en annen adresselapp stoppes'); await shot('14-feil-adresselapp');
-  await page.waitForTimeout(1050); await page.fill('#aNr', o.nr.replace(/\D/g, '')); await page.locator('.skann-pakk [type=submit]').click(); check(await beskjed(new RegExp(o.nr + ' er pakket\\. \\d+ igjen')), 'riktig nummer, og den er pakket');
+  await page.fill('#aNr', o.nr); await page.locator('.skann-pakk [type=submit]').click(); check(await til(async () => /Det er ordrenummeret/.test(await page.locator('#aFeil').innerText())), 'ordrenummeret er ikke nok, for det kan man huske'); await page.waitForTimeout(1050);
+  await page.fill('#aNr', String((+kontroll + 1) % 10000).padStart(4, '0')); await page.locator('.skann-pakk [type=submit]').click(); check(await til(async () => /Tallet stemmer ikke/.test(await page.locator('#aFeil').innerText())) && (await hent(o.nr)).steg === 'pakke', 'tallet fra en annen adresselapp stoppes'); await shot('14-feil-adresselapp');
+  await page.waitForTimeout(1050); await page.fill('#aNr', kontroll); await page.locator('.skann-pakk [type=submit]').click(); check(await beskjed(new RegExp(o.nr + ' er pakket\\. \\d+ igjen')), 'riktig tall, og den er pakket');
   await page.waitForTimeout(900); check(await tilTittel(/^Pakk$/), 'koden som fortsatt ligger foran kameraet, leses ikke om igjen');
   await ga('#skann'); check(await til(async () => /Denne er alt pakket/.test(await page.locator('.stoppskilt').innerText()), 15000), 'skannes den en gang til, sier siden at den er pakket');
   const blind = await lagSide(browser, tilstand); await blind.goto(BASE + '/verksted/#skann/pakke/' + feilOrdre.nr);      // en maskin uten kamera
@@ -332,9 +335,14 @@ async function run(label, vis) {
 
   // Navnet rettes etter at pakken er lukket. Angres det med en gang, er esken i orden slik den er.
   await ga('#ordre/' + nye[0]); await til(() => page.locator('.klippekort').isVisible()); await page.locator('[data-gjor=adresse]').click(); await boks().locator('[name=mottaker]').fill('Bo Feilskrevet'); await boks().locator('[type=submit]').click();
-  check(await beskjed(/Skriv ut en ny adresselapp, og pakk den på nytt/), 'nytt navn etter pakking: siden sier hva som må gjøres'); await page.waitForTimeout(1050); await page.locator('#beskjed button').click(); check(await beskjed(/Pakken er i orden slik den er/) && (await hent(nye[0])).steg === 'sende', 'og «Angre» gjør pakken klar til å sendes igjen');
+  check(await beskjed(/Ta esken ut av bunken\. Skriv ut en ny adresselapp, og pakk den på nytt/) && /Ta esken ut av bunken, og åpne den/.test(await page.locator('.neste').innerText()), 'nytt navn etter pakking: siden sier hva som må gjøres'); await page.waitForTimeout(1050); await page.locator('#beskjed button').click(); check(await beskjed(/Pakken er i orden slik den er/) && (await hent(nye[0])).steg === 'sende', 'og «Angre» gjør pakken klar til å sendes igjen');
+  // Byttes hamsteren etter at esken er lukket, står alt som må gjøres, øverst til det er gjort.
+  await page.locator('[data-gjor=hamster]').click(); await boks().locator('select').selectOption({ index: 7 }); await boks().locator('[type=submit]').click(); await beskjed(/Hamsteren er byttet\. Øverst står det hva du må gjøre nå/);
+  { const g = (await page.locator('.gjor-forst').innerText().catch(() => '')).replace(/\s+/g, ' '); check(await page.locator('.gjor-forst li').count() === 3 && /Gjør dette først: Den har vært pakket\. Ta esken ut av bunken, og åpne den\. Den som var heklet, er nr\. (\d+) på hylla nå\..* Fest en lapp med tallet \1 på hamsteren\. Ta tilbake arket som er skrevet ut, og kast det\./.test(g), 'byttes hamsteren etter pakking, står alt som må gjøres, i en liste øverst', g); }
+  check(await page.evaluate(() => document.querySelector('.gjor-forst').getBoundingClientRect().top < innerHeight - 80), 'og man ser den uten å rulle'); await smal('gjør dette først'); await shot('17b-gjor-forst'); await page.waitForTimeout(1050);
+  await page.locator('#beskjed button').click(); check(await beskjed(/Angret\. Skann merkelappen på nytt, så kan den pakkes/) && await page.locator('.gjor-forst').count() === 0, '«Angre» gir den samme hamsteren tilbake'); await lagFerdig(nye[0]); await page.evaluate(() => V.oppdater());
   await page.evaluate(async nr => { const o = await V.api('ordre', { id: nr }); await V.api('ordre_endre', { id: o.id, adresse: 'Ny gate 7', postnr: '0155', sted: 'Oslo' }); }, nye[1]);
-  await ga('#idag'); await ga('#idag/pakke'); check(await til(async () => /Kast den gamle adresselappen/.test(await lapp(nye[1], 'pakke').innerText())), '«Pakk» sier at adresselappen er gammel'); await shot('18-gammel-adresselapp');
+  await ga('#idag'); await ga('#idag/pakke'); check(await til(async () => /Ta esken ut av bunken, og kast den gamle adresselappen/.test(await lapp(nye[1], 'pakke').innerText())), '«Pakk» sier at adresselappen er gammel'); await shot('18-gammel-adresselapp');
   await ga('#skann/pakke/' + nye[1]); await tilTittel(/^Pakk /); await page.fill('#nr', nye[1]); await page.locator('#nummer [type=submit]').click(); await svar('Glishamsteren', '');
   check(await til(async () => /Kast den gamle lappen/.test(await page.locator('.skann-pakk').innerText())) && await page.locator('#aNr').count() === 0, 'og den kan ikke pakkes med den gamle'); await shot('18b-gammel-adresselapp');
   await ga('#ordre/' + nye[1]); await til(() => page.locator('.klippekort').isVisible());
@@ -383,8 +391,8 @@ async function run(label, vis) {
   check(await til(() => page.locator('.idag').isVisible()), 'hekleren er inne');
   const h = await page.locator('body').innerText();
   check(await page.locator('.maal').count() === 0 && /Dette skal lages/.test(h) && !/undefined|null|NaN/.test(h), 'hekleren ser bare det som skal lages');
-  check(!/Prøve,|Ingrid|Jonas|Kjersti|Kjøpersen|eksempel\.no|\d kr/.test(h), 'og ingen navn, adresser eller priser'); await smal('hekleren'); await shot('13-hekler', true);
-  await lapp(nye[1], 'hekle').getByText('Se arket').click(); check(await til(() => page.locator('.klippekort').isVisible()) && /Slik gjør du/.test(await page.locator('.ordre').innerText()) && !/undefined|null|NaN|Kjersti|Kjøpersen/.test(await page.locator('.ordre').innerText()), 'bestillingen viser arket, uten hull og uten hvem som har bestilt'); await smal('hekleren, bestillingen'); await shot('14-hekler-ordre', true);
+  check(!/Prøve,|Ingrid|Jonas|Kjersti|Kjøpersen|eksempel\.no|\d kr\b/.test(h), 'og ingen navn, adresser eller priser'); await smal('hekleren'); await shot('13-hekler', true);
+  await page.waitForTimeout(1050); await lapp(nye[1], 'hekle').getByText('Se arket').click(); { const synlig = await til(() => page.locator('.klippekort').isVisible()), t = await page.locator('.ordre').innerText().catch(() => ''); check(synlig && /Slik gjør du/.test(t) && !/undefined|null|NaN|Kjersti|Kjøpersen/.test(t), 'bestillingen viser arket, uten hull og uten hvem som har bestilt', synlig + ' ' + (/.{0,40}(undefined|null|NaN|Kjersti|Kjøpersen).{0,40}/.exec(t) || [t.slice(0, 300)])[0]); } await smal('hekleren, bestillingen'); await shot('14-hekler-ordre', true);
   { const alle = await page.evaluate(async () => { const ut = []; for (const o of (await V.api('idag')).ordrer.filter(o => o.steg === 'hekle' && !o.vent)) { const f = await V.api('ordre', { id: o.id }); ut.push([f.nr, !!(f.laget || f.erHeklet)]); } return ut; }), feil = [];
     for (const [nr, klar] of [alle.find(a => a[1]), alle.find(a => !a[1])].filter(Boolean)) { await ga('#ordre/' + nr); if (!await til(async () => (await page.locator('.neste h2').innerText()) === (klar ? 'Denne skal du gjøre klar' : 'Denne skal du lage') && (await page.locator('.ordre').innerText()).includes(nr))) feil.push(nr); }
     check(alle.length && !feil.length, 'overskriften sier om den skal hekles, eller bare gjøres klar', JSON.stringify([alle, feil])); }

@@ -53,7 +53,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `ordrer` | `filter` aktive/alle/vent/adresse/sjekk/hekle/pakke/sende/sendt/avbestilt, `sok, fra, antall` | `antall, ordrer` |
 | `ordre` | `id` (id eller nummer) | alt om én |
 | `steg`, `sende` | `ids[], steg: 'sende', rev{id: tall}`, `sporing` (alle) eller `sporinger{id: nummer}` | `ordrer`, `varslet` (kjøpere som alt har fått beskjed), `sammeSpor` (andre pakker med samme nummer) |
-| `steg`, `pakke` | én `ids`, `rev`, `lapp` (det som ble skannet, eller nummeret), `svar{hamster, ord}`, og `adresselapp` (nummeret på adresselappen) eller `postnr` (når Posten skriver ut lappen). Skal flere til det samme postnummeret, trengs `navn` på lappen også, så mye som skiller dem | `ordrer`. Feil: `feil_lapp`, `stemmer_ikke`, `feil_adresselapp`, `mangler_adresse`, `rekkefolge` |
+| `steg`, `pakke` | én `ids`, `rev`, `lapp` (det som ble skannet, eller nummeret), `svar{hamster, ord}`, og `adresselapp` (kontrolltallet på adresselappen, `kontroll` fra `lapper`) eller `postnr` (når Posten skriver ut lappen). Skal flere til det samme postnummeret, trengs `navn` på lappen også, så mye som skiller dem | `ordrer`. Feil: `feil_lapp`, `stemmer_ikke`, `feil_adresselapp`, `mangler_adresse`, `rekkefolge` (også når en annen alt har pakket den) |
 | `steg` med `angre` | `ids[], steg` sjekk/hekle/pakke/sende | `ordrer`. Bare det siste som er gjort, kan angres. `sjekk` og `hekle` kan ikke settes for hånd. De kommer av utskriften og av merkelappen |
 | `lapp` | `id` (id eller nummer), `pakke` når den skal pakkes | `id, steg, rev, lapp` |
 | `lapp_svar` | `id, svar{hamster, ord}`, `pakke`, eller `angre` | `stemmer, galt` (hamster/ord), `lapp` |
@@ -77,21 +77,21 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 
 En ordre har `adresseMeldingKlar` (meldingen som spør om adressen er skrevet, men ikke sendt) og `adresseSpurt` (når den sist ble sendt), `notat` (det nyeste), `arkGammelt` og `adresselappGammel` (skrevet ut, men endret etterpå), `lappFeil` (når det sist ikke stemte), `erHeklet` og `paaHylla` (nummeret til hamsteren som ble heklet til ordren, når ordren er avbestilt eller hamsteren er byttet). Meldinger som ligger klare, skrives om når ordren endres.
 
-**To som jobber samtidig.** `rev` er stempelet på ordren. Det øker med 1000 når hamsteren eller ordene endres, og med 1 når adressen gjør det. Sender siden med `rev` og noe er endret imens, blir svaret `endret`. Den som hekler, stoppes bare av nye ord eller ny hamster. Den som pakker og sender, stoppes også av ny adresse.
+**To som jobber samtidig.** `rev` er stempelet på ordren. Det øker når hamsteren, ordene eller adressen endres. Sender siden med `rev` og noe er endret imens, blir svaret `endret`. Den som hekler, stoppes ikke av en ny adresse, for det er merkelappen som sier om arket fortsatt gjelder.
 
 **Arket og merkelappen.** Det er ett ark per hamster, og på det sitter merkelappen som skal følge hamsteren helt til mottakeren. QR-koden på den er lenken til hilsenen pluss seks tegn: et avtrykk av hamstertypen og ordene (`hh.sheet_for`). Endres typen eller ordene, stemmer ikke avtrykket lenger. Da er både arket og merkelappen gamle, og bestillingen går tilbake til «Gjør klar».
 
 **Merkelappen skannes tre ganger**, med det samme trykket:
 
 1. Den som hekler, skanner den med mobilkameraet når hamsteren er ferdig, uten å logge inn (`verksted/lapp.html`). Siden spør hvilken hamster den ligner på, og hva som står på magen, uten å røpe svaret. Stemmer begge, går bestillingen videre. Stemmer noe ikke, sier siden stopp, og det står øverst på «I dag». Den siste sjekken gjelder: stopper det i pakkingen, må merkelappen skannes på nytt. Ett av de gale svarene er de riktige ordene med én bokstav byttet ut (`hh.almost`), så man må lese alt.
-2. Den som pakker, skanner den i Verkstedet og får de samme spørsmålene. Så må nummeret på adresselappen stemme.
+2. Den som pakker, skanner den i Verkstedet og får de samme spørsmålene. Så må kontrolltallet på adresselappen stemme.
 3. Når pakken er lukket, åpner koden hilsenen for mottakeren. Mobilen som laget hamsteren, får ikke se den, og heller ikke en mobil som er logget inn i Verkstedet. Er pakken sendt uten at noen har sagt fra i Verkstedet, kan mottakeren skrive postnummeret på esken og få hilsenen likevel. Navnet holder ikke, for det står ofte på magen.
 
 Et bilde der koden er til å lese, blir ikke tatt imot (`V.lagreBilde`), for da kunne alle som så bildet, åpne hilsenen.
 
 Tilstandene til en merkelapp (`tag_state`): `lages`, `ferdig`, `vent`, `gammel`, `avbestilt`, `pakket`. Siden bak merkelappen viser aldri hvem hamsteren er til, hvem den er fra, eller at det finnes en hilsen med innhold.
 
-**Adresselappen** har navn, adresse og bestillingsnummer, og ingenting om hva som er i pakken. Endres adressen etterpå, kan den gamle ikke brukes.
+**Adresselappen** har navn, adresse og bestillingsnummer, og ingenting om hva som er i pakken. Den har også et kontrolltall på fire sifre, regnet ut av navnet og adressen (`hh.label_code`). Den som pakker, skriver det av. Da stopper både lappen til en annen og en gammel lapp med feil adresse. Tallet vises bare på papiret, for ellers er det ingen sjekk. Endres noe etter at esken er lukket, er `apnes` sann, og siden ber den som står med bunken, om å ta den ut.
 
 **Hylla.** En heklet hamster forsvinner aldri. Avbestilles ordren, eller byttes hamsteren, går den til hylla med ordene på. Den tilbys bare til ordrer med samme hamster og samme ord. Tas ordren opp igjen, får den hamsteren tilbake hvis den fortsatt ligger der.
 
@@ -101,7 +101,9 @@ Stegene: `sjekk` («Gjør klar»: les ordene, og skriv ut arket) → `hekle` («
 
 ## Legge ut
 
-**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 09 er inne hos Supabase. 10 og 11 er betalingen, og legges inn når den skal ut. Andre endringer legges i en ny fil (`12_…sql`), aldri i de gamle. Etterpå:
+**Databasen:** filene i `supabase/migrations` legges inn i rekkefølge, én gang. 01 til 09 er inne hos Supabase. 10 og 11 er betalingen, og legges inn når den skal ut. Andre endringer legges i en ny fil (`12_…sql`), aldri i de gamle. Databasen først, og nettsiden rett etter. Vil du kunne gå tilbake, lagrer du svaret på dette før en endring, og kjører det igjen sammen med den gamle nettsiden: `select pg_get_functiondef(oid) || ';' from pg_proc where pronamespace = 'hh'::regnamespace and prokind = 'f'`.
+
+Etter den første gangen:
 
 ```sql
 -- kontrollsummen (SHA-256) av HH_DOR hos Netlify, og adressen lenkene i meldingene skal ha

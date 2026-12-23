@@ -42,7 +42,7 @@
   var INNHOLD = {
     sjekk: function (o, tilbud) {
       var r = rare(o.brodering);
-      return (o.arkGammelt ? '<p class="feil slip-stopp">Noe er endret. Ta tilbake arket som er skrevet ut, og kast det.</p>' : '') +
+      return (o.arkGammelt ? '<p class="feil slip-stopp">Noe er endret' + (o.apnes ? ' etter at den ble pakket. Ta esken ut av bunken, og åpne den. Kast det gamle arket.' : '. Ta tilbake arket som er skrevet ut, og kast det.') + '</p>' : o.apnes ? '<p class="feil slip-stopp">' + V.esken(o) + '</p>' : '') +
         V.ordpaamagen(o) + hvilken(o, '<p class="hjelp">' + (o.laget ? 'Nr. ' + o.laget.nr + ' fra hylla. Den er ferdig heklet.' : o.erHeklet ? 'Den er alt heklet.' : o.brodering ? V.flertall(V.tegn(o.brodering).length, 'tegn', 'tegn') + ' på magen' : 'Magen skal være bar') + '</p>') +
         (r.length ? '<p class="hjelp"><b>' + esc(r.join(' ')) + '</b> finnes kanskje ikke på broderimaskinen.</p>' : '') +
         (tilbud ? '<div class="hylletilbud">' + (tilbud.bilde ? '<img src="' + esc(tilbud.bilde) + '" alt="" width="56" height="56" loading="lazy">' : '') +
@@ -50,7 +50,7 @@
     },
     hekle: function (o) { return hvilken(o, o.laget ? '<p>Nr. ' + o.laget.nr + ' fra hylla</p>' : '') + V.ordpaamagen(o); },
     pakke: function (o) {
-      return '<div class="slip-kropp">' + bilde(o) + '<div><h3>Til ' + esc(o.mottaker) + '</h3><p>' + esc(o.hamster.navn) + '<br>' + sitat(o) + '</p><p class="hjelp">' + (o.skrevetUt ? 'Adresselappen er skrevet ut.' : (o.adresselappGammel ? '<b class="haster">Navnet eller adressen er endret. Kast den gamle adresselappen.</b> ' : '') + '<a href="' + skriv('adresse', [o]) + '">Skriv ut adresselappen' + V.hvem('til ' + o.nr) + '</a>') + '</p></div></div>';
+      return '<div class="slip-kropp">' + bilde(o) + '<div><h3>Til ' + esc(o.mottaker) + '</h3><p>' + esc(o.hamster.navn) + '<br>' + sitat(o) + '</p><p class="hjelp">' + (o.skrevetUt ? 'Adresselappen er skrevet ut.' : (o.adresselappGammel ? '<b class="haster">Navnet eller adressen er endret. ' + (o.apnes ? 'Ta esken ut av bunken, og kast den gamle adresselappen.' : 'Kast den gamle adresselappen.') + '</b> ' : '') + '<a href="' + skriv('adresse', [o]) + '">Skriv ut adresselappen' + V.hvem('til ' + o.nr) + '</a>') + '</p></div></div>';
     },
     sende: function (o) {
       return '<h3>Til ' + esc(o.mottaker) + ', ' + esc(o.sted) + '</h3>' + (o.meldt
@@ -76,7 +76,7 @@
   /* Det som er ute hos dem som hekler, er en liste. Der er det ingenting å gjøre før hamsteren kommer inn. */
   function ute(o) {
     var f = V.frist(o);
-    return '<li class="rad">' + (o.hamster.bilde ? '<img src="' + esc(o.hamster.bilde) + '" alt="" width="48" height="60" loading="lazy">' : '<span class="uten-bilde"></span>') + '<p><b>' + lenke(o) + '</b>' + (D.blandet && o.prove ? ' <span class="prove">Prøve</span>' : '') + '<br>' + esc(o.hamster.navn) + ', ' + sitat(o, true) + '<br><span class="hjelp' + (f.haster ? ' haster' : '') + '">' + f.tekst + '</span></p></li>';
+    return '<li class="rad">' + (o.hamster.bilde ? '<img src="' + esc(o.hamster.bilde) + '" alt="" width="48" height="60" loading="lazy">' : '<span class="uten-bilde"></span>') + '<p><b>' + lenke(o) + '</b>' + (D.blandet && o.prove ? ' <span class="prove">Prøve</span>' : '') + '<br>' + esc(o.hamster.navn) + ', ' + sitat(o, true) + '<br><span class="hjelp' + (f.haster ? ' haster' : '') + '">' + f.tekst + '</span>' + (o.apnes ? '<br><b class="haster">' + V.esken(o) + '</b>' : '') + '</p></li>';
   }
 
   // ---------- Delene av siden ----------
@@ -108,7 +108,7 @@
     if (steg === 'pakke' && n > 1) knapper = '<a class="knapp knapp-hoved" href="#skann/pakke">Skann for å pakke</a>' + (uten.length > 1 ? '<a class="knapp" href="' + skriv('adresse', uten) + '">Skriv ut ' + uten.length + ' adresselapper</a>' : '');
     if (steg === 'sende' && !velger && velgbare().length > 1) knapper = '<button type="button" class="knapp" data-velger>Velg flere</button>';
     if (velg) vis = velgbare();
-    return '<section class="stasjon" aria-labelledby="h-' + steg + '"><div class="stasjon-hode"><div><h2 id="h-' + steg + '">' + (hekler() ? 'Dette skal lages' : '<b class="steg-nr">' + (V.stegrekke.indexOf(steg) + 1) + '</b> ' + V.steg[steg].kort) + '</h2>' + (n ? '<p>' + (hekler() ? 'Den øverste haster mest. Når hamsteren er ferdig, skanner du merkelappen.' : V.steg[steg].hva) + '</p>' : '') + '</div><div class="stasjon-knapper">' + knapper + '</div></div>' +
+    return '<section class="stasjon" aria-labelledby="h-' + steg + '"><div class="stasjon-hode"><div><h2 id="h-' + steg + '">' + (hekler() ? 'Dette skal lages' : '<b class="steg-nr">' + (V.stegrekke.indexOf(steg) + 1) + '</b> ' + V.steg[steg].kort) + '</h2>' + (n ? '<p>' + (hekler() ? 'Den øverste haster mest. Når hamsteren er ferdig, skanner du merkelappen.' : steg === 'sende' ? 'Ta bare med esker som står her. Lever dem på posten, skriv nummeret fra kvitteringen, og trykk «Sendt».' : V.steg[steg].hva) + '</p>' : '') + '</div><div class="stasjon-knapper">' + knapper + '</div></div>' +
       (!b.length ? '<p class="steg-tom">Ingenting her nå.</p>' : steg === 'hekle' && !hekler() ? '<ul class="lapp bunke-ute">' + vis.map(ute).join('') + '</ul>' : '<ul class="bunke">' + vis.map(function (o) {
         var t = null;
         if (steg === 'sjekk' && !o.laget && !o.erHeklet) { t = fraHylla(hylla, o); hylla = hylla.filter(function (h) { return h !== t; }); }
@@ -123,7 +123,7 @@
       return '<li class="rad">' + hvem(o) + (hekler() ? '' : '<br><span class="hjelp">' + (o.adresseMeldingKlar ? 'Meldingen er skrevet, men ikke sendt ennå' : o.adresseSpurt ? 'Spurt ' + V.dato(o.adresseSpurt, { weekday: 'long', day: 'numeric', month: 'long' }) + '. Ikke svart ennå' : 'Ikke spurt ennå') + '</span>') + '</p>' + (hekler() ? '' : o.adresseMeldingKlar ? '<a class="knapp knapp-liten" href="#meldinger">Se meldingen</a>' : '<button type="button" class="knapp knapp-liten" data-purr="' + esc(o.id) + '" data-type="' + (o.adresseSpurt ? 'purring_adresse' : 'spor_adresse') + '">' + (o.adresseSpurt ? 'Spør en gang til' : 'Spør om adressen') + V.hvem('for ' + o.nr) + '</button>') + '</li>';
     }).join('') + '</ul></section>' : '') +
     (vent.length ? '<section class="lapp forseg"><h2>På vent</h2><ul>' + vent.map(function (o) {
-      return '<li class="rad">' + hvem(o) + '<br>' + esc(o.vent) + '</p>' + (hekler() ? '' : '<button type="button" class="knapp knapp-liten" data-fortsett="' + esc(o.id) + '">Ta av vent' + V.hvem(o.nr) + '</button>') + '</li>';
+      return '<li class="rad">' + hvem(o) + '<br>' + esc(o.vent) + (!hekler() && V.esken(o) ? '<br><b class="haster">' + V.esken(o) + '</b>' : '') + '</p>' + (hekler() ? '' : '<button type="button" class="knapp knapp-liten" data-fortsett="' + esc(o.id) + '">Ta av vent' + V.hvem(o.nr) + '</button>') + '</li>';
     }).join('') + '</ul></section>' : '');
   }
   function valglinje() {
@@ -135,10 +135,10 @@
   }
 
   function bygg(rot) {
-    var iArbeid = D.ordrer.filter(iKo), neste = iArbeid.filter(function (o) { return o.frist; })[0], prover = D.ordrer.filter(function (o) { return o.prove; }).length;
+    var iArbeid = D.ordrer.filter(iKo), venter = hekler() ? 0 : D.ordrer.filter(function (o) { return o.vent || !o.harAdresse; }).length, neste = iArbeid.filter(function (o) { return o.frist; })[0], prover = D.ordrer.filter(function (o) { return o.prove; }).length;
     D.blandet = prover > 0 && prover < D.ordrer.length;
     var innledning = V.dato(D.idag, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, function (b) { return b.toUpperCase(); }) + (D.erVirkedag ? '. ' : ', en fridag. Fristene teller bare virkedager. ') +
-      (iArbeid.length ? V.flertall(iArbeid.length, 'bestilling er i gang', 'bestillinger er i gang') + '.' + (neste && neste.dagerIgjen > 1 ? ' Den første skal sendes senest ' + V.dato(neste.frist, { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : '')
+      (iArbeid.length ? V.flertall(iArbeid.length, 'bestilling er i gang', 'bestillinger er i gang') + (venter ? ', og ' + venter + ' venter' : '') + '.' + (neste && neste.dagerIgjen > 1 ? ' Den første skal sendes senest ' + V.dato(neste.frist, { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : '')
         : 'Alt er gjort. Nye bestillinger legger seg her av seg selv.' + (D.sendtUka ? ' ' + V.flertall(D.sendtUka, 'hamster er sendt', 'hamstere er sendt') + ' denne uka.' : ''));
     rot.innerHTML = '<div class="idag"><div class="side-hode"><div><h1>I dag</h1><p>' + innledning + '</p>' + (prover && !D.blandet ? '<p><span class="prove">Prøve</span> Alle bestillingene er prøver. Ingen hamster skal sendes i posten.</p>' : '') + '</div></div>' +
       (bare ? '' : forst()) + maalebaand() + (bare ? [bare] : stegene()).map(stasjon).join('') + (bare ? '<p><a class="knapp" href="#idag">Se alle stegene</a></p>' : forSeg()) + valglinje() + '</div>';
