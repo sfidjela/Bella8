@@ -356,3 +356,24 @@ blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lin); overflo
   .kamera { max-height: 56vh; width: 100%; max-width: 560px; }
   .kontroll .magefigur { width: min(100%, 34vh); margin: 0 auto; }       /* hamster, ord, navn og knapp skal nesten få plass på én skjerm */
 }
+
+/* ---------- Hjelp: oppskriften ---------- */
+.hj-to { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.hj-rader { counter-reset: rad; }
+.hj-rader li { counter-increment: rad; position: relative; padding: 18px 0 20px 72px; border-top: 1px solid var(--papir-kant); }
+.hj-rader li:first-child { border-top: 0; padding-top: 4px; }
+.hj-rader li::before { content: counter(rad); position: absolute; left: 0; top: 10px; width: 52px; font-family: var(--tittel); font-size: 2.9rem; line-height: 1; color: var(--nype); }
+.hj-rader li:first-child::before { top: -4px; }
+.hj-rader p { margin-top: 6px; max-width: 36em; }
+.hj-rader p + p { margin-top: 12px; }
+.hj-galt details { border-top: 1px solid var(--papir-kant); }
+.hj-galt details:first-child { border-top: 0; }
+.hj-galt summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.hj-galt summary::-webkit-details-marker { display: none; }
+.hj-galt summary::before { content: ""; flex: none; width: 14px; height: 14px; background: linear-gradient(var(--nype), var(--nype)) 50% 50% / 14px 2.5px no-repeat, linear-gradient(var(--nype), var(--nype)) 50% 50% / 2.5px 14px no-repeat; }
+.hj-galt details[open] summary::before { background: linear-gradient(var(--nype), var(--nype)) 50% 50% / 14px 2.5px no-repeat; }
+.hj-galt details p { padding: 0 0 18px 26px; max-width: 34em; }
+.hj-hemmelig li { padding: 10px 0; border-top: 1px solid var(--papir-kant); }
+.hj-hemmelig li:first-child { border-top: 0; padding-top: 0; }
+.meg a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; color: var(--matte-tekst); font-weight: 600; text-underline-offset: 3px; }
+@media (max-width: 860px) { .hj-to { grid-template-columns: minmax(0, 1fr); } .hj-rader li { padding-left: 54px; } .hj-rader li::before { font-size: 2.3rem; width: 40px; } }

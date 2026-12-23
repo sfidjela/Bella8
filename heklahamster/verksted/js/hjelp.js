@@ -1,0 +1,52 @@
+/* Hjelp: oppskriften fra ny bestilling til pakke i posten, og hva man gjør når noe ikke går etter planen.
+   Endrer du en knapp eller en regel et annet sted, må teksten her følge med. */
+'use strict';
+(function () {
+  var til = function (vei, tekst) { return '<a class="knapp knapp-liten" href="#' + vei + '">' + tekst + '</a>'; };
+
+  /* [tittel, hva man gjør, lenke] */
+  var RADER = [
+    ['Sjekk ordene', 'Les dem høyt. Ser noe ut som en skrivefeil, spør dere kjøperen før noen begynner å sy. Er alt greit, trykker du «Ordene er greie».', til('idag', 'Gå til «I dag»')],
+    ['Hekle hamsteren', 'Se på bildet og lag en som ligner. Den skal ikke bli helt lik. Skriv gjerne ut verkstedlappen og la den ligge sammen med hamsteren, så er det ingen tvil om hvem som er hvem. Trykk «Ferdig heklet».', ''],
+    ['Sy ordene', 'Skriv ut broderilisten, eller trykk «Kopier ordene» og lim dem inn på maskinen. Store og små bokstaver skal være akkurat slik kjøperen skrev dem. Når du har trykket «Ferdig brodert», kan ikke kjøperen endre ordene lenger.', ''],
+    ['Pakk den', 'Skriv ut hamsterlappen og adresselappen. Heng hamsterlappen rundt halsen, og skann koden på den. Da ser du om riktig hamster går til riktig person. Bytter to lapper plass, får noen en hilsen som var til en annen.', til('skann', 'Skann for å pakke')],
+    ['Send den', 'Lever pakken på posten. Har den sporingsnummer, skriver du det inn. Trykk «Sendt». Da ligger det en melding til kjøperen klar, som du sender fra telefonen eller e-posten din.', til('meldinger', 'Se meldingene')]
+  ];
+  var HEKLER = [
+    ['Finn den som haster mest', 'Under «I dag» ligger de som skal hekles. Den øverste skal være ferdig først. Du ser hvilken hamster det er, og hva som skal stå på magen.', til('idag', 'Gå til «I dag»')],
+    ['Hekle hamsteren', 'Se på bildet og lag en som ligner. Den skal ikke bli helt lik. Mangler du garn, eller lurer du på noe, åpner du bestillingen og skriver et notat til de andre.', ''],
+    ['Si fra at den er ferdig', 'Trykk «Ferdig heklet». Da vet de andre at de kan begynne på ordene. Legg verkstedlappen sammen med hamsteren hvis dere bruker dem.', ''],
+    ['Ta et bilde', 'Har du laget en uten at noen har bestilt den, tar du bilde av den. Da får den sitt eget nummer og står på hylla til noen vil ha den.', til('laget', 'Gå til «Laget»')]
+  ];
+
+  /* [spørsmål, svar, hvem det gjelder (tomt = alle)] */
+  var GALT = [
+    ['Jeg trykket feil', 'Trykk «Angre» nederst på skjermen. Er den borte, åpner du bestillingen og angrer der.'],
+    ['Vi vet ikke hvor pakken skal', 'Mottakeren kan skrive adressen selv. Under «I dag» ser dere hvem som mangler. Trykk «Spør om adressen», og send meldingen som da ligger klar under «Meldinger». Fristen begynner først når vi har adressen.', 'pakker'],
+    ['Kjøperen vil endre noe', 'Kjøperen kan rette ordene og adressen selv, med lenken i den første e-posten. Er det for sent, åpner du bestillingen og retter det der.', 'pakker'],
+    ['Kjøperen vil avbestille', 'Åpne bestillingen og trykk «Avbestill». Er hamsteren alt heklet, tar du bilde av den under «Laget». Da står den på hylla til noen bestiller en som ligner.', 'pakker'],
+    ['En lapp ble borte eller ødelagt', 'Åpne bestillingen og trykk «Skriv ut lappene» en gang til. QR-koden er den samme som før.', 'pakker'],
+    ['Pakken kom i retur', 'Åpne bestillingen, angre at den er sendt, og rett adressen. Skriv ut en ny adresselapp, og send den en gang til.', 'pakker'],
+    ['Vi rekker ikke fristen', 'Åpne bestillingen og endre fristen. Kjøperen ser den nye datoen på sin side, men får ingen melding, så skriv gjerne noen ord selv. Kommer det inn mer enn dere klarer, kan en eier stenge butikken en stund under «Nettsidene».', 'pakker'],
+    ['Noen har meldt fra om en hilsen', 'Da står det på bestillingen. Bare en eier kan åpne hilsenen. Er den ikke grei, tar eieren den bort, og QR-koden viser ingenting.', 'pakker'],
+    ['Kameraet vil ikke skanne', 'Skriv bestillingsnummeret i feltet under kameraet. Det står på verkstedlappen.'],
+    ['Jeg har glemt passordet mitt', 'Si fra til en eier. Eieren lager en ny lenke til deg under «Folk», og der velger du et nytt passord.'],
+    ['Noen har sluttet', 'Gå til «Folk» og trykk «Steng tilgangen». Da blir de logget ut med en gang.', 'eier']
+  ];
+  var HEMMELIG = [
+    ['Hilsenen er privat.', 'Den er mellom den som sender og den som får. Vi leser den ikke.'],
+    ['Avsenderen kan være hemmelig.', 'Ringer noen og spør hvem den er fra, svarer vi at vi ikke kan si det.'],
+    ['Pakken skal ikke røpe noe.', 'Det skal ikke stå utenpå at det er en hamster inni.']
+  ];
+
+  V.side('hjelp', { tittel: 'Hjelp', tegn: function (rot) {
+    var rolle = V.meg.rolle, hekler = rolle === 'hekler';
+    var rader = hekler ? HEKLER : RADER, galt = GALT.filter(function (g) { return !g[2] || (g[2] === 'pakker' && !hekler) || g[2] === rolle; });
+    rot.innerHTML = '<div class="side-hode"><div><h1>Slik gjør vi det</h1><p>' + (hekler ? 'Fra nøste til ferdig hamster.' : 'Fra ny bestilling til pakke i posten.') + ' Står du fast, finner du som regel svaret her.</p></div></div>' +
+      '<div class="hj-to"><section class="lapp"><h2>Oppskriften</h2><ol class="hj-rader">' + rader.map(function (r) {
+        return '<li><h3>' + r[0] + '</h3><p>' + r[1] + '</p>' + (r[2] ? '<p>' + r[2] + '</p>' : '') + '</li>';
+      }).join('') + '</ol></section><div><section class="lapp"><h2>Når noe går galt</h2><div class="hj-galt">' + galt.map(function (g) {
+        return '<details><summary>' + g[0] + '</summary><p>' + g[1] + '</p></details>';
+      }).join('') + '</div></section>' + (hekler ? '' : '<section class="lapp"><h2>Det vi holder for oss selv</h2><ul class="hj-hemmelig">' + HEMMELIG.map(function (h) { return '<li><b>' + h[0] + '</b> ' + h[1] + '</li>'; }).join('') + '</ul></section>') + '</div></div>';
+  } });
+})();
