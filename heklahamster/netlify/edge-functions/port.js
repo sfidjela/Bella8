@@ -14,7 +14,7 @@ const APENT = [
 const side = (feil) => `<!doctype html><html lang="nb"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>Heklahamster – lukket forhåndsvisning</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Young+Serif&display=swap">
+<link rel="stylesheet" href="/css/skrifter.css">
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e7ece1;color:#26342c;font:1.0625rem/1.6 Figtree,'Helvetica Neue',Arial,sans-serif;padding:24px;box-sizing:border-box}
 form{width:min(100%,380px);display:flex;flex-direction:column;gap:14px}

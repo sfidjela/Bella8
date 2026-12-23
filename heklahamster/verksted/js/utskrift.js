@@ -189,7 +189,7 @@
         // Forslaget følger hvor hamsteren er: verkstedlapp mens den lages, de to andre når den skal pakkes.
         var lages = ordrer.some(function (o) { return /sjekk|hekle|brodere/.test(o.steg); }), ferdig = ordrer.some(function (o) { return !/sjekk|hekle|brodere|avbestilt/.test(o.steg); });
         valgt = { broder: liste, gang: !liste && lages, hals: !liste && !hekler && ferdig, adresse: !liste && !hekler && ferdig };
-        rot.innerHTML = '<style>@page{size:A4;margin:0}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@500;700&display=swap">' +
+        rot.innerHTML = '<style>@page{size:A4;margin:0}</style><link rel="stylesheet" href="../frekk/css/skrifter.css">' +
           '<div class="side-hode"><div><h1>Utskrift</h1><p>' + (ordrer.length === 1 ? 'Bestilling ' + esc(ordrer[0].nr) + ', ' + esc(ordrer[0].hamster.navn) + '.' : V.flertall(ordrer.length, 'bestilling', 'bestillinger') + '. Den som haster mest, ligger først.') + '</p></div></div>' +
           '<div class="ut-side"><form class="lapp ut-valg"><fieldset><legend>Hva skal på papir?</legend>' + slag.map(function (p) {
             return '<label class="ut-kryss"><input type="checkbox" name="' + p.id + '"' + (valgt[p.id] ? ' checked' : '') + '><span><b>' + p.navn + '</b>' + p.om + '</span></label>';
