@@ -93,7 +93,8 @@
     if (rot.isConnected) document.title = o.nr + ' – Verkstedet';
 
     function neste() {
-      if (av) return '<h2>Avbestilt</h2><p>' + (o.avbestilt ? V.dato(o.avbestilt, { day: 'numeric', month: 'long' }) + (o.avbestiltGrunn ? ': ' + esc(o.avbestiltGrunn) : '') + '. ' : '') + 'Ikke lag eller send denne.</p>' + (o.paaHylla ? '<p>Hamsteren er nr. ' + o.paaHylla + ' på hylla nå. Er den pakket, tar du av lappene.</p>' : '') + (hekler ? '' : '<div class="knapper"><button type="button" class="knapp" data-gjor="gjenopprett">Ta den opp igjen</button></div>');
+      if (av) return '<h2>Avbestilt</h2><p>' + (o.avbestilt ? V.dato(o.avbestilt, { day: 'numeric', month: 'long' }) + (o.avbestiltGrunn ? ': ' + esc(o.avbestiltGrunn) : '') + '. ' : '') + 'Ikke lag eller send denne.</p>' + (o.paaHylla ? '<p>Hamsteren er nr. ' + o.paaHylla + ' på hylla nå. Er den pakket, tar du av lappene.</p>' : '') +
+        (hekler ? '' : o.betaling === 'venter' ? '<p>Den ble aldri betalt, så den kan ikke tas opp igjen.</p>' : '<div class="knapper"><button type="button" class="knapp" data-gjor="gjenopprett">Ta den opp igjen</button></div>');
       if (ferdig) return '<h2>Sendt ' + V.dato(o.gjort.sende, { weekday: 'long', day: 'numeric', month: 'long' }) + '</h2><p>' + (o.sporing ? 'Sporingsnummer <span class="velgbar">' + esc(o.sporing) + '</span>' : 'Uten sporingsnummer') + '</p><div class="knapper">' + knapp('sporing', o.sporing ? 'Endre sporingsnummeret' : 'Legg til sporingsnummer') + knapp('angre', 'Angre «Sendt»') + '</div>';
       if (o.vent) return '<h2>På vent</h2><p>' + esc(o.vent) + '</p>' + (hekler ? '<p class="hjelp">Vent med denne til den er tatt av vent.</p>' : '<div class="knapper"><button type="button" class="knapp knapp-hoved" data-gjor="fortsett">Ta av vent</button></div>');
       if (!V.steg[o.steg].gjor) return '<h2>' + V.steg[o.steg].skal + '</h2><p>Vent med denne til den er betalt.</p>';
@@ -130,7 +131,7 @@
       var p = o.priser, linje = function (t, n) { return '<div class="rad"><span>' + t + '</span><span>' + V.kr(n) + '</span></div>'; };
       return '<section class="lapp" id="prisen" data-plass="6"><h2>Kjøper og pris</h2><p><a href="mailto:' + encodeURIComponent(o.epost).replace('%40', '@') + '?subject=' + encodeURIComponent('Bestilling ' + o.nr) + '">' + esc(o.epost) + '</a></p>' +
         (p.brodering || p.frakt ? '<div class="prislinjer">' + linje('Hamster', p.hamster) + (o.brodering ? linje('Ordene på magen', p.brodering) : '') + linje('Frakt', p.frakt) + linje('<b>Til sammen</b>', p.sum) + '</div>' : '<p>' + V.kr(p.sum) + ', alt inkludert</p>') +
-        '<p class="hjelp">' + ({ test: 'Prøvebestilling. Ingen penger er trukket.', venter: 'Ikke betalt ennå.', betalt: 'Betalt.', refundert: 'Pengene er betalt tilbake.' }[o.betaling] || '') + '</p><div class="knapper">' + knapp('kopierKjoper', 'Kopier lenken til kjøperens side') + (av ? '' : knapp('epost', 'Rett opp e-posten')) + '</div></section>';
+        (o.betaling === 'betalt' || o.betaling === 'refundert' ? '<div class="bet-ordre" id="betalingen"></div>' : '<p class="hjelp">' + ({ test: 'Prøvebestilling. Ingen penger er trukket.', venter: 'Ikke betalt ennå.' }[o.betaling] || '') + '</p>') + '<div class="knapper">' + knapp('kopierKjoper', 'Kopier lenken til kjøperens side') + (av ? '' : knapp('epost', 'Rett opp e-posten')) + '</div></section>';
     }
     /* Gjelder meldingen fortsatt, kan den sendes en gang til. */
     function passer(type) { return type === 'avbestilt' ? av : !av && (/_adresse$/.test(type) ? !o.harAdresse : type !== 'sendt' || ferdig); }
@@ -151,6 +152,8 @@
       kort + '<div class="ordre-ark"><div>' + hamster + (hekler ? '' : '<section class="lapp" id="mottakeren" data-plass="2"><h2>Mottaker</h2>' + mottaker() + '</section>' + hilsen() + meldinger()) + logg + (hekler ? '' : pris()) + '</div><div></div></div>' +
       (kan ? '<div class="knapper ordre-bunn">' + (o.vent ? '' : '<button type="button" class="knapp" data-gjor="vent">Sett på vent</button>') + (o.frist ? '<button type="button" class="knapp" data-gjor="frist">Endre fristen</button>' : '') + '<button type="button" class="knapp knapp-farlig" data-gjor="avbestill">Avbestill</button></div>' : '') + '</div>';
     ordne(rot.querySelector('.ordre-ark'));
+
+    var bet = rot.querySelector('#betalingen'); if (bet) V.betalingOrdre(bet, o.id);
 
     // ---------- Det man kan gjøre ----------
     var vis = function (ny) { bygg(rot, ny, alle); return ny; };
@@ -238,7 +241,7 @@
           utfor: function (f) { if (!f.vent.trim()) { var e = new Error('Skriv noen ord, så de andre forstår hvorfor.'); e.felt = 'vent'; return Promise.reject(e); } return endre({ vent: f.vent }); } }).then(lagret('Satt på vent', { vent: '' }));
       },
       avbestill: function () {
-        return V.sporr({ tittel: 'Avbestille ' + o.nr + '?', tekst: 'Da skal den verken lages eller sendes. ' + (V.meg.epostGaarSelv ? 'Kjøperen får en e-post om det med en gang.' : 'En melding til kjøperen legges klar.') + (o.gjort.hekle ? ' Hamsteren er alt heklet og legges på hylla.' : ''), felt: [{ navn: 'grunn', ledetekst: 'Hvorfor? Kan stå tomt', maks: 200 }], ja: 'Avbestill', nei: 'Behold den', farlig: true,
+        return V.sporr({ tittel: 'Avbestille ' + o.nr + '?', tekst: 'Da skal den verken lages eller sendes. ' + (V.meg.epostGaarSelv ? 'Kjøperen får en e-post om det med en gang.' : 'En melding til kjøperen legges klar.') + (o.betaling === 'betalt' ? ' Pengene gis tilbake av seg selv etter noen minutter, og da kan den ikke tas opp igjen.' : '') + (o.gjort.hekle ? ' Hamsteren er alt heklet og legges på hylla.' : ''), felt: [{ navn: 'grunn', ledetekst: 'Hvorfor? Kan stå tomt', maks: 200 }], ja: 'Avbestill', nei: 'Behold den', farlig: true,
           utfor: function (f) { return V.api('avbestill', { id: o.id, grunn: f.grunn }); } }).then(function (ny) {
           if (!ny) return; vis(ny); if (her()) window.scrollTo(0, 0);
           V.si(o.nr + ' er avbestilt.' + (ny.paaHylla ? ' Hamsteren er nr. ' + ny.paaHylla + ' på hylla.' : ''), { angre: function () { GJOR.gjenopprett().catch(V.siFeil); } });

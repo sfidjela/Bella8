@@ -10,7 +10,7 @@ Tre deler, samme selskap og samme hamstere:
 
 Ingen hamstere er helt like. De som er laget, fotograferes og legges inn under «Laget» i Verkstedet, og kan vises på nettsidene.
 
-**Status:** Alt virker med prøvebestillinger. Betaling er slått av og kan ikke slås på fra Verkstedet. Prisen er 449 kr, alt inkludert.
+**Status:** Alt virker med prøvebestillinger. Betaling med Vipps er bygget og prøvd mot en etterligning, men slått av til Vipps er godkjent og koblet til. Prisen er 449 kr, alt inkludert.
 Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.html` og `personvern.html` er utkast med markerte felt.
 
 ## Hvor ting er
@@ -30,7 +30,7 @@ Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.htm
 | `supabase/` | Databasen og serverfunksjonen |
 | `netlify/edge-functions/` | Porten (kodelås og veien inn til lageret) og innholdet fra Verkstedet |
 | `docs/backend.md` | **Slik henger det sammen bak nettsidene**, og hvordan det kjøres og legges ut |
-| `docs/betalingsplan.md` | Plan for betaling, Vipps anbefalt |
+| `docs/betalingsplan.md` | Betaling med Vipps: hva eieren gjør, i rekkefølge |
 | `docs/produksjon-og-brodering.md`, `docs/kostnadsoverslag.md` | Produksjon, brodering, CE-merking og kostnader |
 | `products.json` | Produktfeed for søk og AI-assistenter |
 
@@ -48,6 +48,7 @@ Nettsiden ligger på http://localhost:4173 (kode: `hamster`), og Verkstedet på 
 | Prøve | Hva |
 |---|---|
 | `node tests/api.mjs <adresse> <kode>` | Reglene: pris, hvem som får se hva, hva som kan endres når |
+| `node tests/betaling.mjs [port]` | Betalingen, på serveren, begge nettsidene og i Verkstedet, mot en etterligning av Vipps. Starter alt selv |
 | `node tests/verksted.js <adresse> <kode>` | Verkstedet fra ny ordre til sendt pakke, på mobil og stor skjerm |
 | `node tests/smoke.js <adresse>`, `node tests/smoke-frekk.js <adresse>` | Begge nettsidene, hele veien fra forsiden til hilsenen |
 
@@ -65,7 +66,7 @@ Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lage
 ## Før dere åpner
 
 1. **Firma:** org.nr og kontaktopplysninger, under «Nettsidene» i Verkstedet. Da fylles de inn overalt.
-2. **Betaling:** avtale med Vipps, og koble den til etter `docs/betalingsplan.md`. Blir ikke slått på før den er godkjent.
+2. **Betaling:** avtale med Vipps, og følg `docs/betalingsplan.md`. Slås på i Verkstedet når alt er på plass.
 3. **CE-merking:** eierne har bestemt at hamsterne skal CE-merkes. Regn med test per modell (`docs/kostnadsoverslag.md`, del 5). Til det er gjort, står det «Pynt for voksne, ikke en leke» på nettsidene. Når merket er på plass, endres setningen i `index.html`, `vilkar.html`, `js/app.js` og `frekk/js/app.js`.
 4. **Juridisk:** kjøpsvilkår, angrerett for personlige varer og personvernerklæring må leses av en som kan det.
 5. **E-post og SMS:** Meldingene skrives ferdig i Verkstedet, og dere sender dem fra egen telefon og e-post. Skal de gå av seg selv, trengs en avsender (se `docs/backend.md`).

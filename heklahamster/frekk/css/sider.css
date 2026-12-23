@@ -98,9 +98,11 @@
 /* ---------- Følg saken ---------- */
 /* Hver målestrek er et steg i saken. To sting i rød tråd for hvert steg som er gjort. */
 .sak-vegg { min-height: 430px; }
+.sak-vegg.er-ubetalt { min-height: 178px; }     /* lav på mobil, så «Betal» synes uten å rulle */
 .sak-steg { position: absolute; inset: 62px 0 0; display: grid; grid-auto-rows: 1fr; }
 .sak-steg li { border-top: 5px solid var(--blekk); padding: 7px 0 0 48px; position: relative; line-height: 1.1; }
 .sak-steg li span { font-size: 1.05rem; } .sak-steg small { display: block; font-size: .9rem; margin-top: 2px; }
+.er-ubetalt .sak-steg li:nth-child(n+3) { display: none; }
 .sak-steg .er-gjort span { font-weight: 700; }
 .sak-steg .er-gjort::before, .sak-steg .er-gjort::after { content: ""; position: absolute; left: 17px; top: 23px; width: 12px; height: 5px; border-radius: 3px; background: var(--penn); rotate: 48deg; transform-origin: 100% 50%; }
 .sak-steg .er-gjort::after { left: 26px; top: 19px; width: 19px; rotate: -52deg; transform-origin: 0 50%; }
@@ -159,6 +161,7 @@
   .gr-side { display: grid; align-content: center; padding: 48px 5cqw; }
   .gr-side > * { width: 100%; }
   .sak .gr-side { justify-content: center; }
+  .sak-vegg.er-ubetalt .sak-steg li { display: block; }
   .sak-steg { inset: 84px 0 0; } .sak-steg li { padding: 12px 0 0 60px; } .sak-steg li span { font-size: 1.2rem; } .sak-steg small { font-size: 1rem; }
   .sak-steg .er-gjort::before { left: 23px; top: 27px; } .sak-steg .er-gjort::after { left: 32px; top: 23px; } .sak-steg .er-naa { padding-left: 20px; }
   .sak-ham { right: 2.5cqw; width: 31cqw; height: calc(100% - 100px); }

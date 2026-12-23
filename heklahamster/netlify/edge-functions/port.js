@@ -8,7 +8,7 @@ const API = 'https://wtfjeflnyuofarpopzjy.supabase.co/functions/v1/api/';
 const APENT = [
   /^\/(frekk\/)?(css|js|assets)\//, /^\/bilder\//, /^\/verksted(\/|$)/,
   /^\/(frekk\/)?(hilsen|adresse|bestilling|personvern)(\.html)?$/, /^\/(robots\.txt|favicon\.ico)$/,
-  /^\/api\/(hilsen|adresse|min|inn|ut|meg|invitasjon|verksted)(\/|$)/
+  /^\/api\/(hilsen|adresse|min|inn|ut|meg|invitasjon|verksted)(\/|$)/, /^\/api\/betaling\/(retur|ny)$/      // Vipps kan åpne en annen nettleser enn den kunden handlet i
 ];
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (t) => '&#' + t.charCodeAt(0) + ';');

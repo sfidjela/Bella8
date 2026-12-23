@@ -11,7 +11,7 @@ nettleser ──► Netlify (netlify/edge-functions/port.js: kodelås, opphav, �
 * **Ingenting er åpent.** Skjemaet `hh` vises ikke i Supabase sitt REST-grensesnitt, alle tabeller har radsikring uten åpninger, og serverfunksjonen svarer bare den som kjenner hemmeligheten `HH_DOR` (ligger hos Netlify, kontrollsummen i `hh.settings`).
 * **Nøkler i lenker** (hilsen, adresse, min bestilling) er 128 bit, står etter `#` og sendes i kroppen, så de ikke havner i logger.
 * **Hilsener er private.** Verkstedet ser bare at den finnes. Innholdet kan åpnes når mottakeren har meldt fra, bare av en eier, og det loggføres.
-* **Betaling er av.** Da blir alt prøvebestillinger (`TEST-101`), merket overalt. Innstillingen `betaling` kan ikke slås på fra verkstedet.
+* **Betaling er av.** Da blir alt prøvebestillinger (`TEST-101`), merket overalt. En eier slår den på under Nettsidene → Betaling når Vipps er koblet til (`docs/betalingsplan.md`).
 
 ## Kjøre lokalt
 
@@ -95,6 +95,21 @@ insert into hh.invites (code_hash, name, role, expires_at) values ('<kontrollsum
 **Netlify:** miljøvariablene `HH_KODE` (koden til nettsidene) og `HH_DOR` (hemmeligheten serverfunksjonen krever). Den dagen butikken åpner, legges `HH_APEN` med verdien `ja` inn også. Da er kodelåsen borte, og søkemotorene slipper til. Alle trer i kraft ved neste publisering. `sh tools/build-site.sh` lager `dist/` med bare det som skal ut.
 
 **E-post som går av seg selv:** legg `RESEND_API_KEY` og `EPOST_FRA` (`Heklahamster <hei@heklahamster.no>`) inn som hemmeligheter på serverfunksjonen. Da sendes e-postene med en gang, og SMS-ene sendes fortsatt for hånd.
+
+## Betaling
+
+Alt er i `07_betaling.sql`, `supabase/functions/api/vipps.js` og avsnittet «Betaling» i `app.js`. Er betaling av, brukes ingenting av det.
+
+* `hh.payments` er ett forsøk per rad. `hh.payment_jobs` er utboksen med `trekk` og `slipp`; en utløser på `hh.orders` fyller den når noe sendes eller avbestilles.
+* Rutene er `POST bestilling` (svarer med `betal` når kunden skal til Vipps), `POST betaling/retur {kode}`, `POST betaling/ny {nokkel}`, `POST vipps` (beskjeder, med signatur) og `POST betaling/sjekk` (jobben, med samme nøkkel som `rydd`).
+* I Verkstedet går handlingene som begynner på `betaling`, til `hh.payment_admin`: `betaling`, `betaling_koble`, `betaling_paa`, `betaling_av` og `betaling_tilbake` er for eiere, `betaling_ordre` og `betaling_igjen` også for verksted.
+* `08_betalingsjobb.sql` kjøres bare hos Supabase. Jobben går hvert tiende minutt, og vekker serveren bare når noe venter. Er vi koblet til Vipps, melder den seg minst én gang i timen (`betaling_jobb` i `hh.settings`). Gjør den ikke det, sier «I dag» fra, og ekte betaling kan ikke slås på.
+* `POST min` spør Vipps når kunden har et åpent forsøk. Svarer ikke Vipps, er `betaling.status` `uavklart`, og siden lover ingenting. De andre verdiene står i `hh.payment_buyer`.
+
+```sh
+node tools/lokal.mjs --port 4173 --vipps     # med en etterligning av Vipps på port 6173 (tools/vipps-etterligning.mjs)
+node tests/betaling.mjs 4246                 # alle prøvene. Starter alt selv
+```
 
 **Hver natt** kjører `hh-rydd` (pg_cron): sletter opplastinger som aldri ble brukt, personopplysninger som er eldre enn fristen, og prøver e-poster som ikke kom frem på nytt.
 

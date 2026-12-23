@@ -40,6 +40,7 @@
     HH.openLink(root, function () { return HH.store.getOrder(nokkel); }, function (o) { tegn(o, beskjed); }, 'Bestillingen din er trygg.');
   }
   window.addEventListener('hashchange', function () { hent(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) hent(); });     // tilbake fra Vipps
   hent();
 
   function dag(tid) {
@@ -52,13 +53,15 @@
   var STEG = [['sjekk', 'Vi sjekker bestillingen', 'Bestillingen er sjekket'], ['hekle', 'Hamsteren hekles', 'Hamsteren er heklet'],
     ['brodere', 'Ordene broderes', 'Ordene er brodert'], ['pakke', 'Den legges i silkepapir', 'Den er pakket'], ['sende', 'Den leveres til posten', 'Den er sendt']];
 
+  function status(o) { return (o.betaling || {}).status; }
   function overskrift(o, hvem) {
     var frist = o.frist && (o.prove ? 'En ekte bestilling ville blitt sendt senest ' : 'Den sendes senest ') + HH.dateText(o.frist) + '.';
     if (frist && !o.prove && o.frist < iDag()) frist = 'Vi er litt på etterskudd. Den sendes så snart den er ferdig.';
-    if (o.steg === 'avbestilt') return ['Den er avbestilt', 'Ingenting blir sendt, og hilsenen kan ikke åpnes lenger.'];
+    if (o.steg === 'avbestilt') return status(o) === 'aldri' ? ['Den ble ikke betalt', HH.paymentText(o)] : ['Den er avbestilt', ('Ingenting blir sendt, og hilsenen kan ikke åpnes lenger. ' + HH.paymentText(o)).trim()];
     if (o.slettet) return ['Den er sendt', 'Det er en stund siden, så vi har slettet navnet, adressen og ordene.'];
     if (o.steg === 'sendt') return ['Den er på vei til ' + hvem, 'Nå kan du bare glede deg til ' + hvem + ' åpner pakken.'];
-    if (o.steg === 'venter_betaling') return ['Den venter på betalingen', 'Vi begynner så snart den er i orden.'];
+    if (status(o) === 'uavklart') return ['Vi venter på svar fra Vipps', 'Godkjente du betalingen, er alt i orden, og du skal ikke betale en gang til. Vi spør igjen hele tiden, og sender kvitteringen på e-post når svaret kommer.'];
+    if (o.steg === 'venter_betaling') return ['Den er ikke betalt ennå', 'Vi har ikke fått noen betaling, og ingen penger er trukket. Bestillingen ligger her i et døgn, og vi begynner så snart den er betalt.'];
     if (o.venterAdresse) return ['Vi venter på adressen', hvem + ' har ikke svart ennå. ' + (o.prove ? 'En ekte bestilling ville blitt sendt' : 'Hamsteren sendes') + ' innen ' + cfg.shipWithinDays + (cfg.shipWithinDays === 1 ? ' virkedag' : ' virkedager') + ' etter at vi har fått adressen.'];
     return [{ sjekk: 'Vi har fått bestillingen', hekle: 'Nå hekles den', brodere: 'Nå broderes ordene', pakke: 'Nå pakkes den', sende: 'Den er klar til å reise' }[o.steg] || 'Den er i gode hender', frist || ''];
   }
@@ -73,14 +76,16 @@
     var p = HH.productOf(o.hamster.id, o.hamster.navn, o.hamster.bilde), hvem = o.mottaker.split(' ')[0], hode = overskrift(o, hvem);
     var steg = STEG.filter(function (s) { return s[0] !== 'brodere' || o.brodering; });
     var ferdig = steg.filter(function (s) { return o.gjort[s[0]]; }).length;
-    var eget = HH.safeImg(o.dittBilde), slutt = o.steg === 'avbestilt';
+    var eget = HH.safeImg(o.dittBilde), slutt = o.steg === 'avbestilt', ubetalt = o.steg === 'venter_betaling', uavklart = status(o) === 'uavklart', penger = slutt || ubetalt ? '' : HH.paymentText(o);
     var linje = function (t, v) { return '<div><dt>' + t + '</dt><dd>' + v + '</dd></div>'; };
     var hilsen = { tekst: 'Tekst', lyd: 'Lyd', video: 'Video' }[o.hilsen];      // bare hva slags den er, aldri hva den sier
 
     root.innerHTML = '<div class="min' + (slutt ? ' er-avbestilt' : '') + '">' +
       '<div class="min-topp"><h1 tabindex="-1">' + esc(hode[0]) + '</h1>' + (hode[1] ? '<p class="lead">' + esc(hode[1]) + '</p>' : '') +
-        (o.prove && !slutt ? '<p class="min-prove">Dette er en prøvebestilling. Ingen penger trekkes, og ingen hamster sendes.</p>' : '') +
+        (o.prove && !slutt ? '<p class="min-prove">Dette er en prøvebestilling' + (ubetalt ? ' i testmiljøet til Vipps. Ingen ekte' : '. Ingen') + ' penger trekkes, og ingen hamster sendes.</p>' : '') +
         '<p class="note min-beskjed" id="beskjed" role="status" tabindex="-1"' + (beskjed ? '' : ' hidden') + '>' + esc(beskjed || '') + '</p>' +
+        (uavklart ? '<div class="min-valg"><button class="btn btn-blaa btn-big" type="button" id="sjekkIgjen">Sjekk igjen</button></div>' : ubetalt ? '<div class="min-valg"><button class="btn btn-blaa btn-big" type="button" id="betal">Betal ' + Number(o.sum) + ' kr</button>' +
+          (HH.store.pendingOrder() === nokkel ? '<a class="link" href="index.html#fortsett">Endre bestillingen</a>' : '') + '</div><p class="err" id="betalErr" role="alert" hidden></p>' + (o.prove ? '' : '<p class="fineprint">Du betaler med Vipps. Pengene reserveres nå, og trekkes først når hamsteren er sendt.</p>') : '') +
         (o.steg === 'sendt' && o.sporing ? '<a class="btn btn-blaa btn-big" href="https://sporing.posten.no/sporing/' + encodeURIComponent(o.sporing) + '" target="_blank" rel="noopener noreferrer">Se hvor pakken er</a>' : '') +
       '</div>' +
       '<div class="min-bilde"><div class="min-ramme" style="--ferdig:' + (slutt ? 0 : Math.max(4, Math.round(ferdig / steg.length * 100))) + '" id="minRamme">' +
@@ -88,35 +93,32 @@
         (slutt ? '' : '<p class="min-bildetekst">' + (eget ? (hvem ? 'Dette er hamsteren til ' + esc(hvem) + '. ' : '') + 'Det finnes bare én av den.' : 'Omtrent slik. Hver hamster hekles for hånd, så den blir ikke helt lik.') + '</p>') +
       '</div>' +
       '<div class="min-resten">' +
-        (o.venterAdresse && o.adresseNokkel ? '<section class="min-del"><h2>' + (o.prove ? 'Når vi har åpnet, spør vi ' : 'Vi spør ') + esc(hvem) + ' på SMS</h2><p>' + (o.prove ? 'Til da kan du sende lenken selv. ' : 'Går det en stund uten svar, kan du sende lenken selv. ') + esc(hvem) + ' skriver adressen rett inn til oss.</p>' +
+        (o.venterAdresse && o.adresseNokkel && !ubetalt ? '<section class="min-del"><h2>' + (o.prove ? 'Når vi har åpnet, spør vi ' : 'Vi spør ') + esc(hvem) + ' på SMS</h2><p>' + (o.prove ? 'Til da kan du sende lenken selv. ' : 'Går det en stund uten svar, kan du sende lenken selv. ') + esc(hvem) + ' skriver adressen rett inn til oss.</p>' +
           HH.copyField('addrLink', HH.store.addressUrl(o.adresseNokkel), 'Kopier lenken') + '</section>' : '') +
-        (slutt ? '' : '<ol class="min-steg">' + steg.map(function (s) {
+        (slutt || ubetalt ? '' : '<ol class="min-steg">' + steg.map(function (s) {
           var gjort = o.gjort[s[0]], naa = o.steg === s[0];
           return '<li class="' + (gjort ? 'er-gjort' : naa ? 'er-naa' : '') + '"' + (naa ? ' aria-current="step"' : '') + '><b>' + (gjort ? s[2] : s[1]) + '</b>' + (gjort ? '<span>' + dag(gjort) + '</span>' : naa ? '<span>Her er vi nå</span>' : '') + '</li>';
         }).join('') + '</ol>') +
-        (o.kanEndreOrd || o.kanEndreAdresse || o.kanAvbestille ? '<section class="min-del" id="endre"><h2>Vil du endre noe?</h2>' +
+        (!ubetalt && (o.kanEndreOrd || o.kanEndreAdresse || o.kanAvbestille) ? '<section class="min-del" id="endre"><h2>Vil du endre noe?</h2>' +
           '<div class="min-valg">' +
             (o.kanEndreOrd ? '<button class="btn" type="button" data-aapne="ordSkjema" aria-expanded="false">' + (o.brodering ? 'Endre ordene' : 'Skriv ord på magen') + '</button>' : '') +
             (o.kanEndreAdresse ? '<button class="btn" type="button" data-aapne="adrSkjema" aria-expanded="false">' + (o.venterAdresse ? 'Skriv adressen selv' : 'Rett adressen') + '</button>' : '') +
             (o.kanAvbestille ? '<button class="link" type="button" data-aapne="avbSkjema" aria-expanded="false">Avbestill</button>' : '') + '</div>' +
-          (o.kanEndreOrd ? ordSkjema(o) : '') + (o.kanEndreAdresse ? adrSkjema(o, hvem) : '') + (o.kanAvbestille ? avbSkjema() : '') +
+          (o.kanEndreOrd ? ordSkjema(o) : '') + (o.kanEndreAdresse ? adrSkjema(o, hvem) : '') + (o.kanAvbestille ? avbSkjema(o) : '') +
           '<p class="fineprint">' + (o.kanEndreOrd && o.brodering ? 'Ordene kan endres til de er brodert. ' : '') + (o.kanEndreAdresse ? 'Adressen kan rettes til hamsteren er pakket.' : '') + '</p></section>' : '') +
-        '<div class="vaskelapp min-lapp"><dl>' + linje('Bestilling', esc(o.nr)) + linje('Bestilt', dag(o.bestilt)) + (o.slettet ? '' : linje('Til', esc(o.mottaker) + (o.adresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : ''))) + (o.slettet ? '' : linje('På magen', o.brodering ? '«' + esc(o.brodering) + '»' : 'Ingen ord')) + (hilsen ? linje('Hilsen', hilsen) : '') + linje('Pris', Number(o.sum) + ' kr') + '</dl></div>' +
+        '<div class="vaskelapp min-lapp"><dl>' + linje('Bestilling', esc(o.nr)) + linje('Bestilt', dag(o.bestilt)) + (o.slettet ? '' : linje('Til', esc(o.mottaker) + (o.adresse ? '<br>' + esc(o.adresse) + '<br>' + esc(o.postnr) + ' ' + esc(o.sted) : ''))) + (o.slettet ? '' : linje('På magen', o.brodering ? '«' + esc(o.brodering) + '»' : 'Ingen ord')) + (hilsen ? linje('Hilsen', hilsen) : '') + linje('Pris', Number(o.sum) + ' kr') + (penger ? linje('Betaling', esc(penger)) : '') + '</dl></div>' +
         (cfg.company && cfg.company.epost ? '<p class="fineprint">Lurer du på noe? Skriv til <span data-firma="epost"></span>, og ta med nummeret ' + esc(o.nr) + '.</p>' : '') +
       '</div></div>';
     HH.broder(root); HH.applyCompany(root);
     kobleTil(o);
     // Fokus følger med, så skjermlesere får vite at endringen gikk gjennom.
     if (beskjed) { $('beskjed').scrollIntoView({ block: 'center', behavior: 'instant' }); $('beskjed').focus({ preventScroll: true }); }
-    if (slutt) { glemKvittering(); if (beskjed === '') root.querySelector('h1').focus(); }
+    HH.store.syncReceipt(nokkel, o);      // så kvitteringen på forsiden ikke viser gamle ord
+    if (slutt) { glemSist(); if (beskjed === '') root.querySelector('h1').focus(); }
   }
-  // Er den avbestilt, skal forsiden verken vise kvitteringen eller knappen hit.
-  function glemKvittering() {
-    try {
-      var k = JSON.parse(sessionStorage.getItem('hh_kvittering')), s = JSON.parse(sessionStorage.getItem('hh_sist'));
-      if (k && k.order.orderToken === nokkel) sessionStorage.removeItem('hh_kvittering');
-      if (s && s.lenke === HH.store.orderUrl(nokkel)) sessionStorage.removeItem('hh_sist');
-    } catch (e) { /* privat modus */ }
+  // Er den avbestilt, skal forsiden ikke ha en knapp hit.
+  function glemSist() {
+    try { var s = JSON.parse(sessionStorage.getItem('hh_sist')); if (s && s.lenke === HH.store.orderUrl(nokkel)) sessionStorage.removeItem('hh_sist'); } catch (e) { /* privat modus */ }
   }
 
   function ordSkjema(o) {
@@ -137,8 +139,8 @@
       '<p class="err" id="adrErr" role="alert" hidden></p>' +
       '<div class="min-valg"><button class="btn btn-blaa" type="submit">Lagre adressen</button><button class="btn btn-ghost" type="button" data-lukk>Ikke endre</button></div></form>';
   }
-  function avbSkjema() {
-    return '<form class="min-skjema note" id="avbSkjema" hidden><p><b>Vil du avbestille hamsteren?</b> Da lager vi den ikke, og hilsenen slutter å virke. Det kan ikke gjøres om.</p>' +
+  function avbSkjema(o) {
+    return '<form class="min-skjema note" id="avbSkjema" hidden><p><b>Vil du avbestille hamsteren?</b> Da lager vi den ikke, og hilsenen slutter å virke. Det kan ikke gjøres om.' + HH.cancelText(o) + '</p>' +
       '<p class="err" id="avbErr" role="alert" hidden></p>' +
       '<div class="min-valg"><button class="btn" type="submit">Ja, avbestill</button><button class="btn btn-blaa" type="button" data-lukk>Nei, behold den</button></div></form>';
   }
@@ -153,7 +155,22 @@
     $('ordLapp').textContent = tekst; HH.broder($('ordLapp'));
   }
 
+  /* Vipps svarte ikke. Spør igjen hvert tiende sekund så lenge siden er fremme, og tegn på nytt først når noe er nytt. */
+  function sporIgjen() {
+    var min = ordre;
+    setTimeout(function () {
+      if (ordre !== min) return;
+      if (document.hidden) { sporIgjen(); return; }
+      HH.store.getOrder(nokkel).then(function (o) { if (ordre !== min) return; if (o && status(o) !== 'uavklart') tegn(o); else sporIgjen(); }, sporIgjen);
+    }, 10000);
+  }
   function kobleTil(o) {
+    if ($('sjekkIgjen')) { sporIgjen(); $('sjekkIgjen').addEventListener('click', function () { hent(); }); }
+    if ($('betal')) $('betal').addEventListener('click', function () {
+      var b = $('betal'), tekst = b.textContent; b.disabled = true; b.textContent = 'Åpner Vipps …'; feil('betal', '');
+      HH.store.payAgain(nokkel).then(function (r) { if (r.betal) location.assign(r.betal); else hent('Den er betalt. Takk.'); },
+        function (e) { if (e.kode === 'for_sent') { hent(e.message); return; } b.disabled = false; b.textContent = tekst; feil('betal', e.message.replace('Det du har skrevet, er trygt. ', '')); });
+    });
     function lukk(fokus) {
       root.querySelectorAll('.min-skjema').forEach(function (s) { s.hidden = true; });
       root.querySelectorAll('[data-aapne]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });

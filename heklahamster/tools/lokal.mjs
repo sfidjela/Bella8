@@ -1,7 +1,8 @@
 // Kjører hele Heklahamster lokalt: nettsidene slik Netlify serverer dem, API-et, og en liten etterligning av Supabase.
 //   npm i --prefix tools        (én gang)
 //   sh tools/lokal-pg.sh        (starter en egen Postgres på port 5439)
-//   node tools/lokal.mjs --port 4173 [--rot dist] [--behold] [--apen]      (--apen: uten kodelås, slik det blir når butikken åpner)
+//   node tools/lokal.mjs --port 4173 [--rot dist] [--behold] [--apen] [--vipps [drift]]
+// --apen: uten kodelås, slik det blir når butikken åpner. --vipps: en etterligning av Vipps på port + 2000, og nøkler til den (tools/vipps-etterligning.mjs).
 // Nettsiden: http://localhost:4173 (kode: hamster). Første eier lages på lenken som skrives ut.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ const oppsett = crypto.randomBytes(16).toString('hex');
 if (ny) {
   await sql.unsafe(fs.readFileSync(HER + '/lokal.sql', 'utf8'));
   const mappe = path.resolve(HER, '../supabase/migrations');
-  for (const f of fs.readdirSync(mappe).sort()) if (!/nattjobb/.test(f)) await sql.unsafe(fs.readFileSync(path.join(mappe, f), 'utf8'));
+  for (const f of fs.readdirSync(mappe).sort()) if (!/jobb\.sql$/.test(f)) await sql.unsafe(fs.readFileSync(path.join(mappe, f), 'utf8'));
   await sql`update hh.settings set value = ${sql.json(sha(env.HH_DOR))} where key = 'dor'`;
   await sql`update hh.settings set value = ${sql.json(NETT)} where key = 'nettsted'`;
 }
@@ -39,9 +40,15 @@ await sql`insert into hh.invites (code_hash, name, role, expires_at) values (${s
 
 // ---------- Etterligning av Supabase: filer, passord og serverfunksjonen ----------
 const { lagApp, supabaseLager, supabaseAuth } = await import(pathToFileURL(path.resolve(HER, '../supabase/functions/api/app.js')));
+let betaling = {};
+if (arg('vipps', false)) {
+  const { startVipps, PROVENOKLER } = await import('./vipps-etterligning.mjs'), { vippsFraMiljo } = await import(pathToFileURL(path.resolve(HER, '../supabase/functions/api/vipps.js')));
+  const { base } = await startVipps({ port: PORT + 2000, varsle: (...t) => console.error(...t) }), n = { ...PROVENOKLER, VIPPS_MILJO: arg('vipps') === 'drift' ? 'drift' : 'test' };
+  betaling = { ...vippsFraMiljo((k) => n[k] || '', { base, frist: 3000 }), adresse: SB + '/functions/v1/api/' };
+}
 const post = [];   // e-postene som ville gått ut. Skrives ut på /_post
 const app = lagApp({ sql, lager: supabaseLager(SB, NOKKEL), auth: supabaseAuth(SB, NOKKEL), epost: arg('epost', false) ? async (m) => { post.push(m); } : null,
-  senere: (p) => Promise.resolve(p).catch((e) => console.error('epost', e.message)) });
+  ...betaling, senere: (p) => Promise.resolve(p).catch((e) => console.error('senere', e.message)) });
 const filer = new Map(), signert = new Map();
 const signer = (hva) => { const t = crypto.randomBytes(12).toString('hex'); signert.set(t, hva); return t; };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };

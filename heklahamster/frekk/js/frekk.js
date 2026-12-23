@@ -219,26 +219,6 @@ HH.zipField = function (zip, tips, onCity) {
     });
   });
 };
-/* Kvitteringen ligger i fanen til fanen lukkes, så den tåler ny lasting og Tilbake. Ikke lenger enn det:
-   deler man maskin med den som skal overraskes, skal ingenting stå der dagen etter. */
-HH.sak = (function () {
-  var KEY = 'hh_kvittering-frekk', mem = null, blocked = false;      // mem: reserve når nettleseren blokkerer lagring
-  function les() { try { return JSON.parse(sessionStorage.getItem(KEY)) || (blocked ? mem : null); } catch (e) { return mem; } }
-  function husk(k) {
-    mem = k;
-    try { if (k) sessionStorage.setItem(KEY, JSON.stringify(k)); else sessionStorage.removeItem(KEY); } catch (e) { blocked = true; }
-  }
-  return { les: les, husk: husk,
-    /* «Følg saken» vet mer enn kvitteringen. Er saken henlagt, er det ingen kvittering å gå tilbake til. */
-    oppdater: function (token, o) {
-      var k = les(); if (!k || k.order.orderToken !== token) return;
-      if (o.steg === 'avbestilt') return husk(null);
-      k.order.embroidery = o.brodering; k.order.recipient.name = o.mottaker; k.order.dueDate = o.frist;
-      if (!o.venterAdresse) k.order.addressToken = '';
-      husk(k);
-    } };
-})();
-
 /* ---------- Sidene man kommer til fra en lenke (hilsen, adresse, følg saken) ---------- */
 /* Når det ikke er noen der: den tomme veggen, med omrisset fra «Her er det en ledig plass». */
 HH.nobody = function (title, text, button) {

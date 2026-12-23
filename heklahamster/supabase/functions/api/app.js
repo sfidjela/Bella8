@@ -1,6 +1,8 @@
 // Heklahamster – serverfunksjonen «api». Tynn med vilje: reglene ligger i databasen (supabase/migrations).
 // Her: hvem spør, hvor ofte, og filer. Samme kode kjører hos Supabase (index.ts) og lokalt (tools/lokal.mjs).
 
+import { ekteBeskjed, tall, VippsFeil } from './vipps.js';
+
 const MIME = { lyd: /^audio\/[\w.+-]+$/, video: /^video\/[\w.+-]+$/ };
 const MAKS = { lyd: 10 * 1024 * 1024, video: 50 * 1024 * 1024 };
 const BILDE = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
@@ -23,11 +25,12 @@ const sjekkOrd = (inn) => {
   if (EMOJI.test(String(inn.brodering ?? ''))) throw new Feil(400, 'emoji', 'Nålen kan bokstaver, tall og tegn, men ikke emoji. Legg dem i hilsenen.', 'brodering');
   if (tegn(inn.brodering) > ORD_MAKS) throw new Feil(400, 'for_langt', `Det er plass til ${ORD_MAKS} tegn på magen.`, 'brodering');
 };
-const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409, endret: 409, opptatt: 409, besvart: 409 };
+const STATUS = { logg_inn: 401, ingen_tilgang: 403, finnes_ikke: 404, lenke: 404, pris_endret: 409, for_sent: 409, rekkefolge: 409, stengt: 409, i_bruk: 409, endret: 409, opptatt: 409, besvart: 409, alt_betalt: 409, refundert: 409, betaling: 503 };
 
 /** sql: postgres.js. lager: filene. auth: passordene. epost: null til en avsender er koblet til.
- * @param {{ sql: any, lager: any, auth: any, epost?: ((m: any) => Promise<void>) | null, senere?: (p: Promise<unknown>) => Promise<unknown> }} deler */
-export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
+ * vipps: null til nøklene er lagt inn. nokler: hvilke som er på plass. adresse: der Vipps når denne funksjonen utenfra.
+ * @param {{ sql: any, lager: any, auth: any, epost?: ((m: any) => Promise<void>) | null, vipps?: any, nokler?: any, adresse?: string, senere?: (p: Promise<unknown>) => Promise<unknown> }} deler */
+export function lagApp({ sql, lager, auth, epost = null, vipps = null, nokler = null, adresse = '', senere = (p) => p }) {
   const kall = async (rad) => { const r = await rad; return r[0]?.r ?? null; };
   // To som tar i de samme bestillingene samtidig, kan låse hverandre. Da stopper databasen den ene uten å endre noe, og den kan prøves på nytt.
   const igjen = (jobb) => jobb().catch((e) => { if (e.code !== '40P01') throw e; return jobb(); });
@@ -54,6 +57,67 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     return h;
   };
 
+  // ---------- Betaling. En bestilling er betalt bare når vi selv har spurt Vipps. ----------
+  /* uavklart: kunden kan ha godkjent et forsøk vi ikke har fått svar om. Da kan vi ikke love at ingenting er trukket. */
+  const nede = (uavklart) => new Feil(503, 'vipps', 'Vi får ikke kontakt med Vipps akkurat nå. Bestillingen din er lagret' + (uavklart ? '. Godkjente du betalingen, er alt i orden, og du skal ikke betale en gang til. Hvis ikke, prøver du igjen om litt.' : ', og ingen penger er trukket. Prøv igjen om litt.'));
+  async function sporVipps(ref) {
+    let s;
+    try { s = await vipps.hent(ref); } catch (e) { if (e.status === 404) await sql`select hh.payment_unknown(${ref})`; throw e; }
+    const t = tall(s), status = await kall(sql`select hh.payment_seen(${ref}, ${sql.json(t)}) as r`);
+    return { ...t, url: s.redirectUrl, status };
+  }
+  /* Adressen kunden skal til for å betale, eller null når den alt er betalt. */
+  async function betal(nokkel) {
+    const miljo = vipps?.miljo || '', a = await kall(sql`select hh.payment_open(${nokkel}, ${miljo}) as r`);
+    if (a.betalt) return null;
+    try {
+      for (const f of a.apne) {      // står det et forsøk åpent, brukes det. Da kan ingen godkjenne to.
+        const s = await sporVipps(f.ref);
+        if (s.status === 'betalt') return null;
+        if (s.state === 'CREATED' && f.fersk && f.url) return f.url;
+      }
+      const kode = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const n = await kall(sql`select hh.payment_new(${nokkel}, ${miljo}, ${kode}) as r`);
+      const v = await vipps.opprett({ ref: n.ref, ore: n.ore, retur: n.retur, tekst: 'Heklahamster ' + n.nr });
+      if (!/^https?:\/\//.test(v?.redirectUrl || '')) throw new VippsFeil('Vipps ga oss ingen betalingsside');
+      await sql`select hh.payment_created(${n.ref}, ${v.redirectUrl})`;
+      return v.redirectUrl;
+    } catch (e) { if (!(e instanceof VippsFeil)) throw e; console.error('vipps', e.message); throw nede(a.apne.length > 0); }
+  }
+  /* Trekk eller slipp. Spør alltid først, så det som alt er gjort, ikke gjøres en gang til. */
+  async function gjorJobb(j) {
+    let s = await sporVipps(j.ref);
+    const noter = async (r) => { if (!r?.aggregate) return; const t = tall(r); await sql`select hh.payment_seen(${j.ref}, ${sql.json(t)})`; s = t; };
+    if (j.type === 'trekk') {
+      if (s.trukket < j.ore) {
+        if (s.reservert - s.sluppet < j.ore) throw new VippsFeil('Reservasjonen er borte hos Vipps', 400);
+        if (!await kall(sql`select hh.job_ok(${j.id}::uuid) as r`)) return;
+        await noter(await vipps.trekk(j.ref, j.ore));
+      }
+      if (s.trukket < j.ore) throw new VippsFeil('Vipps har ikke bekreftet trekket ennå');
+      return;
+    }
+    if (s.trukket > s.tilbake) await noter(await vipps.tilbake(j.ref, s.trukket - s.tilbake));
+    if (s.reservert - s.trukket - s.sluppet > 0) await noter(await vipps.slipp(j.ref));
+    if (s.reservert - s.sluppet - s.tilbake > 0) throw new VippsFeil('Vipps har ikke bekreftet det ennå');
+  }
+  async function gjorJobber() {      // fem om gangen til det er tomt, men ikke mer enn 20 sekunder. Resten tas neste gang.
+    const slutt = Date.now() + 20000; let n = 0, jobber;
+    do {
+      jobber = await kall(sql`select hh.jobs_take(${vipps.miljo}) as r`) || [];
+      for (const j of jobber) {
+        const feil = await gjorJobb(j).then(() => null, (e) => e?.message || String(e));
+        if (feil) console.error('betaling', j.type, j.ref, feil);
+        await sql`select hh.job_done(${j.id}::uuid, ${feil})`; n++;
+      }
+    } while (jobber.length && Date.now() < slutt);
+    return n;
+  }
+  const kreverRydd = async (req) => {
+    const n = req.headers.get('x-hh-rydd') || '';
+    if (n.length < 20 || !await kall(sql`select (hh.setting('rydd') #>> '{}') = ${n} as r`)) throw new Feil(403, 'ingen_tilgang', 'Nei.');
+  };
+
   const ruter = {
     // ---------- Nettsidene ----------
     'GET innhold': async ({ url }) => svar(await kall(sql`select hh.public_content(${url.searchParams.get('side') === 'frekk' ? 'frekk' : 'varm'}) as r`)),
@@ -71,9 +135,43 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       // Romslig: en hel gjeng kan sitte på samme nett.
       await brems(ip, 'bestill', 60, 600, 'Det er mange som bestiller fra dette nettet akkurat nå. Vent ti minutter, eller bruk mobilnettet.');
       sjekkOrd(inn);
-      const r = await kall(sql`select hh.place_order(${sql.json(inn)}) as r`);
+      const r = await kall(sql`select hh.place_order(${sql.json({ ...inn, betalingsmiljo: vipps?.miljo || '' })}) as r`);
+      if (r.ubetalt) {
+        const url = await betal(r.bestillingNokkel);
+        if (url) return svar({ ...r, betal: url }, 201);
+        delete r.ubetalt;
+      }
       senere(sendEpost());
       return svar(r, 201);
+    },
+    'POST betaling/retur': async ({ ip, inn }) => {
+      await brems(ip, 'les', 120, 600);
+      const kode = String(inn.kode || ''), hent = () => kall(sql`select hh.payment_return(${kode}) as r`);
+      let r = await hent(), status = 'venter';
+      if (!r) throw new Feil(404, 'lenke', 'Lenken fra Vipps gjelder ikke lenger.');
+      if (r.slutt) status = 'avbrutt';
+      else if (!r.betalt && vipps) {
+        status = await sporVipps(r.ref).then((s) => s.status, (e) => { if (!(e instanceof VippsFeil)) throw e; return 'venter'; });
+        if (status === 'betalt') { r = await hent(); senere(sendEpost()); }
+      }
+      return svar(r.betalt ? { status: 'betalt', kvittering: r.kvittering } : { status, nokkel: r.nokkel, side: r.side });
+    },
+    'POST betaling/ny': async ({ ip, inn }) => {
+      await brems(ip, 'betal', 20, 600);
+      const url = await betal(String(inn.nokkel || ''));
+      senere(sendEpost());
+      return svar(url ? { betal: url } : { betalt: true });
+    },
+    /* Jobben hvert tiende minutt: spør om forsøk vi ikke har hørt noe om, og gjør det som står i utboksen. */
+    'POST betaling/sjekk': async ({ req }) => {
+      await kreverRydd(req);
+      if (!vipps) return svar({ spurt: 0, gjort: 0 });      // da melder den seg ikke, og «I dag» sier fra
+      await sql`insert into hh.settings (key, value) values ('betaling_jobb', to_jsonb(now())) on conflict (key) do update set value = excluded.value, updated_at = now()`;
+      const refs = await kall(sql`select hh.payments_waiting(${vipps.miljo}) as r`);
+      for (const ref of refs) await sporVipps(ref).catch((e) => console.error('vipps', ref, e.message));
+      const gjort = await gjorJobber();
+      await sendEpost();
+      return svar({ spurt: refs.length, gjort });
     },
 
     // ---------- Mottakeren. Nøkkelen sendes i kroppen, aldri i adressen, så den ikke havner i logger. ----------
@@ -103,8 +201,15 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     // ---------- Kjøperen ----------
     'POST min': async ({ ip, inn }) => {
       await brems(ip, 'les', 600, 600);
-      const r = await kall(sql`select hh.buyer_view(${String(inn.nokkel || '')}) as r`);
+      const nokkel = String(inn.nokkel || ''), hent = () => kall(sql`select hh.buyer_view(${nokkel}) as r`);
+      let r = await hent();
       if (!r) throw new Feil(404, 'lenke', 'Vi fant ikke bestillingen.');
+      const apne = r.betaling?.status === 'ubetalt' ? await kall(sql`select hh.payment_refs(${nokkel}) as r`) : [];
+      if (apne.length) {      // kunden kan ha godkjent uten at vi har hørt det. Vipps svarer 404 når forsøket aldri kom frem.
+        const svarte = await Promise.all(apne.map((ref) => vipps ? sporVipps(ref).then(() => true, (e) => { if (!(e instanceof VippsFeil)) throw e; return e.status === 404; }) : false));
+        r = await hent();
+        if (r.betaling.status === 'ubetalt' && svarte.includes(false)) r.betaling.status = 'uavklart'; else senere(sendEpost());
+      }
       return svar(r);
     },
     'POST min/endre': async ({ ip, inn }) => {
@@ -151,9 +256,9 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     },
 
     'POST rydd': async ({ req }) => {
-      const n = req.headers.get('x-hh-rydd') || '';
-      if (n.length < 20 || !await kall(sql`select (hh.setting('rydd') #>> '{}') = ${n} as r`)) throw new Feil(403, 'ingen_tilgang', 'Nei.');
+      await kreverRydd(req);
       const r = await kall(sql`select hh.tidy() as r`);
+      if (vipps) r.slettFiler.push(...(await kall(sql`select hh.payment_tidy() as r`)).slettFiler);
       await slettFiler(r.slettFiler);
       await sendEpost();
       return svar({ slettet: r.slettFiler.length });
@@ -166,7 +271,46 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
     return svar({ ...await kall(sql`select hh.me(${okt}) as r`), epostGaarSelv: !!epost }, 200, { 'x-hh-okt': okt });
   }
 
+  /* Beskjed fra Vipps. Ingen dør her, bare signaturen. Vi stoler ikke på innholdet: det er bare en grunn til å spørre. */
+  async function beskjed(req) {
+    const h = req.headers;
+    if (!vipps || Number(h.get('content-length') || 0) > 20000) throw new Feil(404, 'finnes_ikke', 'Finnes ikke.');
+    await brems(await spor('vipps' + (h.get('x-forwarded-for') || '').split(',')[0]), 'vipps', 300, 600);
+    const kropp = await req.text(), k = await kall(sql`select hh.hook_get() as r`);
+    if (kropp.length > 20000 || !k || k.miljo !== vipps.miljo || !await ekteBeskjed({ hoder: h, kropp, url: k.url, hemmelighet: k.hemmelighet })) throw new Feil(401, 'signatur', 'Nei.');
+    let ref = ''; try { ref = String(JSON.parse(kropp).reference || ''); } catch { /* tom */ }
+    if (/^[\w-]{8,64}$/.test(ref) && await kall(sql`select exists (select 1 from hh.payments where ref = ${ref}) as r`)) senere(sporVipps(ref).then(sendEpost));
+    return svar({ ok: true });
+  }
+
+  /* «Koble til Vipps»: henter tilgangsnøkkel, og melder oss på beskjedene. Gamle påmeldinger til samme adresse tas bort. */
+  async function koble() {
+    try {
+      await vipps.prov();
+      const url = adresse + 'vipps', gamle = (await vipps.beskjeder()).filter((b) => b.url === url);
+      const ny = await vipps.meldPa(url).catch(async (e) => {      // er det fullt hos Vipps, må de gamle bort først
+        if (!gamle.length || !e.fast) throw e;
+        for (const b of gamle.splice(0)) await vipps.meldAv(b.id);
+        return vipps.meldPa(url);
+      });
+      await sql`select hh.hook_save(${vipps.miljo}, ${vipps.msn}, ${ny.id}, ${url}, ${ny.secret})`;
+      for (const b of gamle) await vipps.meldAv(b.id).catch(() => {});
+    } catch (e) {
+      if (!(e instanceof VippsFeil)) throw e;
+      throw new Feil(502, 'vipps', e.status === 401 || e.status === 403 ? 'Vipps kjenner ikke igjen nøklene. Se at alle fire er fra samme salgssted, og at de hører til ' + (vipps.miljo === 'test' ? 'testmiljøet.' : 'drift, ikke test.') : 'Det gikk ikke å koble til. ' + e.message + '.');
+    }
+  }
+  async function betaling(handling, { okt, inn }) {
+    const server = { klar: !!vipps, miljo: nokler?.miljo || 'test', miljoGyldig: nokler?.gyldig !== false, nokler: nokler?.har || {}, msn: vipps?.msn || '', epost: !!epost };
+    const be = (h) => kall(sql`select hh.payment_admin(${okt}, ${h}, ${sql.json(inn)}, ${sql.json(server)}) as r`);
+    let r = await be(handling);
+    if (handling === 'betaling_koble') { await koble(); r = await be('betaling'); }
+    if (['betaling_tilbake', 'betaling_igjen'].includes(handling) && vipps) { await gjorJobber(); r = await be('betaling_ordre'); }
+    return svar(r);
+  }
+
   async function verksted(handling, { okt, inn }) {
+    if (/^betaling(_|$)/.test(handling)) return betaling(handling, { okt, inn });
     if (handling === 'bilde') {        // plass til et nytt bilde i den åpne bøtta
       const meg = okt && await kall(sql`select hh.me(${okt}) as r`);
       if (!meg) throw new Feil(401, 'logg_inn', 'Du er logget ut. Logg inn igjen.');
@@ -187,7 +331,8 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
   return async function app(req) {
     const url = new URL(req.url), sti = url.pathname.replace(/^.*?\/api\//, '').replace(/\/+$/, '');
     try {
-      const rydd = sti === 'rydd';
+      if (sti === 'vipps' && req.method === 'POST') return await beskjed(req);
+      const rydd = sti === 'rydd' || sti === 'betaling/sjekk';      // jobbene har sin egen nøkkel
       if (!rydd && !await kall(sql`select hh.door_ok(${req.headers.get('x-hh-dor') || ''}) as r`)) throw new Feil(403, 'ingen_tilgang', 'Bruk nettsiden.');
       let inn = {};
       if (req.method === 'POST') {

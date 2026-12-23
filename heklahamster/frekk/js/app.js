@@ -40,12 +40,13 @@
   var mediaUrls = { lyd: '', video: '' };
   var lastOrder = null, closedReceipt = null;      // kvitteringen som vises, og den som er lukket og ligger bak stripa på forsiden
   var flowOpen = false;
+  var waiting = false;     // vi spør Vipps om betalingen, og siste steg viser det
 
   // En ny sak får ny referanse først når kunden begynner på den. Til da kan ikke samme kladd i en annen fane bli en bestilling til.
   var brandNew = !saved;
   function save() { if (brandNew) { brandNew = false; HH.store.clearDraft(); } HH.store.saveDraft(state); updateResume(); }
 
-  HH.store.loadDraftMedia().then(function (file) {
+  var mediaReady = HH.store.loadDraftMedia().then(function (file) {
     if (file && (state.greetType === 'lyd' || state.greetType === 'video')) {
       media[state.greetType] = file;
       renderMedia(state.greetType);
@@ -284,7 +285,7 @@
   }
   // skipHistory: nettleseren har allerede gått tilbake (popstate).
   function closeFlow(skipHistory) {
-    if (state.step === 4) shelveReceipt();
+    if (waiting) { waiting = false; state.step = onward(); HH.store.forgetReturn(); } else if (state.step === 4) shelveReceipt();
     flowOpen = false;
     $('flow').hidden = true;
     $('site').removeAttribute('inert');
@@ -321,7 +322,7 @@
   function go(step, opts) {
     opts = opts || {};
     if (step > 1 && step < 4 && !HH.product(state.product)) step = 1;   // ikke valgt, eller tatt ut av butikken underveis
-    if (step === 4 && !lastOrder) step = 3;
+    if (step === 4 && !lastOrder && !waiting) step = 3;
     // Ingen vei til steg 3 går utenom sjekken av steg 2, heller ikke steglinja eller fram-knappen.
     var missing = step === 3 && !step2Ok();
     if (missing || (step === 3 && closed() && state.step !== 3)) step = 2;
@@ -713,7 +714,8 @@
     fields3.forEach(function (f) { $(f[0]).value = state[f[0]]; });
     $('toPhone').value = state.toPhone; $('toZipNote').textContent = '';
     syncAddrMode(); renderSummary(); say('');
-    $('payNote').hidden = cfg.paymentEnabled;
+    if (cfg.paymentEnabled) $('payNote').textContent = cfg.paymentTest ? 'Dette er en prøvebestilling i testmiljøet til Vipps. Ingen ekte penger trekkes, og ingen hamster sendes. Du trenger testappen til Vipps for å betale.'
+      : 'Du betaler med Vipps. Pengene reserveres nå, og trekkes først når hamsteren er sendt.';
   }
   function renderSummary() {
     var p = HH.product(state.product), pr = HH.priceOf(state), ask = state.addrMode === 'spor';
@@ -766,20 +768,18 @@
   }
 
   // Lukkes vinduet mens saken åpnes, går bestillingen gjennom uten at kunden får vite det. Derfor er alle dører låst imens.
-  var busy = false;
-  window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+  var busy = false, leaving = false;
+  window.addEventListener('beforeunload', function (e) { if (busy && !leaving) { e.preventDefault(); e.returnValue = ''; } });
   function pay() {
     if (busy) return;
-    if (cfg.paymentEnabled) {
-      // Her kobles Vipps/Stripe på: opprett ordrekladd på server, send kunden til betaling,
-      // og vis bekreftelsen først når betalingen er bekreftet av betalingsleverandøren.
-      say('Betalingsløsningen er ikke konfigurert.');
-      return;
-    }
     busy = true; say(''); sending(true);
     $('flowNext').textContent = 'Åpner saken …';
     HH.store.createOrder(state, media[state.greetType] || null, { onProgress: progress }).then(function (res) {
-      done(); lastOrder = keepReceipt(res); closedReceipt = null;
+      if (res.betal && !cfg.paymentEnabled) {      // betaling ble slått på mens siden sto åpen: kunden skal ha lest det først
+        return HH.store.refreshContent().then(function () { done(); go(3, { keepFocus: true }); say('Nå betaler du med Vipps. Se over bestillingen, og trykk en gang til.'); }, function (e) { done(); orderFailed(e); });
+      }
+      if (res.betal) { leaving = true; progress(null); $('flowNext').textContent = 'Åpner Vipps …'; location.assign(res.betal); return; }
+      done(); lastOrder = res; keepReceipt(res); closedReceipt = null;
       startOver();
       renderDone();
       go(4, { keepFocus: true });
@@ -810,6 +810,51 @@
     el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true });
   }
 
+  // ---------- Tilbake fra Vipps ----------
+  /* Betalt gir kvitteringen. Avbrutt går til saken, der kunden kan betale på nytt. Ellers venter vi litt, og spør igjen. */
+  function checkPayment(code) {
+    waiting = true;
+    drawWaiting('venter'); if (state.step !== 4 || !flowOpen) openFlow(4);
+    var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
+    HH.store.followPayment(code, function (status, res) {
+      if (status === 'betalt') {
+        waiting = false; HH.store.forgetReturn();
+        if (HH.store.pendingOrder() === res.order.orderToken) startOver(true);      // kladden kan være en annen hamster
+        lastOrder = res; keepReceipt(res); closedReceipt = null; renderDone();
+        if (!flowOpen) openFlow(4); else go(4, { keepFocus: true });
+        var t = document.querySelector('.done-title'); if (t) t.focus({ preventScroll: true });
+      } else if (!waiting) { /* kunden har lukket. Kvitteringen kommer på e-post. */
+      } else if (status === 'avbrutt') { HH.store.forgetReturn(); location.replace(HH.store.orderUrl(res)); }
+      else drawWaiting(status, res, code);
+    });
+  }
+  function drawWaiting(status, token, code) {
+    if (status === 'venter' && $('done').querySelector('[data-status="venter"]')) return;
+    var gone = status === 'borte';
+    if (gone) HH.store.forgetReturn();
+    $('done').innerHTML = '<div class="betaler" data-status="' + status + '">' +
+      '<h2 class="done-title" tabindex="-1">' + (gone ? 'Lenken er brukt opp.' : status === 'lenge' ? 'Vipps har ikke svart.' : 'Vi spør Vipps.') + '</h2>' +
+      '<p class="done-lead" role="status">' + (gone ? 'Er bestillingen betalt, ligger kvitteringen i e-posten din, med lenke til saken.'
+        : status === 'lenge' ? 'Godkjente du betalingen, er alt i orden. Kvitteringen kommer på e-post så snart Vipps har bekreftet den. Godkjente du den ikke, er ingen penger trukket.'
+        : 'Vi hører om betalingen er i orden. Det tar som regel noen sekunder.') + '</p>' +
+      (status === 'venter' ? '<div class="betaler-traad" aria-hidden="true"></div>' : '<p class="betaler-valg">' +
+        (gone ? '<button class="btn btn-big" type="button" data-lukk>Til forsiden</button>' : '<button class="btn btn-big" type="button" data-igjen>Sjekk igjen</button>' + (token ? '<a class="btn btn-big btn-gul" href="' + esc(HH.store.orderUrl(token)) + '">Se saken</a>' : '')) + '</p>') + '</div>';
+    var b = $('done').querySelector('[data-igjen]'), l = $('done').querySelector('[data-lukk]');
+    if (b) b.addEventListener('click', function () { $('done').innerHTML = ''; checkPayment(code); });
+    if (l) l.addEventListener('click', function () { closeFlow(); });
+  }
+  /* Kunden trykket tilbake i stedet for å betale. Alt står her, og kan endres. Er den betalt i en annen nettleser, viser vi saken. */
+  function backUnpaid() {
+    var token = HH.store.pendingOrder();
+    busy = leaving = false; progress(null); sending(false); renderBar();
+    if (!token) return;
+    HH.store.getOrder(token).then(function (o) {
+      if (o && o.steg !== 'venter_betaling' && o.steg !== 'avbestilt') { location.replace(HH.store.orderUrl(token)); return; }
+      if (flowOpen && state.step === 3) say(o && o.betaling && o.betaling.status === 'uavklart' ? 'Vi har ikke fått svar fra Vipps ennå. Godkjente du betalingen, er alt i orden, og kvitteringen kommer på e-post.'
+        : 'Du har ikke betalt ennå, og ingen penger er trukket. Du kan endre på alt før du betaler.');
+    }, function () {});
+  }
+
   function drawQr(canvas, text) {
     var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     var n = qr.getModuleCount(), quiet = 3, scale = Math.max(4, Math.floor(480 / (n + quiet * 2)));
@@ -833,7 +878,7 @@
         ? esc(o.recipient.name) + ' vet ingenting. Hadde dette vært ekte, ville ' + esc(p.name) + ' blitt sendt ' + (o.dueDate ? 'senest ' + HH.dateText(o.dueDate) + '.' : 'innen ' + cfg.shipWithinDays + ' virkedager etter at vi hadde fått adressen.')
         : esc(p.name) + ' skal til ' + esc(o.recipient.name) + ', som ikke vet noe ennå. ' + (o.dueDate ? 'Den sendes senest ' + HH.dateText(o.dueDate) + '.' : 'Den sendes innen ' + cfg.shipWithinDays + ' virkedager etter at vi har fått adressen.')) + '</p>' +
       (lastOrder.forste ? '<p class="note">Det første forsøket ditt kom frem likevel. Du slipper å sende to. Det du rettet etterpå, er ikke med, så rett det under «Følg saken».</p>' : '') +
-      (o.test ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '') +
+      (o.test ? '<p class="note prove">Dette er en prøvebestilling. Ingen penger er trukket, og ingen hamster blir sendt.</p>' : '<p class="done-betalt">' + o.priceNok + ' kr er reservert i Vipps, og trekkes når hamsteren er sendt. Kvitteringen kommer ' + (o.buyerEmail ? 'til ' + esc(o.buyerEmail) : 'på e-post') + '.</p>') +
       (addr
         ? '<div class="ask-note"><h3>Vi mangler adressen til ' + esc(first) + '.</h3><p>' + (o.test ? 'Når vi har åpnet, spør vi ' : 'Vi spør ') + esc(first) + ' på SMS til ' + esc(o.recipient.phone.replace(/(\d{3})(\d{2})(\d{3})/, '$1\u00a0$2\u00a0$3')) + '. Vi sier at noen vil sende en liten pakke. Vi har ikke lov å si hvem.</p>' +
           '<p>Går det fortere å spørre selv? Send denne lenken:<br><a href="' + esc(addr) + '" target="_blank" rel="noopener" id="addrLink">' + esc(addr.replace(/^https?:\/\//, '').replace(/#(.{6}).*/, '#$1…')) + '</a></p>' +
@@ -883,23 +928,24 @@
 
   /* Bare det kvitteringen viser, og bare i denne fanen. Da tåler den ny lasting og Tilbake fra «Følg saken». */
   function keepReceipt(k, closed) {
-    var o = k.order, small = { order: { id: o.id, orderToken: o.orderToken, addressToken: o.addressToken, productId: o.productId, embroidery: o.embroidery, dueDate: o.dueDate, test: o.test,
+    var o = k.order, small = { order: { id: o.id, orderToken: o.orderToken, addressToken: o.addressToken, productId: o.productId, embroidery: o.embroidery, dueDate: o.dueDate, test: o.test, priceNok: o.priceNok,
       recipient: { name: o.recipient.name, phone: o.recipient.phone } }, greeting: { token: k.greeting.token }, forste: k.forste, lukket: !!closed };
-    HH.sak.husk(small); return small;
+    HH.store.saveReceipt(small); return small;
   }
+  function onward() { return state.product ? Math.min(state.reached, 3) : 1; }      // en påbegynt sak ligger der den lå
   function showReceipt(k) { closedReceipt = null; lastOrder = keepReceipt(k); renderDone(); openFlow(4); }
   function shelveReceipt() {
-    closedReceipt = HH.sak.les() && keepReceipt(lastOrder, true);      // er saken henlagt fra «Følg saken», er den borte herfra også
+    closedReceipt = HH.store.loadReceipt() && keepReceipt(lastOrder, true);      // er saken henlagt fra «Følg saken», er den borte herfra også
     lastOrder = null;
-    state.step = state.product ? Math.min(state.reached, 3) : 1;      // en påbegynt sak ligger der den lå
+    state.step = onward();
     updateResume();
   }
   /* Skjemaet tømmes med en gang saken er åpnet. Kvitteringen klarer seg selv. */
-  function startOver() {
+  function startOver(paid) {
     state = blank(); brandNew = true;
     media = { lyd: null, video: null };
     ['lyd', 'video'].forEach(renderMedia);
-    HH.store.clearDraft(true);
+    HH.store.clearDraft(!paid);
   }
 
   // ---------- «Se som mottaker» ----------
@@ -930,18 +976,19 @@
   drawFront();
   HH.cutsReady(cfg.products).then(function (nye) { if (nye) drawFront(); });
   updateResume();
-
   // Kvitteringen kommer fram igjen av seg selv ved ny lasting og Tilbake. Den som trykker seg hit på nytt, får stripa.
   (function () {
-    var kept = HH.sak.les(), nav = performance.getEntriesByType('navigation')[0];
-    if (!kept) return;
-    if (!kept.lukket && nav && nav.type !== 'navigate') { steps = (history.state && history.state.hhSteps) || []; showReceipt(kept); }
-    else { closedReceipt = keepReceipt(kept, true); updateResume(); }
+    var code = HH.store.returnCode(), kept = HH.store.loadReceipt(), nav = performance.getEntriesByType('navigation')[0];
+    if (kept && (code || kept.lukket || !nav || nav.type === 'navigate')) { closedReceipt = keepReceipt(kept, true); kept = null; updateResume(); }
+    if (code) checkPayment(code);
+    else if (kept) { steps = (history.state && history.state.hhSteps) || []; showReceipt(kept); HH.store.checkReceipt(kept); }
+    else if (HH.store.pendingOrder() && state.product && (location.hash === '#fortsett' || (history.state && (history.state.hhSteps || []).indexOf(3) >= 0))) mediaReady.then(function () { steps = []; openFlow(3); backUnpaid(); });
   })();
   // Noen nettlesere henter hele siden fra minnet når man går tilbake. Da kan saken ha endret seg imens.
   window.addEventListener('pageshow', function (e) {
-    if (!e.persisted) return;
-    var kept = HH.sak.les();
+    if (!e.persisted || waiting) return;
+    if (leaving) return backUnpaid();
+    var kept = HH.store.loadReceipt();
     if (flowOpen && state.step === 4) { if (kept) { lastOrder = kept; renderDone(); } else closeFlow(); }
     else { closedReceipt = kept; updateResume(); }
   });

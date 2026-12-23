@@ -123,7 +123,7 @@
           if (V.utdatert(err)) { d.close(); V.siFeil(err); return V.oppdater(); }      // det man svarte på, gjelder ikke lenger
           hoved.disabled = false;
           if (err.status === 401) return;            // innloggingen ligger oppå. Etterpå er det bare å trykke en gang til
-          var inn = err.felt && form.elements[err.felt], p = inn ? inn.parentNode.querySelector('.feil') : form.querySelector('[data-feil]');
+          var inn = err.felt && form.elements[err.felt], p = inn ? inn.closest('.felt').querySelector('.feil') : form.querySelector('[data-feil]');
           p.textContent = err.message; p.hidden = false; if (inn) { inn.setAttribute('aria-invalid', 'true'); inn.focus(); }
         });
       });
