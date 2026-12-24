@@ -54,7 +54,7 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
 3. **Venteliste på døra til begge nettsidene.** Eieren sa ja 24. desember. Den er bygget og prøvd lokalt i versjon `0122d28`, som er `ff80991` pluss ventelisten, uten betaling. Den er ikke lagt ut. Eieren må først ha sett den, og firmanavn og e-post må stå under Nettsidene → Firmaet, for folk må vite hvem som lagrer adressen. Slik legges den ut:
    - Kjør `12_venteliste.sql` og `13_ventelistejobb.sql` hos Supabase. De trenger ikke 10 og 11.
    - Legg ut serverfunksjonen `api` fra `0122d28`, med `verify_jwt` av.
-   - Bygg og legg ut med `tools/bygg-versjon.sh 0122d28`. Fra da av er det den versjonen små rettelser bygges på, også når domenet kobles til.
+   - Bygg med `URL=https://heklahamster.no sh tools/bygg-versjon.sh 0122d28` og legg ut. Fra da av er det den versjonen små rettelser bygges på, også når domenet kobles til.
    - Lenker i poster får et merke, for eksempel `heklahamster.no/frekk/?fra=post5-a`. Verkstedet viser antall per merke under «Tall».
 4. **Ekte bilder** inn i Verkstedet og i postene.
 5. **Firma, org.nr., Vipps-avtale, vilkår og personvern.** Så betalingen, etter `docs/betalingsplan.md`.
