@@ -6,10 +6,10 @@ let pw; for (const fra of [import.meta.url, '/opt/']) { try { pw = createRequire
 if (!pw) { console.log('Fant ikke Playwright.'); process.exit(1); }
 const type = { html: 'text/html', css: 'text/css', js: 'text/javascript', webp: 'image/webp', woff2: 'font/woff2', svg: 'image/svg+xml' };
 const tekster = {
-  varm: { merkv: '', v1: '38 skoleuker.', v2: 'Fem dager i uka.', v3: 'I ti år.', v4: 'Og noen smurte dem.', v5: '«Hei, mamma. Det er meg.»', v6: '«Takk for alle matpakkene.»', v7: '«Også de med makrell.»' },
+  varm: { merkv: '', v1: '38 skoleuker.', v2: 'Fem dager i uka.', v3: 'I ti år.', v4: 'Og noen smurte dem.', v5: '«Hei, mamma. Det er meg.»', v6: '«Takk for alle matpakkene.»', v7: '«Også de med makrell.»', p1: 'Her skal det henge jakker.', p2: 'Her skal noen klage på kaffen.', p3: 'Og her skal noen sitte og hekle.', p4: 'Foreløpig holder en hamster av plassen.' },
   frekk: { merkf: '', f1: 'Du får en hamster i posten.', f2: '«Vi må snakke.»', f3: 'Broren din nektet, og lo i samme setning.', f4: 'Den rosa sier at den bare er forkjølet.', f5: 'Ingen vil si hvem som sendte den.' },
 };
-const filmer = { varm: ['telle', 'slutt'], frekk: ['si', 'bytt', 'hvemslutt'] };
+const filmer = { varm: ['telle', 'slutt', 'plass'], frekk: ['si', 'bytt', 'hvemslutt'] };
 const b = await pw.chromium.launch(), c = await b.newContext({ viewport: { width: 1080, height: 1920 } });
 await c.route('**/*', (r) => {
   const f = rot + decodeURIComponent(new URL(r.request().url()).pathname);

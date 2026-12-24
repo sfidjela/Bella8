@@ -29,6 +29,19 @@ varm() {
     -i "$R/vw.mp3" -i "$R/g2.mp3" -i "$R/mw.mp3" -i "$R/sp.mp3" -i "$B/merkv.png" -filter_complex "$f" -map '[v]' -map '[lyd]' -t 27.6 $V "$U/varm-1900-matpakker.mp4"
 }
 
+plass() {
+  local f=""
+  f+="[0:v]trim=0:3,setpts=PTS-STARTPTS,fps=24,$F[a];[1:v]trim=0:3,setpts=PTS-STARTPTS,fps=24,$F[b];[2:v]trim=0:3,setpts=PTS-STARTPTS,fps=24,$F[c];"
+  f+="[3:v]trim=0:5,setpts=PTS-STARTPTS,fps=24,$F[d];[4:v]fps=24,$F[e];[a][b][c][d][e]concat=n=5:v=1:a=0[r];[r][5:v]overlay=enable='lt(t,13.99)'[k0];"
+  f+=$(tekst k0 6 0.5 2.95 k1; tekst k1 7 3.4 5.95 k2; tekst k2 8 6.4 8.95 k3; tekst k3 9 9.6 12.4 v)
+  f+=$(stemme 10 0.2 1.95 0.55 s1; stemme 10 2.98 4.86 3.45 s2; stemme 10 5.72 7.66 6.45 s3; stemme 10 8.6 10.9 9.65 s4; stemme 10 11.85 14.9 14.3 s5; stemme 10 15.76 18.48 17.8 s6)
+  f+="[11:a]atrim=0:22.5,aresample=48000,volume=1.1,afade=t=in:d=0.6,afade=t=out:st=20.3:d=2.2[m];"
+  f+=$(miks 7 22.5 "[s1][s2][s3][s4][s5][s6][m]")
+  ffmpeg -v error -y -i "$R/cj1.mp4" -i "$R/cj2.mp4" -i "$R/cj3.mp4" -i "$R/cj4.mp4" -framerate 12 -i "$B/plass/%04d.jpg" -i "$B/merkv.png" \
+    -i "$B/p1.png" -i "$B/p2.png" -i "$B/p3.png" -i "$B/p4.png" -i "$R/vj.mp3" -i "$R/mw.mp3" \
+    -filter_complex "$f" -map '[v]' -map '[lyd]' -t 22.5 $V "$U/varm-holder-av-plassen.mp4"
+}
+
 hvem() {
   local f=""
   # Hamsterne går i 12 bilder i sekundet, som i ekte stop motion.
@@ -56,4 +69,4 @@ tegnet() {
 si() { tegnet si v5.mp3 18.6 frekk-si-det-med-en-hamster.mp4 3.84 5.76 7.44 9.2 11.12 12.56 14.72; }
 bytt() { tegnet bytt v6.mp3 18.2 frekk-ikke-bytt-om.mp4 3.28 6.32 9.19 15.04; }
 
-for x in ${BARE:-varm hvem si bytt}; do $x; done
+for x in ${BARE:-varm plass hvem si bytt}; do $x; done

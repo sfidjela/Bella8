@@ -15,7 +15,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 (function () {
   var S = document.getElementById('s');
   window.tekst = function (s) { S.style.background = 'transparent'; S.innerHTML = s ? '<div class="skygge"></div><div class="tl' + (s[0] === '«' ? ' sitat' : '') + '">' + s + '</div>' : '<div class="ill">Illustrasjon</div>'; };
-  window.lengde = { telle: 3.4, slutt: 8.4 };
+  window.lengde = { telle: 3.4, slutt: 8.4, plass: 8.5 };
   // 1900 matpakker: 50 rader med 38. Hver rad er ett halvår av uker, og tallet teller med.
   function telle(t) {
     var n = Math.round(1900 * Math.min(1, Math.pow(t / 2.3, 1.7))), s = '', i;
@@ -32,7 +32,16 @@ html,body{margin:0;background:transparent;overflow:hidden}
       (del ? '' : '<div style="position:absolute;left:72px;bottom:316px;font-size:38px">Bestill senest mandag 1. februar</div>');
     var e = S.querySelector('.k'); HH.broder(e, HH.config.products.filter(function (x) { return x.id === 'glis'; })[0]);
   }
-  window.tegn = function (film, t) { S.style.color = '#22302a'; (film === 'telle' ? telle : slutt)(t); };
+  // Slutten på «Holder av plassen». Ingen er ansatt ennå, så teksten sier hva vi vil, ikke hva vi gjør.
+  function plass(t) {
+    var forst = t < 3.7;
+    S.style.background = '#34503f'; S.style.color = '#fbfbf7';
+    S.innerHTML = '<h1 style="left:72px;right:56px;top:220px;font-size:100px">' + (forst ? 'Vi vil ansette folk som har stått utenfor arbeidslivet.' : 'Selger vi nok hamstere, kan vi ansette den første.') + '</h1>' +
+      '<div class="k" data-h="glis" style="left:290px;top:760px;width:500px;height:708px;rotate:' + (Math.floor(t * 3) % 2 ? .5 : -.5) + 'deg"><img src="frekk/assets/kutt-glis.webp" alt=""><span data-stitch data-w="46" style="left:48%;top:74%;rotate:-3deg">Holder av plassen</span></div>' +
+      '<div style="position:absolute;left:72px;right:72px;bottom:330px;display:flex;justify-content:space-between;font-size:' + (forst ? 40 : 52) + 'px;font-weight:600"><span>heklahamster.no</span><span style="font-weight:400;font-size:34px;align-self:flex-end">Illustrasjon</span></div>';
+    var e = S.querySelector('.k'); HH.broder(e, HH.config.products.filter(function (x) { return x.id === 'glis'; })[0]);
+  }
+  window.tegn = function (film, t) { S.style.color = '#22302a'; ({ telle: telle, slutt: slutt, plass: plass })[film](t); };
   window.klar = 1;
 })();
 </script></body></html>
