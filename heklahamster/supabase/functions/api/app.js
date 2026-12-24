@@ -76,6 +76,10 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       return svar(r, 201);
     },
 
+    // ---------- Ventelisten på døra. Svaret er likt enten adressen sto der fra før eller ikke. ----------
+    'POST venteliste': async ({ ip, inn }) => { await brems(ip, 'vent', 30, 600); await sql`select hh.waitlist_join(${sql.json(inn)})`; return svar({ ok: true }); },
+    'POST venteliste/bort': async ({ ip, inn }) => { await brems(ip, 'vent', 30, 600); await sql`select hh.waitlist_leave(${sql.json(inn)})`; return svar({ ok: true }); },
+
     // ---------- Mottakeren. Nøkkelen sendes i kroppen, aldri i adressen, så den ikke havner i logger. ----------
     'POST hilsen': async ({ ip, inn }) => {
       await brems(ip, 'les', 600, 600);
@@ -175,6 +179,7 @@ export function lagApp({ sql, lager, auth, epost = null, senere = (p) => p }) {
       const sti = new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + ende;
       return svar({ path: sti, url: await lager.skriv('bilder', sti), bilde: '/bilder/' + sti });
     }
+    if (handling === 'venteliste') return svar(await kall(sql`select hh.a_venteliste(${okt}, ${sql.json(inn)}) as r`));
     if (handling === 'ordre_endre') sjekkOrd(inn);
     const r = await igjen(() => kall(sql`select hh.admin_by_session(${okt}, ${handling}, ${sql.json(inn)}) as r`));
     if (handling === 'innstillinger') r.epostGaarSelv = !!epost;

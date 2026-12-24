@@ -40,12 +40,38 @@
     return ut.concat([[aar + '-01-01 ' + aar + '-12-31', 'Hele ' + aar], [(aar - 1) + '-01-01 ' + (aar - 1) + '-12-31', 'Hele ' + (aar - 1)], ['', 'Alt fra begynnelsen']]);
   }
 
+  // ---------- Ventelisten ----------
+  function venteliste(rot) {
+    return V.api('venteliste').then(function (r) {
+      var l = r.venteliste, n = l.length, frekk = l.filter(function (v) { return v.side === 'frekk'; }).length, kilder = {}, el = document.createElement('section');
+      l.forEach(function (v) { kilder[v.fra] = (kilder[v.fra] || 0) + 1; });
+      var navn = Object.keys(kilder).sort(function (a, b) { return kilder[b] - kilder[a]; }), prK = skala(navn.map(function (k) { return kilder[k]; }));
+      el.className = 'lapp tall-vent'; el.setAttribute('aria-labelledby', 'tVent');
+      el.innerHTML = '<h2 id="tVent">Ventelisten</h2>' + (!n ? '<p>Ingen har skrevet seg på ennå. De gjør det på forsiden, så lenge butikken er stengt med kode.</p>' :
+        '<p class="tall-setning">' + V.flertall(n, 'person', 'personer') + ' vil vite når dere åpner. ' + (n - frekk) + ' fra den varme siden og ' + frekk + ' fra den frekke.</p>' +
+        (navn.length > 1 || navn[0] ? '<h3>Hvor de kom fra</h3>' + tabell('Påmeldinger per post', navn.map(function (k) { return rekke(k ? esc(k) : 'Uten merke', '', kryss(kilder[k], 'mose', prK), kilder[k]); })) +
+          (prK > 1 ? '<p class="hjelp">Her er ett kryss ' + (prK === 5 ? 'fem' : 'ti') + ' påmeldinger.</p>' : '') : '') +
+        '<p class="hjelp">Vil dere vite hvilken post som virker, legger dere til et merke i lenken: <b>?fra=post5-a</b>. Bruk små bokstaver, tall og bindestrek.</p>' +
+        '<p>Skriv til dem når dere åpner. Lim adressene inn i feltet for <b>blindkopi</b>, så ser de ikke hverandre. Slett listen etterpå, for det har vi lovet dem.</p>' +
+        '<div class="knapper"><button type="button" class="knapp" data-kopi>Kopier adressene</button><button type="button" class="knapp knapp-farlig" data-slett>Slett listen</button></div>');
+      rot.appendChild(el); if (!n) return;
+      el.querySelector('[data-kopi]').onclick = function () {
+        navigator.clipboard.writeText(l.map(function (v) { return v.epost; }).join(', ')).then(function () { V.si('Kopiert ' + V.flertall(n, 'adresse', 'adresser') + '.'); }, V.siFeil);
+      };
+      el.querySelector('[data-slett]').onclick = function () {
+        V.sporr({ tittel: 'Slette ventelisten?', farlig: true, ja: 'Slett for godt', nei: 'Behold den', html: '<p>' + V.flertall(n, 'adresse', 'adresser') + ' slettes. <b>Dette kan ikke angres.</b> Har dere skrevet til alle?</p>',
+          utfor: function () { return V.api('venteliste', { slett: l.map(function (v) { return v.epost; }) }); }
+        }).then(function (svar) { if (svar) { el.remove(); V.si('Listen er slettet.'); return venteliste(rot); } }).catch(V.siFeil);
+      };
+    });
+  }
+
   // ---------- Siden ----------
   function tegn(rot, param) {
     return Promise.all([V.api('tall', { prove: param === 'prove' }), V.api('hamstere'), V.api('idag')]).then(function (r) {
       var t = r[0], prove = param === 'prove' || (param !== 'ekte' && !t.harEkte);
       return Promise.all([prove === (param === 'prove') ? t : V.api('tall', { prove: prove })]).then(function (s) {
-        return V.api('eksport', { prove: prove, fra: s[0].uker[0].fra }).then(function (e) { bygg(rot, prove, s[0], r[1].hamstere, r[2], e.rader); });
+        return V.api('eksport', { prove: prove, fra: s[0].uker[0].fra }).then(function (e) { bygg(rot, prove, s[0], r[1].hamstere, r[2], e.rader); return venteliste(rot).catch(V.siFeil); });
       });
     });
   }

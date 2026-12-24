@@ -30,6 +30,7 @@ Lenken «Første eier» lager brukeren din. `--behold` beholder databasen fra si
 | `POST opplasting` | `type` lyd/video, `mime`, `storrelse` | `id`, `url` (PUT filen dit), `mime` |
 | `POST bestilling` | `klientRef, forrigeRef[], side, hamster, brodering, visteSum, kjoper, epost, hilsen{type,tekst,opplasting,visAvsender,avsender}, mottaker{modus har/spor,navn,mobil,adresse,postnr,sted}` | kvittering med nøkler |
 | `POST hilsen`, `hilsen/meld` | `nokkel`, `grunn` | hilsenen, `medieUrl` virker i to timer |
+| `POST venteliste`, `venteliste/bort` | `epost, side, fra` (merket fra `?fra=` i lenken: små bokstaver, tall og bindestrek) | `ok`. Åpent uten kode. Svaret røper ikke om adressen sto der fra før |
 | `POST adresse`, `adresse/lagre` | `nokkel, adresse, postnr, sted` | `fornavn, ferdig` |
 | `POST hilsen` med koden fra en merkelapp | `nokkel` = 38 tegn + `.lapp` | `lapp`: det den som hekler trenger (se «Merkelappen»). Er pakken lukket, kommer hilsenen i stedet |
 | `POST min/endre` med koden fra en merkelapp | `nokkel`, `lapp`: `{svar: {hamster, ord}}` / `{angre: true}` / `{gave: postnummer}` | `lapp`, eller nøkkelen til hilsenen når postnummeret er det pakken ble sendt til |
@@ -72,6 +73,7 @@ Roller: **eier** (alt), **verksted** (ordre, hamstere, meldinger), **hekler** (b
 | `innstillinger`, `innstilling_lagre` | `nokkel, verdi`: priser, levering, butikk, firma, forslag_varm, forslag_frekk, storrelse_cm, lagring | |
 | `tekster`, `tekst_lagre` | `side, tekster{nøkkel: tekst, eller null = originalen}` | |
 | `folk`, `inviter`, `folk_endre` | `navn, rolle` eller `bruker` (nytt passord) / `id, rolle, aktiv, navn, slettInvitasjon` | `lenke` virker én gang, i sju dager |
+| `venteliste` | `slett[]` (e-postadresser), eller ingenting | `venteliste` med `epost, side, fra, dato`. Bare eier. Går til `hh.a_venteliste`, ikke `hh.admin` |
 | `tall`, `eksport`, `rydd_prove` | `prove` true/false, `fra, til` | |
 | `hilsen_vis`, `hilsen_skjul` | `id` / `id, skjul`, `tilbake: true` (angre: den er fortsatt meldt) | bare meldte hilsener, bare eier |
 

@@ -31,7 +31,7 @@ const oppsett = crypto.randomBytes(16).toString('hex');
 if (ny) {
   await sql.unsafe(fs.readFileSync(HER + '/lokal.sql', 'utf8'));
   const mappe = path.resolve(HER, '../supabase/migrations');
-  for (const f of fs.readdirSync(mappe).sort()) if (!/nattjobb/.test(f)) await sql.unsafe(fs.readFileSync(path.join(mappe, f), 'utf8'));
+  for (const f of fs.readdirSync(mappe).sort()) if (!/jobb\.sql$/.test(f)) await sql.unsafe(fs.readFileSync(path.join(mappe, f), 'utf8'));
   await sql`update hh.settings set value = ${sql.json(sha(env.HH_DOR))} where key = 'dor'`;
   await sql`update hh.settings set value = ${sql.json(NETT)} where key = 'nettsted'`;
 }

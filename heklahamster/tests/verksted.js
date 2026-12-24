@@ -85,7 +85,7 @@ async function run(label, vis) {
   check(await til(() => page.locator('.idag').isVisible()), 'eieren er inne, og ser «I dag»');
 
   // ---------- Bestille slik nettsiden gjør det ----------
-  const iButikken = async () => { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.fill('#kode', KODE); await b.locator('[type=submit]').click(); await b.waitForLoadState('load'); } return b; };
+  const iButikken = async () => { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.click('.dor summary'); await b.fill('#kode', KODE); await b.locator('.dor details [type=submit]').click(); await b.waitForLoadState('load'); } return b; };
   const butikk = await iButikken();
   const bestill = (mer, b = butikk) => b.evaluate(d => { HH.store.clearDraft(); return HH.store.createOrder(Object.assign({ product: 'stripe', embroidery: 'Du er savnet', buyerName: 'Kjersti Kjøpersen', email: 'prove@eksempel.no', greetType: 'tekst', greetText: 'Dette er en privat hilsen', reveal: false, addrMode: 'har', toName: 'Ingrid Prøve', toAddress: 'Eksempelveien 4', toZip: '7030', toCity: 'Trondheim' }, d)); }, mer || {}).then(r => ({ nr: r.order.id, token: r.order.greetingToken }));
   const o = await bestill(), feilOrdre = await bestill({ product: 'glis', embroidery: 'Hvorfor?', toName: 'Jonas Prøve' }), spor = await bestill({ product: 'bust', embroidery: 'God bedring', toName: 'Aud Prøve', addrMode: 'spor', toPhone: '40000001' });
@@ -252,7 +252,7 @@ async function run(label, vis) {
 
   // ---------- Flere om gangen, og en ferdig fra hylla ----------
   await page.evaluate(async () => { for (const h of ['stripe', 'glis']) await V.api('laget_lagre', { hamster: h, lagetAv: 'Test' }); });
-  const nye = []; { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.fill('#kode', KODE); await b.locator('[type=submit]').click(); await b.waitForLoadState('load'); }
+  const nye = []; { const b = await lagSide(browser); await b.goto(BASE + '/'); if (await b.locator('#kode').count()) { await b.click('.dor summary'); await b.fill('#kode', KODE); await b.locator('.dor details [type=submit]').click(); await b.waitForLoadState('load'); }
     for (const hamster of ['stripe', 'glis']) nye.push(await b.evaluate(h => { HH.store.clearDraft(); return HH.store.createOrder({ product: h, embroidery: '', buyerName: 'Kjersti Kjøpersen', email: 'prove@eksempel.no', greetType: 'tekst', greetText: '', reveal: false, addrMode: 'har', toName: 'Bo Prøve', toAddress: 'Vei 1', toZip: '0150', toCity: 'Oslo' }).then(r => r.order.id); }, hamster)); await b.context().close(); }
   await ga('#idag'); await ga('#idag/sjekk'); await til(() => lapp(nye[1], 'sjekk').isVisible());
   const hylle = lapp(nye[0], 'sjekk'); check(await til(() => hylle.locator('[data-hylle]').isVisible()), 'ligger det en ferdig på hylla, får man tilbud om den før arket skrives ut'); await shot('16-hylla');
