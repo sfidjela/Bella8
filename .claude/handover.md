@@ -39,7 +39,8 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
 - Prøveordrene TEST-113 til TEST-118 skal bli liggende.
 - Netlify-verktøyet kan ikke legge til et domene. Uniweb og Netlify sine kontrollpaneler er sperret fra skyen.
 - Opplastingskommandoen fra Netlify-verktøyet inneholder en hemmelig nøkkel og varer kort. Hent en ny hver gang, og ikke skriv den ut.
-- Skysamtaler når ikke eierens PC, fordi den kjører Windows på ARM.
+- Tråder i prosjektet når mappen HeklaHamster på PC-en. Vanlige skysamtaler gjør det ikke, fordi PC-en kjører Windows på ARM.
+- Prosjektet må ha skymiljøet «Bella8 Heklahamster» valgt i innstillingene. Uten det er heklahamster-demo.netlify.app og opplasting til Netlify sperret.
 - Synkes mappen med Drive, bør ikke git-kopien ligge i den. Filene i `.git` kan bli ødelagt.
 
 ## Neste steg
@@ -48,7 +49,7 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
    - Kjør `update hh.settings set value = to_jsonb('https://heklahamster.no'::text) where key = 'nettsted';`
    - Bygg med `URL=https://heklahamster.no sh tools/bygg-versjon.sh ff80991`, legg ut, og kjør `tests/live-etter.mjs`.
    - Si fra at koden og innloggingen må skrives inn på nytt på den nye adressen. Netlify lager sertifikatet selv.
-2. **Finne to eller tre som kan prøvehekle.** Ta tiden på hver hamster. Pris og opplag bestemmes etter det.
+2. **Finne to eller tre som kan prøvehekle.** Heftet med oppskrifter og tidsskjema er ferdig (`tools/provehekling/`, og på PC-en under «Prøvehekling»). Ta tiden på hver hamster. Pris og opplag bestemmes etter det.
 3. **Venteliste på begge nettsidene**, så postene har et sted å sende folk. Dette er et forslag. Spør eieren først.
 4. **Ekte bilder** inn i Verkstedet og i postene.
 5. **Firma, org.nr., Vipps-avtale, vilkår og personvern.** Så betalingen, etter `docs/betalingsplan.md`.
