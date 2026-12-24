@@ -60,8 +60,8 @@ async function run(label, contextOpts) {
   // Døra: siden er stengt til man har skrevet koden
   const lukket = await page.goto(BASE + 'index.html');
   // Døra svarer 200, så lenken får bilde og tekst når noen deler den. API-et svarer fortsatt 401.
-  check(lukket.status() === 200 && await page.locator('#kode').isVisible() && await page.locator('#products').count() === 0 && (await page.request.get(BASE + 'api/innhold?side=varm')).status() === 401, 'uten kode vises bare døra');
-  await page.locator('#kode').fill(KODE); await page.keyboard.press('Enter');
+  check(lukket.status() === 200 && await page.locator('#epost').isVisible() && await page.locator('#products').count() === 0 && (await page.request.get(BASE + 'api/innhold?side=varm')).status() === 401, 'uten kode vises bare døra');
+  await page.locator('.dor summary').click(); await page.locator('#kode').fill(KODE); await page.keyboard.press('Enter');
   await page.locator('#products').waitFor();
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();

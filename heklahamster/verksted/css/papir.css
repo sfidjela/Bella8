@@ -190,6 +190,8 @@ p.mel-tekst { padding: 16px 18px; }
 .tall-hamster img { flex: none; width: 36px; height: 44px; object-fit: cover; }
 .tall-hamstere .tall-n { line-height: calc(2 * var(--s)); }
 .tall-rydd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 44px; padding-top: 24px; border-top: 2px dashed rgba(220, 239, 216, .5); }
+.tall-vent { margin-top: 28px; }
+.tall-vent h3 { margin: 18px 0 6px; }
 .tall-rydd p { max-width: 36em; margin-top: 6px; color: var(--matte-svak); }
 
 @media (max-width: 900px) {

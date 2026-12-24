@@ -37,6 +37,7 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
 - Ikke legg ut siste versjon av grenen som den er. Alt etter `ff80991` trenger `10_betaling.sql`, `11_betalingsjobb.sql` og ny serverfunksjon først. Små rettelser bygges på `ff80991`.
 - `tests/api.mjs`, `verksted.js` og `smoke*.js` lager bestillinger. Kjør dem aldri mot nettsiden. `tests/live-etter.mjs` er trygg.
 - Prøveordrene TEST-113 til TEST-118 skal bli liggende.
+- `tests/verksted.js` stopper på hylla på stor skjerm, også i `ff80991` (sett 24. desember). Årsaken er ikke funnet.
 - Netlify-verktøyet kan ikke legge til et domene. Uniweb og Netlify sine kontrollpaneler er sperret fra skyen.
 - Opplastingskommandoen fra Netlify-verktøyet inneholder en hemmelig nøkkel og varer kort. Hent en ny hver gang, og ikke skriv den ut.
 - Tråder i prosjektet når mappen HeklaHamster på PC-en. Vanlige skysamtaler gjør det ikke, fordi PC-en kjører Windows på ARM.
@@ -50,7 +51,11 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
    - Bygg med `URL=https://heklahamster.no sh tools/bygg-versjon.sh ff80991`, legg ut, og kjør `tests/live-etter.mjs`.
    - Si fra at koden og innloggingen må skrives inn på nytt på den nye adressen. Netlify lager sertifikatet selv.
 2. **Finne to eller tre som kan prøvehekle.** Heftet med oppskrifter og tidsskjema er ferdig (`tools/provehekling/`, og på PC-en under «Prøvehekling»). Ta tiden på hver hamster. Pris og opplag bestemmes etter det.
-3. **Venteliste på begge nettsidene**, så postene har et sted å sende folk. Dette er et forslag. Spør eieren først.
+3. **Venteliste på døra til begge nettsidene.** Eieren sa ja 24. desember. Den er bygget og prøvd lokalt i versjon `0122d28`, som er `ff80991` pluss ventelisten, uten betaling. Den er ikke lagt ut. Eieren må først ha sett den, og firmanavn og e-post må stå under Nettsidene → Firmaet, for folk må vite hvem som lagrer adressen. Slik legges den ut:
+   - Kjør `12_venteliste.sql` og `13_ventelistejobb.sql` hos Supabase. De trenger ikke 10 og 11.
+   - Legg ut serverfunksjonen `api` fra `0122d28`, med `verify_jwt` av.
+   - Bygg og legg ut med `tools/bygg-versjon.sh 0122d28`. Fra da av er det den versjonen små rettelser bygges på, også når domenet kobles til.
+   - Lenker i poster får et merke, for eksempel `heklahamster.no/frekk/?fra=post5-a`. Verkstedet viser antall per merke under «Tall».
 4. **Ekte bilder** inn i Verkstedet og i postene.
 5. **Firma, org.nr., Vipps-avtale, vilkår og personvern.** Så betalingen, etter `docs/betalingsplan.md`.
 6. **Åpne** med `HH_APEN=ja` hos Netlify, først når eieren sier fra. Målet er rundt 20. januar, så folk rekker å bestille til 14. februar.
