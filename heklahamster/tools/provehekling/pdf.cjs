@@ -1,0 +1,3 @@
+const {chromium}=require('playwright'),mappe=require('path').resolve(process.argv[2]||'.');(async()=>{const b=await chromium.launch(),p=await b.newPage();await p.goto('file://'+mappe+'/hefte.html');await p.evaluate(()=>document.fonts.ready);
+console.log(await p.evaluate(()=>[...document.querySelectorAll('.sp')].map(e=>{let f=9.4;while(e.scrollWidth>e.clientWidth+1&&f>7){f-=.1;e.style.setProperty('--f',f+'pt')}return f.toFixed(1)+(e.scrollWidth>e.clientWidth+1?'!':'')}).join(' ')+' | '+[...document.querySelectorAll('.s')].map((e,i)=>e.scrollHeight>e.clientHeight+1?i+1:'').join('')));
+await p.pdf({path:mappe+'/hefte.pdf',preferCSSPageSize:true,printBackground:true});await b.close()})()

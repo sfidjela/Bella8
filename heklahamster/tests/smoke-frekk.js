@@ -86,7 +86,7 @@ async function run(label, contextOpts) {
     });
     // Porten: hele siden ligger bak en kode til den åpner.
     const p = await c.newPage();
-    await p.goto(SIDE); await p.fill('#kode', KODE); await p.keyboard.press('Enter');
+    await p.goto(SIDE); await p.click('.dor summary'); await p.fill('#kode', KODE); await p.keyboard.press('Enter');
     await p.waitForSelector('#heroForm');
     return [c, p];
   };
