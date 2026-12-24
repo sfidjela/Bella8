@@ -8,8 +8,8 @@ const { chromium, devices } = require('playwright');
 const path = require('path');
 const merke = require('./merke');
 
-const BASE = process.env.HH_URL || 'http://localhost:4173/', KODE = process.env.HH_KODE || 'hamster';
-const shots = process.argv[2] || null;
+const arg = process.argv.slice(2), BASE = (arg.find(a => /^http/.test(a)) || process.env.HH_URL || 'http://localhost:4173').replace(/\/$/, '') + '/', KODE = process.env.HH_KODE || 'hamster';
+const shots = arg.find(a => !/^http/.test(a)) || null;
 let failed = 0;
 const check = (ok, name, extra) => {
   if (!ok) failed++;
