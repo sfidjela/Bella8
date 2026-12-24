@@ -538,6 +538,19 @@ await eier.v('innstilling_lagre', { nokkel: 'lagring', verdi: { adresseDager: ''
 const plage = new Klient(); let sperret = 0; for (let i = 0; i < 18; i++) if ((await plage.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i })).s === 429) sperret++;
 er('gjetting av passord bremses', sperret >= 3, sperret);
 const plage2 = new Klient(); for (let i = 0; i < 12; i++) await plage2.api('inn', { epost: 'eier@eksempel.no', passord: 'gjett' + i });
+// ---------- Ventelisten ----------
+const vg = new Klient(), venter = async () => (await eier.v('venteliste')).j.venteliste.map((v) => [v.epost, v.side]);
+lik('ventelisten er åpen uten kode', (await vg.api('venteliste', { epost: ' Ola@Eksempel.no ', side: 'frekk', fra: 'Post5-a' })).s, 200);
+lik('to ganger gir samme svar, og én rad', [(await vg.api('venteliste', { epost: 'ola@eksempel.no', side: 'varm' })).j, await venter()], [{ ok: true }, [['ola@eksempel.no', 'frekk']]]);
+for (const e of ['', 'ola', 'a@b', 'a@b.no,c@d.no']) lik('tar ikke imot «' + e + '»', (await vg.api('venteliste', { epost: e })).j.feil?.felt, 'epost');
+lik('merket fra lenken er med', (await eier.v('venteliste')).j.venteliste[0].fra, 'post5-a');
+await vg.api('venteliste', { epost: 'kari@eksempel.no', side: 'varm', fra: '<b>x' }); lik('et rart merke blir tomt', (await eier.v('venteliste')).j.venteliste[1].fra, '');
+ await vg.api('venteliste/bort', { epost: 'OLA@eksempel.no' });
+lik('man kan ta seg av listen selv', await venter(), [['kari@eksempel.no', 'varm']]);
+lik('andre får ikke se den', (await vg.v('venteliste')).s, 401);
+await vg.api('venteliste', { epost: 'ny@eksempel.no' }); await eier.v('venteliste', { slett: ['kari@eksempel.no'] });
+lik('eieren sletter bare det som ble vist', await venter(), [['ny@eksempel.no', 'varm']]);
+
 const eva = { epost: 'eier@eksempel.no', passord: 'helt-nytt-langt-passord' }, kjent = new Klient(), ukjent = new Klient(); kjent.ip = eier.ip;
 lik('andre kan ikke stenge oss ute der vi pleier å være', (await kjent.api('inn', eva)).s, 200);
 const nei = await ukjent.api('inn', eva); er('fra et nytt sted må man vente, og får vite hva man kan gjøre', nei.s === 429 && /Vent et kvarter/.test(nei.j.feil.melding), JSON.stringify(nei.j));

@@ -8,8 +8,8 @@ const { chromium, devices } = require('playwright');
 const path = require('path');
 const merke = require('./merke');
 
-const BASE = process.env.HH_URL || 'http://localhost:4173/', KODE = process.env.HH_KODE || 'hamster';
-const shots = process.argv[2] || null;
+const arg = process.argv.slice(2), BASE = (arg.find(a => /^http/.test(a)) || process.env.HH_URL || 'http://localhost:4173').replace(/\/$/, '') + '/', KODE = process.env.HH_KODE || 'hamster';
+const shots = arg.find(a => !/^http/.test(a)) || null;
 let failed = 0;
 const check = (ok, name, extra) => {
   if (!ok) failed++;
@@ -60,8 +60,8 @@ async function run(label, contextOpts) {
   // Døra: siden er stengt til man har skrevet koden
   const lukket = await page.goto(BASE + 'index.html');
   // Døra svarer 200, så lenken får bilde og tekst når noen deler den. API-et svarer fortsatt 401.
-  check(lukket.status() === 200 && await page.locator('#kode').isVisible() && await page.locator('#products').count() === 0 && (await page.request.get(BASE + 'api/innhold?side=varm')).status() === 401, 'uten kode vises bare døra');
-  await page.locator('#kode').fill(KODE); await page.keyboard.press('Enter');
+  check(lukket.status() === 200 && await page.locator('#epost').isVisible() && await page.locator('#products').count() === 0 && (await page.request.get(BASE + 'api/innhold?side=varm')).status() === 401, 'uten kode vises bare døra');
+  await page.locator('.dor summary').click(); await page.locator('#kode').fill(KODE); await page.keyboard.press('Enter');
   await page.locator('#products').waitFor();
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
