@@ -1,4 +1,4 @@
-# Lager heftet til dem som prøvehekler: python3 tools/provehekling/lag.py [mappe], og så node tools/provehekling/pdf.js [mappe]
+# Lager heftet til dem som prøvehekler: python3 tools/provehekling/lag.py [mappe], og så node tools/provehekling/pdf.cjs [mappe]
 # Oppskriftene leses fra 09_ark.sql. Er de rettet i Verkstedet etterpå, må de hentes derfra.
 import re, html, os, sys
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')) + '/'
