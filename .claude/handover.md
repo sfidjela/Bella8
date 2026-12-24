@@ -6,14 +6,13 @@ Sist oppdatert 24. desember 2026. Repoet er åpent på GitHub. Koder, lenker med
 Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra to nettsider med samme firma bak: en varm og en frekk.
 
 ## Status
-**Ferdig, og på nett bak en kode** (versjon `ff80991`, https://heklahamster-demo.netlify.app):
+**Ferdig, og på nett bak en kode** (versjon `ff80991`, https://heklahamster.no):
 - Begge nettsidene: bestilling i tre steg, og hilsen med tekst, lyd eller film.
 - Verkstedet: ordre, ett ferdig ark per hamster, merkelapp som sjekkes to ganger, og alle priser og tekster.
 - Oppskrifter på tolv typer. Ingen har heklet etter dem ennå.
 - Sju poster til sosiale medier med tekster, i `heklahamster/poster/`.
 
 **Halvveis:**
-- Domenet heklahamster.no peker fortsatt til parkeringssiden hos Uniweb. Eieren gjør det første selv, se «Neste steg».
 - Betaling med Vipps er bygget og prøvd mot en etterligning, men slått av. Det mangler org.nr., avtale og nøkler.
 - `vilkar.html` og `personvern.html` er utkast.
 
@@ -37,18 +36,14 @@ Selge heklede hamstere med ord på magen og en privat hilsen bak en QR-kode, fra
 - Ikke legg ut siste versjon av grenen som den er. Alt etter `ff80991` trenger `10_betaling.sql`, `11_betalingsjobb.sql` og ny serverfunksjon først. Små rettelser bygges på `ff80991`.
 - `tests/api.mjs`, `verksted.js` og `smoke*.js` lager bestillinger. Kjør dem aldri mot nettsiden. `tests/live-etter.mjs` er trygg.
 - Prøveordrene TEST-113 til TEST-118 skal bli liggende.
-- Netlify-verktøyet kan ikke legge til et domene. Uniweb og Netlify sine kontrollpaneler er sperret fra skyen.
+- Netlify-verktøyet kan ikke legge til et domene. Uniweb og Netlify sine kontrollpaneler er sperret fra skyen, men kan åpnes i den innebygde nettleseren på PC-en når eieren har logget inn der.
 - Opplastingskommandoen fra Netlify-verktøyet inneholder en hemmelig nøkkel og varer kort. Hent en ny hver gang, og ikke skriv den ut.
 - Tråder i prosjektet når mappen HeklaHamster på PC-en. Vanlige skysamtaler gjør det ikke, fordi PC-en kjører Windows på ARM.
 - Prosjektet må ha skymiljøet «Bella8 Heklahamster» valgt i innstillingene. Uten det er heklahamster-demo.netlify.app og opplasting til Netlify sperret.
 - Synkes mappen med Drive, bør ikke git-kopien ligge i den. Filene i `.git` kan bli ødelagt.
 
 ## Neste steg
-1. **Domenet.** Eieren legger til `heklahamster.no` hos Netlify, og setter dette hos Uniweb: A-post uten vertsnavn til `75.2.60.5` (i stedet for `104.37.39.71`), og CNAME `www` til `heklahamster-demo.netlify.app`. Når eieren skriver «ferdig»:
-   - Se at adressene peker riktig.
-   - Kjør `update hh.settings set value = to_jsonb('https://heklahamster.no'::text) where key = 'nettsted';`
-   - Bygg med `URL=https://heklahamster.no sh tools/bygg-versjon.sh ff80991`, legg ut, og kjør `tests/live-etter.mjs`.
-   - Si fra at koden og innloggingen må skrives inn på nytt på den nye adressen. Netlify lager sertifikatet selv.
+1. **Domenet er ferdig** (24. desember 2026). heklahamster.no og www virker med sertifikat fra Netlify, og `nettsted` i databasen er byttet. `tests/live-etter.mjs` er ikke kjørt på den nye adressen, fordi den trenger koden.
 2. **Finne to eller tre som kan prøvehekle.** Heftet med oppskrifter og tidsskjema er ferdig (`tools/provehekling/`, og på PC-en under «Prøvehekling»). Ta tiden på hver hamster. Pris og opplag bestemmes etter det.
 3. **Venteliste på begge nettsidene**, så postene har et sted å sende folk. Dette er et forslag. Spør eieren først.
 4. **Ekte bilder** inn i Verkstedet og i postene.
