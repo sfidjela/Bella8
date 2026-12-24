@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="nb"><head><meta charset="utf-8"><base href="/"><link rel="stylesheet" href="css/skrifter.css"><link rel="stylesheet" href="css/style.css">
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+#s{position:relative;width:1080px;height:1920px;overflow:hidden;color:#22302a;font-family:Figtree,Arial,sans-serif}
+#s h1{position:absolute;margin:0;font-family:'Young Serif',Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.015em;color:inherit;max-width:none;text-wrap:balance}
+.tl{position:absolute;left:72px;right:72px;top:240px;text-align:center;font-family:'Young Serif';color:#fffdf6;font-size:80px;line-height:1.12;text-wrap:balance;text-shadow:0 2px 26px rgba(15,10,5,.75),0 0 5px rgba(15,10,5,.5)}
+/* Sitatene står over hodet på moren, på én linje. */.tl.sitat{left:0;right:0;top:158px;font-size:68px;white-space:nowrap}
+.ill{position:absolute;left:72px;bottom:300px;font-size:30px;color:#fffdf6;text-shadow:0 0 8px rgba(0,0,0,.8)}
+.skygge{position:absolute;left:0;right:0;top:0;height:760px;background:linear-gradient(rgba(20,14,8,.55),rgba(20,14,8,0))}
+.k{position:absolute;container-type:size}.k img{width:100%;height:100%;display:block;filter:drop-shadow(0 16px 18px rgba(30,20,10,.38))}.k [data-stitch]{position:absolute;translate:-50% -50%;scale:1.38;display:block;background:none;border:0;padding:0;margin:0;transform:none}
+</style></head><body><div id="s"></div>
+<script src="js/config.js"></script><script src="js/hamstere.js"></script><script src="js/felles.js"></script><script src="js/greeting.js"></script>
+<script>
+/* Teksten over klippene, og de to tegnede bildene i filmen «1900 matpakker». */
+(function () {
+  var S = document.getElementById('s');
+  window.tekst = function (s) { S.style.background = 'transparent'; S.innerHTML = s ? '<div class="skygge"></div><div class="tl' + (s[0] === '«' ? ' sitat' : '') + '">' + s + '</div>' : '<div class="ill">Illustrasjon</div>'; };
+  window.lengde = { telle: 3.4, slutt: 8.4 };
+  // 1900 matpakker: 50 rader med 38. Hver rad er ett halvår av uker, og tallet teller med.
+  function telle(t) {
+    var n = Math.round(1900 * Math.min(1, Math.pow(t / 2.3, 1.7))), s = '', i;
+    for (i = 0; i < n; i++) { var x = (i % 38) * 24.6 + 1, y = Math.floor(i / 38) * 20.6 + 1; s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="20.5" height="15.5" rx="2" fill="' + (Math.floor(i / 190) % 2 ? '#fbfbf7' : '#eadfc9') + '"/><path d="M' + (x + 10.2).toFixed(1) + ' ' + y.toFixed(1) + 'v15.5" stroke="#b9c4c3"/>'; }
+    S.style.background = '#ccd8d9';
+    S.innerHTML = '<h1 style="left:72px;top:230px;font-size:230px;font-variant-numeric:tabular-nums">' + n + '</h1><h1 style="left:78px;top:486px;font-size:96px">matpakker</h1><svg width="936" height="1032" viewBox="0 0 936 1032" style="position:absolute;left:72px;top:628px">' + s + '</svg>';
+  }
+  function slutt(t) {
+    S.style.background = '#a93138'; S.style.color = '#fbfbf7';
+    var del = t < 5.3;
+    S.innerHTML = '<h1 style="left:72px;right:60px;top:230px;font-size:' + (del ? 108 : 150) + 'px">' + (t < 2.75 ? 'Skriv takken på magen.' : del ? 'Så legger du stemmen din i QR-koden.' : 'Morsdag er 14. februar.') + '</h1>' +
+      '<div class="k" data-h="glis" style="left:275px;top:640px;width:530px;height:750px;rotate:' + (Math.floor(t * 3) % 2 ? .5 : -.5) + 'deg"><img src="frekk/assets/kutt-glis.webp" alt=""><span data-stitch data-w="66" style="left:48%;top:74%;rotate:-3deg">Takk for matpakkene</span></div>' +
+      '<div style="position:absolute;left:72px;right:72px;bottom:' + (del ? 330 : 376) + 'px;display:flex;justify-content:space-between;font-size:' + (del ? 40 : 52) + 'px;font-weight:600"><span>heklahamster.no</span><span style="font-weight:400;font-size:34px;align-self:flex-end">Illustrasjon</span></div>' +
+      (del ? '' : '<div style="position:absolute;left:72px;bottom:316px;font-size:38px">Bestill senest mandag 1. februar</div>');
+    var e = S.querySelector('.k'); HH.broder(e, HH.config.products.filter(function (x) { return x.id === 'glis'; })[0]);
+  }
+  window.tegn = function (film, t) { S.style.color = '#22302a'; (film === 'telle' ? telle : slutt)(t); };
+  window.klar = 1;
+})();
+</script></body></html>
