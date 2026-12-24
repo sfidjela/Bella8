@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="nb"><head><meta charset="utf-8"><base href="/frekk/"><link rel="stylesheet" href="css/skrifter.css"><link rel="stylesheet" href="css/style.css">
+<style>
+html,body{margin:0;background:#888;overflow:visible}
+.post{position:relative;width:1080px;height:1350px;overflow:hidden;color:#171717;margin:0 0 40px;font-family:'Familjen Grotesk',Arial,sans-serif;font-size:44px;line-height:1.25}
+.post h1{font-family:'Bagel Fat One','Arial Rounded MT Bold',sans-serif;font-weight:400;line-height:.92;margin:0;letter-spacing:-.01em;color:inherit;max-width:none;text-transform:none}
+.post p{margin:0;max-width:none}
+.fot{position:absolute;left:64px;right:64px;bottom:48px;display:flex;justify-content:space-between;font-size:32px;font-weight:700;z-index:3}
+.fot span:last-child{font-weight:500}
+.h{position:absolute}
+.h .hamster,.h .cut{position:static;margin:0;width:auto;max-width:none;display:block}
+.h .cut{position:relative;height:var(--hh);width:auto;aspect-ratio:var(--ar);transform:none;animation:none}
+.h .cut img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:fill;filter:drop-shadow(0 12px 14px rgba(0,0,0,.28))}
+.skilt{box-sizing:border-box;white-space:nowrap;position:absolute;background:#171717;color:#fffdf5;font-family:'Bagel Fat One';font-size:66px;line-height:1;padding:20px 34px 24px;text-align:center}
+.h .hamster,.h .hamster *{opacity:1!important;visibility:visible!important}
+.h .hamster{height:var(--hh)}.h .hamster{background:none!important;overflow:visible!important;aspect-ratio:auto!important;border:0!important}.h .hamster::before{display:none!important}</style></head><body>
+<section class="post" id="bytt" style="background:linear-gradient(90deg,#ff8db7 50%,#f7e83d 50%)">
+ <h1 style="position:absolute;left:0;right:0;top:54px;text-align:center;font-size:150px;line-height:1.03">Ikke bytt<br>om på dem.</h1>
+ <div class="h" data-h="tann" data-t="Takk for matpakkene" style="left:60px;top:404px;--hh:640px"></div>
+ <div class="h" data-h="klump" data-t="Du er deilig" style="left:600px;top:404px;--hh:640px"></div>
+ <div class="skilt" style="left:140px;width:260px;top:1066px">Mor</div><div class="skilt" style="left:620px;width:400px;top:1066px">Ikke mor</div>
+ <p style="position:absolute;left:0;right:0;top:1206px;text-align:center;font-weight:700;font-size:44px">14. februar er både morsdag og valentinsdag.</p>
+ <div class="fot" style="bottom:30px;font-size:28px"><span>heklahamster.no/frekk</span><span>Fantomtegninger</span></div></section>
+<section class="post" id="sidet" style="background:#f7e83d">
+ <h1 style="position:absolute;left:64px;top:64px;font-size:172px">Si det med<br>en hamster.</h1>
+ <div class="h" data-h="polse" data-t="Du snorker" style="left:12px;top:486px;--hh:684px"></div>
+ <div class="h" data-h="stripe" data-t="Det var meg" style="left:314px;top:524px;--hh:646px"></div>
+ <div class="h" data-h="skjev" data-t="Ring moren din" style="left:656px;top:566px;--hh:604px"></div>
+ <div class="fot"><span>heklahamster.no/frekk</span><span>Fantomtegninger</span></div></section>
+<section class="post" id="hvem" style="background:#314ee8;color:#fffdf5">
+ <h1 style="position:absolute;left:64px;top:64px;font-size:212px;color:#f7e83d">Hvem<br>sendte<br>den?</h1>
+ <img src="assets/mistenkte.webp" alt="" style="position:absolute;left:0;top:716px;width:1080px;height:auto">
+ <div class="fot" style="bottom:auto;top:1284px;font-size:0"></div>
+ <p style="position:absolute;left:560px;right:56px;top:470px;font-size:42px;font-weight:600">Du fikk en hamster i posten. Ingen vil si noe.</p>
+ <div class="fot" style="bottom:36px;color:#171717;background:#fffdf5;left:0;right:0;bottom:0;padding:20px 64px 24px;box-sizing:border-box"><span>heklahamster.no/frekk</span><span>Fantomtegninger</span></div></section>
+<script src="../js/innhold.js"></script><script src="js/config.js"></script><script src="../js/hamstere.js"></script><script src="../js/felles.js"></script><script src="js/frekk.js"></script>
+<script>document.querySelectorAll('.h').forEach(function(e){var p=HH.config.products.filter(function(x){return x.id===e.dataset.h})[0];var a=p.cut.ar.split('/');e.style.width=parseFloat(e.style.getPropertyValue('--hh'))*a[0]/a[1]+'px';e.innerHTML=HH.hamsterFigure(p,e.dataset.t);});window.klar=1;</script></body></html>

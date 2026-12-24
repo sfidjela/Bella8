@@ -38,6 +38,8 @@ Bildene av hamsterne er konseptbilder til de første ekte er heklet. `vilkar.htm
 | `docs/betalingsplan.md` | Betaling med Vipps: hva eieren gjør, i rekkefølge |
 | `docs/produksjon-og-brodering.md`, `docs/kostnadsoverslag.md` | Produksjon, brodering, CE-merking og kostnader |
 | `products.json` | Produktfeed for søk og AI-assistenter |
+| `poster/` | Poster til sosiale medier med tekster, og kilden de tegnes fra |
+| `tools/bygg-versjon.sh` | Bygger en lagret versjon, klar til å legges ut |
 
 Ren HTML, CSS og JavaScript. Ingen byggesteg og ingen rammeverk. Skriftene ligger i `assets/skrifter/`, så ingen andre får vite hvem som er innom.
 
@@ -56,8 +58,9 @@ Nettsiden ligger på http://localhost:4173 (kode: `hamster`), og Verkstedet på 
 | `node tests/betaling.mjs [port]` | Betalingen, på serveren, begge nettsidene og i Verkstedet, mot en etterligning av Vipps. Starter alt selv |
 | `node tests/verksted.js <adresse> <kode>` | Verkstedet fra ny ordre til sendt pakke, på mobil og stor skjerm |
 | `node tests/smoke.js <adresse>`, `node tests/smoke-frekk.js <adresse>` | Begge nettsidene, hele veien fra forsiden til hilsenen |
+| `node tests/live-etter.mjs <adresse> <kode>` | Ser at en ny versjon virker på nett. Lager ingen bestillinger |
 
-Koden er den som står etter `inviter=` i «Første eier»-lenken. Prøvene lager bestillinger, så bruk dem bare på en testbase.
+Koden er den som står etter `inviter=` i «Første eier»-lenken. Alle prøvene unntatt den siste lager bestillinger, så bruk dem bare på en testbase.
 
 ## Personvern
 

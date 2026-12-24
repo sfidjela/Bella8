@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="nb"><head><meta charset="utf-8"><base href="/"><link rel="stylesheet" href="css/skrifter.css"><link rel="stylesheet" href="css/style.css">
+<style>
+html,body{margin:0;background:#888;overflow:visible}
+.post{position:relative;width:1080px;height:1350px;overflow:hidden;background:#fbfbf7;color:#22302a;margin:0 0 40px;font-family:Figtree,Arial,sans-serif;font-size:42px;line-height:1.35}
+.post h1{font-family:'Young Serif',Georgia,serif;font-weight:400;line-height:1.02;margin:0;letter-spacing:-.015em;color:inherit;max-width:none;text-wrap:balance}
+.post p{margin:0;max-width:none}
+.fot{position:absolute;left:72px;right:72px;bottom:56px;display:flex;justify-content:space-between;font-size:32px;font-weight:600}
+.fot span:last-child{font-weight:400;opacity:.8}
+.foto{position:absolute;inset:0}
+.foto .hamster,.foto figure{position:absolute;inset:0;width:1080px!important;height:1350px!important;max-width:none;margin:0;border-radius:0;aspect-ratio:auto}
+.foto img{width:100%;height:100%;object-fit:cover;border-radius:0;display:block}
+.k{position:absolute;container-type:size}.k img{width:100%;height:100%;display:block;filter:drop-shadow(0 16px 18px rgba(30,20,10,.38))}.k [data-stitch]{position:absolute;translate:-50% -50%;scale:1.38;display:block;background:none;border:0;padding:0;margin:0;transform:none}
+</style></head><body>
+<section class="post" id="hekle"><img src="assets/arbeidsbord.webp" style="display:block;width:1080px;height:868px;object-fit:cover" alt="">
+ <div style="padding:44px 72px 0"><h1 style="font-size:138px;white-space:nowrap">Kan du hekle?</h1><p style="margin-top:22px;font-size:44px">Vi har oppskriftene klare. Ingen har heklet etter dem ennå.</p></div>
+ <div class="fot"><span>heklahamster.no</span><span>Illustrasjon</span></div></section>
+<section class="post" id="matpakker" style="background:#ccd8d9">
+ <h1 style="position:absolute;left:60px;top:44px;font-size:121px;white-space:nowrap">1900 matpakker</h1>
+ <p style="position:absolute;left:64px;top:200px;font-size:46px">38 skoleuker, fem dager, ti år. Har du takket?</p>
+ <svg id="ruter" width="960" height="940" viewBox="0 0 960 940" style="position:absolute;left:60px;top:306px"></svg>
+ <div class="k" data-h="glis" style="left:474px;top:494px;width:544px;height:770px"><img src="frekk/assets/kutt-glis.webp" alt=""><span data-stitch data-w="66" style="left:48%;top:74%;rotate:-3deg">Takk for matpakkene</span></div>
+ <div class="fot" style="left:60px;right:60px;bottom:34px"><span>heklahamster.no</span><span>Illustrasjon</span></div></section>
+<section class="post" id="tenkt" style="background:#a93138;color:#fbfbf7">
+ <h1 style="position:absolute;left:72px;right:72px;top:64px;font-size:128px">Noen fortjener å bli tenkt på.</h1>
+ <div class="k" data-h="trott" style="left:300px;top:400px;width:514px;height:830px"><img src="frekk/assets/kutt-trott.webp" alt=""><span data-stitch data-w="64" style="left:57%;top:75%;rotate:-3deg">Tenker på deg</span></div>
+ <div class="fot"><span>heklahamster.no</span><span>Illustrasjon</span></div></section>
+<section class="post" id="null" style="background:#34503f;color:#fbfbf7">
+ <h1 style="position:absolute;left:72px;top:60px;font-size:132px">Vi har</h1>
+ <div style="position:absolute;left:0;right:0;top:-168px;text-align:center;font-family:'Young Serif';font-size:1350px;line-height:1;color:#e2e8da">0</div>
+ <img src="frekk/assets/kutt-trott.webp" alt="" style="position:absolute;left:376px;top:352px;height:540px;filter:drop-shadow(0 14px 18px rgba(0,0,0,.35))">
+ <h1 style="position:absolute;right:72px;top:1000px;font-size:132px">ansatte.</h1>
+ <p style="position:absolute;left:72px;right:72px;top:1168px;font-size:48px">Det skal hamsterne gjøre noe med.</p>
+ <div class="fot"><span>heklahamster.no</span><span>Illustrasjon</span></div></section>
+<script src="js/config.js"></script><script src="js/hamstere.js"></script><script src="js/felles.js"></script><script src="js/greeting.js"></script>
+<script>document.querySelectorAll('.k').forEach(function(e){var p=HH.config.products.filter(function(x){return x.id===e.dataset.h})[0];HH.broder(e,p);});
+var s='',r,c;for(r=0;r<50;r++)for(c=0;c<38;c++){var x=c*25.26+1,y=r*18.8+1;s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="21" height="14" rx="2" fill="'+(Math.floor(r/5)%2?'#fbfbf7':'#eadfc9')+'"/><path d="M'+(x+10.5).toFixed(1)+' '+y.toFixed(1)+'v14" stroke="#b9c4c3" stroke-width="1"/>';}
+document.getElementById('ruter').innerHTML=s;window.klar=1;</script></body></html>
